@@ -20,12 +20,17 @@
     }
   }
   const copy = x => JSON.parse(JSON.stringify(x));
+  // 只有「物件且 id 是字串」的元素算一筆紀錄；其他元素讀取時略過，寫回時原樣保留。
+  const isRecord = x => !!x && typeof x === 'object' && typeof x.id === 'string';
+  const BLOCKED = { ok: false, error: '紀錄檔損壞且無法備份，為避免覆蓋已停止寫入' };
   const errText = e => String(e && (e.name ? e.name + ': ' : '') + (e.message || e) || e);
 
   function create(storage, key) {
     let persistent = true;
     if (!storage) { const d = defaultStorage(); storage = d.storage; persistent = d.persistent; }
     key = key || GG.CONFIG.storageKey;
+    // 壞掉的存檔備份失敗時設為 true：原檔留著，這個 store 之後一律拒絕寫入，避免蓋掉。
+    let blocked = false;
 
     function load() {
       const raw = storage.getItem(key);
@@ -35,7 +40,9 @@
         if (Array.isArray(v)) return v;
         throw new Error('not an array');
       } catch (e) {
-        try { storage.setItem(key + '_corrupt_' + Date.now(), raw); storage.removeItem(key); } catch (e2) {}
+        try { storage.setItem(key + '_corrupt_' + Date.now(), raw); }
+        catch (e2) { blocked = true; return []; }
+        try { storage.removeItem(key); } catch (e3) {}
         return [];
       }
     }
@@ -45,11 +52,12 @@
     }
     return {
       persistent,
-      list() { return copy(load()).sort((a, b) => String(b.castAt).localeCompare(String(a.castAt))); },
-      get(id) { const r = load().find(x => x.id === id); return r ? copy(r) : null; },
+      list() { return copy(load().filter(isRecord)).sort((a, b) => String(b.castAt).localeCompare(String(a.castAt))); },
+      get(id) { const r = load().find(x => isRecord(x) && x.id === id); return r ? copy(r) : null; },
       add(reading) {
         const l = load();
-        if (l.some(x => x.id === reading.id)) return { ok: false, error: 'duplicate id' };
+        if (blocked) return copy(BLOCKED);
+        if (l.some(x => x && x.id === reading.id)) return { ok: false, error: 'duplicate id' };
         l.push(copy(reading));
         return save(l);
       },
@@ -57,18 +65,22 @@
         const t = String(text || '').trim();
         if (!t) return { ok: false, error: 'empty' };
         const l = load();
-        const r = l.find(x => x.id === id);
+        if (blocked) return copy(BLOCKED);
+        const r = l.find(x => isRecord(x) && x.id === id);
         if (!r) return { ok: false, error: 'not found' };
         r.followups = (r.followups || []).concat([{ at: at || new Date().toISOString(), text: t }]);
         return save(l);
       },
       remove(id) {
         const l = load();
-        const n = l.filter(x => x.id !== id);
+        if (blocked) return copy(BLOCKED);
+        const n = l.filter(x => !(isRecord(x) && x.id === id));
         if (n.length === l.length) return { ok: false, error: 'not found' };
         return save(n);
       },
       clear() {
+        load();
+        if (blocked) return copy(BLOCKED);
         try { storage.removeItem(key); return { ok: true }; }
         catch (e) { return { ok: false, error: errText(e) }; }
       },

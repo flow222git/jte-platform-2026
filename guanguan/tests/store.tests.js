@@ -50,6 +50,40 @@ T.suite('store', async () => {
     const backup = s.keys().find(k => k.indexOf('k_corrupt_') === 0);
     T.ok(backup, '應有備份鍵'); T.eq(s.getItem(backup), '{壞掉');
   });
+  await T.check('壞掉的存檔無法備份時不刪原檔，並停止一切寫入', () => {
+    const m = GG.store.memoryStorage();
+    const s = {
+      getItem: k => m.getItem(k),
+      setItem: (k, v) => { if (k.indexOf('_corrupt_') >= 0) throw new Error('QuotaExceededError'); m.setItem(k, v); },
+      removeItem: k => m.removeItem(k),
+      keys: () => m.keys()
+    };
+    m.setItem('k', '{壞掉');
+    const st = GG.store.create(s, 'k');
+    T.deepEq(st.list(), []);
+    T.eq(m.getItem('k'), '{壞掉', '原檔不應被刪');
+    const E = { ok: false, error: '紀錄檔損壞且無法備份，為避免覆蓋已停止寫入' };
+    T.deepEq(st.add(rd('a', '2026-12-01T01:00:00.000Z')), E);
+    T.deepEq(st.addFollowup('a', '內容'), E);
+    T.deepEq(st.remove('a'), E);
+    T.deepEq(st.clear(), E);
+    T.eq(m.getItem('k'), '{壞掉', '寫入都被擋下後原檔仍在');
+    T.deepEq(m.keys(), ['k']);
+  });
+  await T.check('非物件或沒有字串 id 的元素：讀取略過、寫入保留', () => {
+    const { s, st } = mk();
+    s.setItem('k', JSON.stringify([null, 5, { id: 7 }, { id: 'a', castAt: '2026-12-01T01:00:00.000Z' }]));
+    T.deepEq(st.list().map(r => r.id), ['a']);
+    T.eq(st.get('a').id, 'a'); T.eq(st.get(7), null); T.eq(st.get(undefined), null);
+    T.ok(st.add(rd('b', '2026-12-01T02:00:00.000Z')).ok);
+    T.ok(st.addFollowup('a', '後來簽約', '2026-12-09T00:00:00.000Z').ok);
+    T.eq(st.remove('zz').ok, false);
+    T.ok(st.remove('b').ok);
+    const raw = JSON.parse(s.getItem('k'));
+    T.eq(raw[0], null); T.eq(raw[1], 5); T.deepEq(raw[2], { id: 7 });
+    T.deepEq(raw.map(x => x && x.id), [null, undefined, 7, 'a']);
+    T.deepEq(st.list().map(r => r.id), ['a']);
+  });
   await T.check('寫入失敗回報 ok:false，不丟錯', () => {
     const bad = { getItem: () => null, setItem: () => { throw new Error('QuotaExceededError'); }, removeItem: () => {} };
     const st = GG.store.create(bad, 'k');
