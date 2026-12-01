@@ -823,14 +823,11 @@ async function handleGuanguan(request, env, corsHeaders) {
         'Content-Type': 'application/json',
         'x-api-key': env.ANTHROPIC_API_KEY,
         'anthropic-version': '2023-06-01',
-        // 安全分類器誤擋時,由伺服器端依類別改用備援模型(回應的 model 會如實回報)
-        'anthropic-beta': 'server-side-fallback-2026-07-01',
       },
       body: JSON.stringify({
         model: GG_MODEL,
         max_tokens: GG_MAX_TOKENS,
         output_config: { effort: GG_EFFORT },
-        fallbacks: 'default',
         system: [{ type: 'text', text: GG_SYSTEM, cache_control: { type: 'ephemeral' } }],
         messages: [{ role: 'user', content: ggBuildUserMessage(payload) }],
       }),
