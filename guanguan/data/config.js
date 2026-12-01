@@ -19,6 +19,8 @@
     similarWindowHours: 24,
     // AI 解讀服務（Cloudflare Worker，見設計文件 2.2）。只在使用者按下按鈕時呼叫。
     aiEndpoint: 'https://calm-sunset-97f8.simon-ec6.workers.dev/guanguan',
+    // 是否在 AI 請求附上納甲排盤事實（najia 欄位，設計文件 2a 第 6 節）。Worker 的 najia 驗證合併部署前維持 false。
+    aiSendNajia: false,
     aiConsent: '按下後，會把你的問題、這一卦的排盤與經文送到練息場的 AI 服務（經 Cloudflare 轉給 Anthropic 的 Claude）產生解讀。紀錄本身仍只存在這台裝置。',
     aiLabel: 'AI 詮釋，非經文、非預言；以傳統框架提供參考'
   };
