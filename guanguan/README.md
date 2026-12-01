@@ -11,12 +11,15 @@
 - 有:
   - 三錢起卦:線上用 crypto 亂數,或手動輸入實體銅錢。
   - 本卦、動爻、之卦。
-  - 朱熹變爻規則集 zhuxi-v1。
-  - 本機紀錄、預先登記觀察、追記。
+  - 朱熹變爻規則集 zhuxi-v1。三爻變讀本卦與之卦卦辭(本卦為貞、之卦為悔),原典「前十卦主貞,後十卦主悔」尚未實作,所以暫不標主從。
+  - 判讀頁每一段經文各自標出查證狀態(已查證/來源有異文/待查證),並寫明白話為自譯草稿。
+  - 擲到一半切到「問事」或「紀錄」會先確認;確定離開就不保存這次,避免用切頁重擲。
+  - 本機紀錄、預先登記觀察、追記。紀錄檔壞掉又無法備份時停止寫入,不覆蓋原檔。
   - 高風險問句提醒、一事不再占提醒。
 - 沒有:納甲、籤詩(已預留 `slip` 欄位)、AI 解讀、登入、雲端。
 - 查證狀態:
-  - 經文原文:對照 ctext 與維基文庫兩個來源,23 卦 `verified`、41 卦 `disputed`。`disputed` 多半是異體字,詳見查證報告。
+  - 經文原文:對照 ctext 與維基文庫兩個來源,23 卦 `verified`、41 卦 `disputed`。`disputed` 畫面上顯示為「來源有異文」,多半是異體字,詳見查證報告。
+  - 勘誤:隨卦上爻爻題依兩個來源改為「上六」,寫在 `data/corrections.json`,產生資料時套用並記在該卦 `corrections`。`ven-i/` 沒改,原站仍顯示「上九」,另案處理。
   - 規則集 zhuxi-v1:7 條全部 `pending`,等使用者審。
   - 白話:練息場自譯草稿 `draft`。
   - 頁面底部有誠實印章。
@@ -34,7 +37,7 @@ PYTHONUTF8=1 PYTHONIOENCODING=utf-8 "$PY" jte-testrun.py guanguan/tests/store.te
 
 ## 更新卦資料
 
-不要手改 `data/hexagrams.js`。要改就改來源或 `data/verification.json`,再執行:
+不要手改 `data/hexagrams.js`。要改就改來源、`data/verification.json`(查證狀態)或 `data/corrections.json`(勘誤,目標經文必須以 `from` 開頭),再執行:
 
 ```
 PYTHONUTF8=1 "$PY" guanguan/tools/build_hexagrams.py
@@ -44,7 +47,13 @@ PYTHONUTF8=1 "$PY" guanguan/tools/build_hexagrams.py
 
 ## 預覽
 
-`.claude/launch.json` 的 `guanguan-preview`(埠 8766),開 `http://localhost:8766/guanguan/`。
+在 repo 根目錄執行:
+
+```
+"$PY" -m http.server 8766
+```
+
+再開 `http://localhost:8766/guanguan/`。本機若有 `.claude/launch.json` 的 `guanguan-preview`,也可以用它開,只是方便,不是必要。
 
 ## 上線
 

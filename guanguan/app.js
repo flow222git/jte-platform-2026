@@ -3,7 +3,7 @@
   const GG = window.GG;
   const $app = document.getElementById('app');
   const store = GG.store.create();
-  const STATUS = { pending: '待查證', verified: '已查證', disputed: '有爭議', draft: '練息場自譯草稿' };
+  const STATUS = { pending: '待查證', verified: '已查證', disputed: '來源有異文', draft: '練息場自譯草稿' };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const pad = n => String(n).padStart(2, '0');
   const toLocalInput = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
@@ -12,7 +12,12 @@
   let draft = null;
 
   document.getElementById('stamp').textContent = GG.CONFIG.stamp + (store.persistent ? '' : '・這個瀏覽器無法保存紀錄');
-  document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => (b.dataset.go === 'ask' ? showAsk() : showHistory())));
+  document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => {
+    // 擲到一半切走會等於重擲，先確認；確定離開就丟掉這次。
+    if (draft && draft.coins.length && !confirm('擲到一半離開，這次的結果不會保存。確定要離開嗎？')) return;
+    draft = null;
+    if (b.dataset.go === 'ask') showAsk(); else showHistory();
+  }));
 
   function linesHTML(values) {
     return '<ol class="hexlines" aria-label="卦象，由上爻到初爻">' + values.map((v, i) => ({ v, i })).reverse().map(({ v, i }) =>
@@ -120,12 +125,18 @@
     renderReading(r, !res.ok ? res.error : store.persistent ? null : '這個瀏覽器無法保存紀錄');
   }
 
+  // 經文查證狀態，有勘誤就附註處數。
+  function originalStatus(h) {
+    const n = (h.corrections || []).length;
+    return STATUS[h.provenance.original.status] + (n ? '（已依兩個來源勘誤 ' + n + ' 處）' : '');
+  }
   function readingBlock(x) {
     const t = GG.hex.text(x.hex, x.kind, x.position);
     const h = GG.hex.byNumber(x.hex);
     return `<div class="read ${x.primary ? 'primary' : ''}">
       <div class="label">${esc(h.name)}・${esc(t.label)}${x.primary ? '<span class="tag">主</span>' : ''}${x.role ? `<span class="tag">${esc(x.role)}</span>` : ''}</div>
-      <p class="orig">${esc(t.original)}</p><p class="lit">${esc(t.literal)}</p></div>`;
+      <p class="orig">${esc(t.original)}</p><p class="lit">${esc(t.literal)}</p>
+      <p class="fine status">經文：${esc(originalStatus(h))}</p></div>`;
   }
   function followupHTML(r) {
     const items = (r.followups || []).map(f => `<div class="fu"><span class="when">${esc(fmt(f.at))}</span><p>${esc(f.text)}</p></div>`).join('');
@@ -160,6 +171,7 @@
       <div class="pair">${linesHTML(r.lines)}${C ? `<span class="arrow" aria-hidden="true">→</span>${linesHTML(changedValues)}` : ''}</div>
       <p class="rule">${esc(meta.text)}</p>
       ${r.ruleTrace.readings.map(readingBlock).join('')}
+      <p class="fine">白話為練息場自譯草稿，僅供參考。</p>
       ${r.riskFlags && r.riskFlags.length ? `<div class="notice warn">${esc(GG.CONFIG.riskNotice)}</div>` : ''}
       ${r.watch && (r.watch.until || r.watch.criteria) ? `<div class="watchbox"><h3>預先登記的觀察</h3>
         ${r.watch.until ? `<p>觀察到 ${esc(r.watch.until)}</p>` : ''}${r.watch.criteria ? `<p>怎樣算應驗：${esc(r.watch.criteria)}</p>` : ''}</div>` : ''}
@@ -167,7 +179,7 @@
         <p>本卦 ${esc(P.fullName)}（第 ${P.number} 卦）${C ? `・之卦 ${esc(C.fullName)}（第 ${C.number} 卦）` : ''}・動爻 ${r.movingLines.length ? esc(r.movingLines.join('、')) : '無'}</p>
         <p>錢面（由初爻起）：${r.coins.map(c => c.map(x => (x === 3 ? '正' : '反')).join('')).join(' / ')}</p>
         <p>規則集 ${esc(r.ruleSetVersion)}・${esc(r.ruleTrace.ruleId)}・${esc(STATUS[meta.status])}</p>
-        <p>經文原文：${esc(STATUS[P.provenance.original.status])}・白話：${esc(STATUS[P.provenance.literal.status])}・資料版本 ${esc(r.dataVersion)}</p>
+        <p>經文原文：本卦 ${esc(originalStatus(P))}${C ? `・之卦 ${esc(originalStatus(C))}` : ''}・白話：${esc(STATUS[P.provenance.literal.status])}・資料版本 ${esc(r.dataVersion)}</p>
       </details>
       ${saveError ? '' : followupHTML(r)}
       <div class="actions"><button type="button" id="new">再問一件事</button><button type="button" id="hist">看紀錄</button></div>
