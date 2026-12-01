@@ -282,6 +282,30 @@ T.suite('ai', async () => {
       T.eq(res.text, undefined);
     }
   });
+  await T.check('interpret：帶 najia 被 400 時拿掉 najia 重送一次，以重送結果為準', async () => {
+    const r = mkAt([9, 7, 7, 7, 7, 7], '2026-12-01T00:00:00.000Z', 'Asia/Taipei', '23');
+    const prev = GG.CONFIG.aiSendNajia;
+    GG.CONFIG.aiSendNajia = true;
+    try {
+      let bodies = [];
+      let res = await GG.ai.interpret(r, (url, init) => {
+        const b = JSON.parse(init.body); bodies.push(b);
+        return b.najia ? resp(400, { error: '排盤資料不對。' }) : resp(200, { reading: '重送成功', model: 'm' });
+      });
+      T.eq(bodies.length, 2); T.ok(bodies[0].najia, '第一次帶 najia'); T.ok(!('najia' in bodies[1]), '重送不帶 najia');
+      T.eq(violation(bodies[1]), null);
+      T.deepEq(res, { ok: true, text: '重送成功', model: 'm' });
+      bodies = [];
+      res = await GG.ai.interpret(r, (url, init) => { bodies.push(JSON.parse(init.body)); return resp(400, { error: 'x' }); });
+      T.eq(bodies.length, 2, '只重送一次'); T.deepEq(res, { ok: false, status: 400, error: '資料格式不符' });
+      bodies = [];
+      res = await GG.ai.interpret(r, (url, init) => { bodies.push(JSON.parse(init.body)); return resp(429, { error: 'x' }); });
+      T.eq(bodies.length, 1, '非 400 不重送'); T.eq(res.status, 429);
+    } finally { GG.CONFIG.aiSendNajia = prev; }
+    let n = 0;
+    const res = await GG.ai.interpret(r, () => { n += 1; return resp(400, { error: 'x' }); });
+    T.eq(n, 1, '沒帶 najia 的 400 不重送'); T.eq(res.ok, false);
+  });
   await T.check('interpret 網路錯誤', async () => {
     const res = await GG.ai.interpret(reading, () => Promise.reject(new TypeError('Failed to fetch')));
     T.deepEq(res, { ok: false, error: '連不上解讀服務' });

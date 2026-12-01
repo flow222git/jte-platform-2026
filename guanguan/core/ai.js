@@ -90,7 +90,9 @@
       // 依問題重算，不只信存檔裡的 riskFlags（舊紀錄字表較短）。
       riskFlags: GG.risk.flags(r.question).slice(0, LIMIT.flags).map(f => clip(f, LIMIT.flag))
     };
-    // 排盤事實只在 Worker 部署了 najia 驗證後才送（CONFIG.aiSendNajia）；未部署前送出會被 400。
+    // 排盤事實只在 CONFIG.aiSendNajia 開啟時送。舊版 Worker 會忽略不認得的頂層欄位（照常 200、只是沒有 <chart>），
+    // 所以要先部署 Worker，開旗標才有效果；Worker 只在 najia 內部嚴格拒收不認得的欄位，
+    // 因此日後 najia 新增欄位，一律先上 Worker 再上前端。
     if (GG.CONFIG && GG.CONFIG.aiSendNajia === true) {
       const nj = najiaFacts(r);
       if (nj) req.najia = nj;
@@ -99,13 +101,21 @@
   }
 
   // → Promise<{ok:true, text, model} | {ok:false, error, status?}>；不丟錯。
+  // 帶了 najia 卻被 Worker 以 400 擋下時，拿掉 najia 重送一次（以重送結果為準），避免壞掉的排盤快照擋住解讀。
   async function interpret(r, fetchImpl, opts) {
     const f = fetchImpl || (typeof fetch === 'function' ? fetch.bind(window) : null);
     const o = Object.assign({ timeoutMs: TIMEOUT_MS, endpoint: GG.CONFIG.aiEndpoint }, opts);
-    let body;
-    try { body = JSON.stringify(buildRequest(r)); }
+    let req, body;
+    try { req = buildRequest(r); body = JSON.stringify(req); }
     catch (e) { return { ok: false, error: MSG[400] }; }
     if (!f) return { ok: false, error: MSG.network };
+    const first = await send(f, o, body);
+    if (first.ok || first.status !== 400 || !req.najia) return first;
+    delete req.najia;
+    return send(f, o, JSON.stringify(req));
+  }
+
+  async function send(f, o, body) {
     const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
     let timedOut = false, timer;
     const timeout = new Promise(res => {
