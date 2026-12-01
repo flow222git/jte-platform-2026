@@ -28,6 +28,21 @@ T.suite('store', async () => {
     T.deepEq(r.followups, [{ at: '2026-12-05T00:00:00.000Z', text: '對方回覆了' }, { at: '2026-12-09T00:00:00.000Z', text: '後來簽約' }]);
     T.eq(r.question, 'qa');
   });
+  await T.check('addAiReading 只追加，其他欄位不變', () => {
+    const { s, st } = mk(); st.add(rd('a', '2026-12-01T01:00:00.000Z')); st.addFollowup('a', '追記', '2026-12-02T00:00:00.000Z');
+    const before = JSON.parse(s.getItem('k'))[0];
+    T.ok(st.addAiReading('a', { at: '2026-12-03T00:00:00.000Z', model: 'm1', text: '【此刻】一' }).ok);
+    T.ok(st.addAiReading('a', { at: '2026-12-04T00:00:00.000Z', model: 'm2', text: '二' }).ok);
+    const after = JSON.parse(s.getItem('k'))[0];
+    T.deepEq(after.aiReadings, [{ at: '2026-12-03T00:00:00.000Z', model: 'm1', text: '【此刻】一' }, { at: '2026-12-04T00:00:00.000Z', model: 'm2', text: '二' }]);
+    delete after.aiReadings; T.deepEq(after, before, '其他欄位不變');
+  });
+  await T.check('addAiReading 拒絕空白與不存在的 id，不新增欄位', () => {
+    const { s, st } = mk(); st.add(rd('a', '2026-12-01T01:00:00.000Z'));
+    T.deepEq(st.addAiReading('a', { text: '  ' }), { ok: false, error: 'empty' });
+    T.deepEq(st.addAiReading('zz', { text: '內容' }), { ok: false, error: 'not found' });
+    T.eq('aiReadings' in JSON.parse(s.getItem('k'))[0], false);
+  });
   await T.check('addFollowup 拒絕空白與不存在的 id', () => {
     const { st } = mk(); st.add(rd('a', '2026-12-01T01:00:00.000Z'));
     T.deepEq(st.addFollowup('a', '   '), { ok: false, error: 'empty' });
@@ -65,6 +80,7 @@ T.suite('store', async () => {
     const E = { ok: false, error: '紀錄檔損壞且無法備份，為避免覆蓋已停止寫入' };
     T.deepEq(st.add(rd('a', '2026-12-01T01:00:00.000Z')), E);
     T.deepEq(st.addFollowup('a', '內容'), E);
+    T.deepEq(st.addAiReading('a', { text: '內容' }), E);
     T.deepEq(st.remove('a'), E);
     T.deepEq(st.clear(), E);
     T.eq(m.getItem('k'), '{壞掉', '寫入都被擋下後原檔仍在');

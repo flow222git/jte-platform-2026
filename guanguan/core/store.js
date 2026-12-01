@@ -71,6 +71,19 @@
         r.followups = (r.followups || []).concat([{ at: at || new Date().toISOString(), text: t }]);
         return save(l);
       },
+      // AI 解讀只能追加；不改原判讀與其他欄位。
+      addAiReading(id, entry) {
+        const e = entry || {};
+        const text = String(e.text || '').trim();
+        if (!text) return { ok: false, error: 'empty' };
+        const l = load();
+        if (blocked) return copy(BLOCKED);
+        const r = l.find(x => isRecord(x) && x.id === id);
+        if (!r) return { ok: false, error: 'not found' };
+        const item = { at: e.at || new Date().toISOString(), model: String(e.model || ''), text };
+        r.aiReadings = (Array.isArray(r.aiReadings) ? r.aiReadings : []).concat([item]);
+        return save(l);
+      },
       remove(id) {
         const l = load();
         if (blocked) return copy(BLOCKED);
