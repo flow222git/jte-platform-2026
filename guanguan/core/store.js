@@ -97,6 +97,19 @@
         r.reviews = (Array.isArray(r.reviews) ? r.reviews : []).concat([item]);
         return save(l);
       },
+      // 補排盤（2a 以前的紀錄）：只能寫一次，且原紀錄沒有 najia 時才行；不碰其他欄位。
+      addNajiaBackfill(id, entry) {
+        const e = entry || {};
+        const nj = e.najia;
+        if (!nj || typeof nj !== 'object' || !Array.isArray(nj.lines) || nj.lines.length !== 6) return { ok: false, error: 'bad najia' };
+        const l = load();
+        if (blocked) return copy(BLOCKED);
+        const r = l.find(x => isRecord(x) && x.id === id);
+        if (!r) return { ok: false, error: 'not found' };
+        if (r.najia || r.najiaBackfill) return { ok: false, error: 'exists' };
+        r.najiaBackfill = { at: e.at || new Date().toISOString(), najia: copy(nj) };
+        return save(l);
+      },
       remove(id) {
         const l = load();
         if (blocked) return copy(BLOCKED);

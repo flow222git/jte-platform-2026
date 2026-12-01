@@ -6,6 +6,21 @@
     crypto.getRandomValues(b);
     return 'gg-' + Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
   }
+  // 起卦當下排納甲盤並存成快照；之後不重算。超出曆法範圍或時區無效時不丟錯，改存 najiaError。
+  function najiaSnapshot(lines, castAt, timezone, ziRule) {
+    try {
+      const p = GG.cal.pillars(Date.parse(castAt), timezone, ziRule);
+      const c = GG.najia.chart(GG.hex.analyze(lines), p);
+      c.hidden = c.hidden.map(h => Object.assign({}, h, {
+        flyingStem: c.lines[h.position - 1].stem, flyingBranch: c.lines[h.position - 1].branch
+      }));
+      c.calendarVersion = p.calendarVersion;
+      c.boundary = p.boundary;
+      return { najia: c };
+    } catch (e) {
+      return { najia: null, najiaError: String((e && e.message) || e) };
+    }
+  }
   function create(input) {
     const question = String(input.question || '').trim();
     if (!question) throw new Error('請先寫下要問的事');
@@ -17,7 +32,9 @@
     const watch = {};
     if (input.watch && input.watch.until) watch.until = input.watch.until;
     if (input.watch && input.watch.criteria && input.watch.criteria.trim()) watch.criteria = input.watch.criteria.trim();
-    return {
+    const ziRule = input.ziRule || (GG.CONFIG && GG.CONFIG.ziRuleDefault) || '23';
+    const nj = najiaSnapshot(lines, input.castAt, input.timezone, ziRule);
+    const r = {
       id: input.id || newId(),
       schema: 1,
       question,
@@ -40,6 +57,15 @@
       slip: null, // 預留給籤詩（子專案三），見設計文件第 11 節
       createdAt: input.now || new Date().toISOString()
     };
+    // 起心動念：只記錄，不參與排盤。
+    if (input.intentAt) {
+      r.intentAt = input.intentAt;
+      r.intentPrecision = input.intentPrecision === 'exact' ? 'exact' : 'approx';
+    }
+    r.ziRule = ziRule;
+    r.najia = nj.najia;
+    if (nj.najiaError) r.najiaError = nj.najiaError;
+    return r;
   }
   function anchor(r) {
     // 沒有主讀時（例如三爻變不標主從）取第一讀。

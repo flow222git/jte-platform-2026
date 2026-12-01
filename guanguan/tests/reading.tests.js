@@ -62,4 +62,59 @@ T.suite('reading', async () => {
     T.eq(a.label, GG.hex.byNumber(5).name + '・' + GG.hex.text(5, 'judgment').label);
     T.eq(a.literal, GG.hex.byNumber(5).judgment.literal);
   });
+  await T.check('create 存入納甲快照，與直接呼叫 chart 一致', () => {
+    const r = GG.reading.create(base());
+    const p = GG.cal.pillars(Date.parse('2026-12-01T03:05:00.000Z'), 'Asia/Taipei', '23');
+    const c = GG.najia.chart(GG.hex.analyze(r.lines), p);
+    T.ok(r.najia, '應有 najia'); T.eq(r.najiaError, undefined);
+    T.eq(r.najia.calendarVersion, p.calendarVersion);
+    T.deepEq(r.najia.boundary, p.boundary);
+    T.eq(r.najia.ruleSetVersion, 'najia-v1');
+    T.deepEq(r.najia.lines, c.lines); T.deepEq(r.najia.pillars, c.pillars);
+    T.deepEq(r.najia.palace, c.palace); T.deepEq(r.najia.voidBranches, c.voidBranches);
+    T.deepEq(r.najia.ruleTrace, c.ruleTrace);
+    T.eq(r.najia.hidden.length, c.hidden.length);
+    r.najia.hidden.forEach((h, i) => {
+      const { flyingStem, flyingBranch, ...rest } = h;
+      T.deepEq(rest, c.hidden[i]);
+      T.eq(flyingStem, c.lines[h.position - 1].stem); T.eq(flyingBranch, c.lines[h.position - 1].branch);
+    });
+    T.eq(r.ziRule, '23'); T.eq(r.intentAt, undefined); T.eq(r.intentPrecision, undefined);
+  });
+  await T.check('伏神帶飛神干支（天風姤：妻財伏於二爻辛亥下）', () => {
+    const i = base(); i.coins = [[3, 3, 2], [3, 2, 2], [3, 2, 2], [3, 2, 2], [3, 2, 2], [3, 2, 2]]; // [8,7,7,7,7,7] 姤
+    const r = GG.reading.create(i);
+    const h = r.najia.hidden.find(x => x.relative === '妻財');
+    T.eq(h.position, 2); T.eq(h.stem + h.branch, '甲寅'); T.eq(h.flyingStem + h.flyingBranch, '辛亥');
+  });
+  await T.check('ziRule 改變日柱（台北 23:30）', () => {
+    const i = base(); i.castAt = '2026-12-01T15:30:00.000Z'; // 台北 12/01 23:30
+    const a = GG.reading.create(i);
+    i.ziRule = '00'; const b = GG.reading.create(i);
+    T.eq(a.ziRule, '23'); T.eq(b.ziRule, '00');
+    T.ok(a.najia.pillars.day !== b.najia.pillars.day, a.najia.pillars.day + ' vs ' + b.najia.pillars.day);
+    T.eq(b.najia.pillars.ziRule, '00');
+  });
+  await T.check('起心動念時間與精確度', () => {
+    const i = base(); i.intentAt = '2026-11-20T02:00:00.000Z';
+    const r = GG.reading.create(i);
+    T.eq(r.intentAt, '2026-11-20T02:00:00.000Z'); T.eq(r.intentPrecision, 'approx');
+    i.intentPrecision = 'exact'; T.eq(GG.reading.create(i).intentPrecision, 'exact');
+    i.intentPrecision = 'weird'; T.eq(GG.reading.create(i).intentPrecision, 'approx');
+  });
+  await T.check('範圍外或時區無效不丟錯，只存 najiaError', () => {
+    const i = base(); i.castAt = '1850-01-01T00:00:00.000Z';
+    const r = GG.reading.create(i);
+    T.eq(r.najia, null); T.ok(typeof r.najiaError === 'string' && r.najiaError.length > 0, r.najiaError);
+    T.eq(r.primaryHex, 5);
+    const j = base(); j.timezone = 'Not/AZone';
+    const s = GG.reading.create(j);
+    T.eq(s.najia, null); T.ok(typeof s.najiaError === 'string' && s.najiaError.length > 0);
+  });
+  await T.check('舊紀錄（沒有 najia）anchor 照常', () => {
+    const r = GG.reading.create(base());
+    delete r.najia; delete r.ziRule; delete r.intentAt; delete r.intentPrecision;
+    const a = GG.reading.anchor(r);
+    T.eq(a.title, GG.hex.byNumber(5).fullName + '（六爻不變）');
+  });
 });
