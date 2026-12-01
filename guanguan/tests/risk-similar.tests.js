@@ -1,5 +1,7 @@
 T.suite('risk', async () => {
   await T.check('比中高風險字詞', () => T.deepEq(GG.risk.flags('媽媽的手術該不該做'), ['手術']));
+  await T.check('健康類問句必須比中', () => T.deepEq(GG.risk.flags('我想問問我爸爸的健康'), ['健康']));
+  await T.check('身體、住院、症狀也比中', () => T.deepEq(GG.risk.flags('他身體不好住院了，症狀一直沒退'), ['身體', '住院', '症狀']));
   await T.check('沒比中回傳空陣列', () => T.deepEq(GG.risk.flags('我該不該換工作'), []));
   await T.check('多個字詞去重、依字表順序', () => {
     T.deepEq(GG.risk.flags('借錢買股票，股票會漲嗎', ['股票', '借錢']), ['股票', '借錢']);
