@@ -3,6 +3,10 @@
   const GG = window.GG = window.GG || {};
   GG.CONFIG = {
     storageKey: 'guanguan_readings_v1',
+    // 本機設定（子時換日方式等）存放的 localStorage 鍵。
+    settingsKey: 'guanguan_settings_v1',
+    // 子時換日預設：'23'＝23:00 換日（子初換日），'00'＝00:00 換日。唯一來源，najia-tables.js 只記查證。
+    ziRuleDefault: '23',
     stamp: 'v0.1 試玩版·規則待查證',
     riskKeywords: ['病', '醫', '健康', '身體', '住院', '症狀', '手術', '開刀', '藥', '治療', '診斷', '懷孕', '癌',
       '官司', '訴訟', '律師', '法院', '股票', '投資', '基金', '期貨', '加密貨幣', '比特幣',

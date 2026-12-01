@@ -13,6 +13,16 @@
   const toLocalInput = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
   const fmt = iso => { const d = new Date(iso); return d.getFullYear() + '/' + pad(d.getMonth() + 1) + '/' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
   const by = id => document.getElementById(id);
+  // 本機設定（目前只有子時換日方式）。讀寫失敗時退回預設，不影響起卦。
+  const ZI_LABEL = { '23': '23:00 換日（子初換日）', '00': '00:00 換日（子正換日）' };
+  function loadSettings() {
+    let s = {};
+    try { s = JSON.parse(localStorage.getItem(GG.CONFIG.settingsKey) || '{}') || {}; } catch (e) { s = {}; }
+    return { ziRule: ZI_LABEL[s.ziRule] ? s.ziRule : GG.CONFIG.ziRuleDefault };
+  }
+  function saveSettings(s) {
+    try { localStorage.setItem(GG.CONFIG.settingsKey, JSON.stringify(s)); return true; } catch (e) { return false; }
+  }
   const reduceMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const LEAVE_MSG = '擲到一半離開，這次的結果不會保存。確定要離開嗎？';
   const PAUSE_MS = 700; // 每爻擲完停一下再長出（ven-i 同值）
@@ -77,10 +87,17 @@
       <fieldset class="method"><legend>擲錢方式</legend>
         <label><input type="radio" name="m" value="crypto" ${p.method === 'manual' ? '' : 'checked'}> 線上擲古錢</label>
         <label><input type="radio" name="m" value="manual" ${p.method === 'manual' ? 'checked' : ''}> 用實體銅錢自己擲</label></fieldset>
-      <details class="watch" ${p.timeEdited || w.until || w.criteria ? 'open' : ''}><summary>起卦時間與預先登記觀察（選填）</summary>
+      <details class="watch" ${p.timeEdited || p.intentAtInput || w.until || w.criteria ? 'open' : ''}><summary>起卦時間與預先登記觀察（選填）</summary>
+        <label class="field"><span>這件事從什麼時候開始掛在心上</span><input id="it" type="datetime-local" value="${esc(p.intentAtInput || '')}"></label>
+        <label class="field inline"><span>這個時間</span>
+          <select id="ip"><option value="approx">大約</option><option value="exact" ${p.intentPrecision === 'exact' ? 'selected' : ''}>精確</option></select></label>
+        <p class="fine">只記錄下來，不參與排盤。</p>
         <label class="field"><span>起卦時間</span><input id="t" type="datetime-local" value="${esc(p.castAtInput || toLocalInput(new Date()))}"></label>
         <label class="field inline"><span>時間精度</span>
           <select id="p"><option value="exact">精確</option><option value="approx" ${p.timePrecision === 'approx' ? 'selected' : ''}>大約</option></select></label>
+        <label class="field inline"><span>子時換日</span>
+          <select id="zi">${Object.keys(ZI_LABEL).map(k => `<option value="${k}" ${loadSettings().ziRule === k ? 'selected' : ''}>${ZI_LABEL[k]}</option>`).join('')}</select></label>
+        <p class="fine" id="zimsg" role="status">目前設定：${esc(ZI_LABEL[loadSettings().ziRule])}。這是本機設定，之後起卦都照這個排盤。</p>
         <label class="field"><span>觀察到哪一天</span><input id="wu" type="date" value="${esc(w.until || '')}"></label>
         <label class="field"><span>怎樣算應驗</span><textarea id="wc" rows="2" placeholder="例如：一個月內對方主動回覆">${esc(w.criteria)}</textarea></label>
       </details>
@@ -89,6 +106,10 @@
     by('back').onclick = showHome;
     let timeEdited = !!p.timeEdited;
     by('t').addEventListener('input', () => { timeEdited = true; });
+    by('zi').addEventListener('change', () => {
+      const ok = saveSettings(Object.assign(loadSettings(), { ziRule: by('zi').value }));
+      by('zimsg').textContent = '目前設定：' + ZI_LABEL[by('zi').value] + '。' + (ok ? '這是本機設定，之後起卦都照這個排盤。' : '這個瀏覽器無法保存設定，只用在這次起卦。');
+    });
     const next = force => {
       const q = by('q').value.trim();
       if (!q) { by('q').focus(); return; }
@@ -104,7 +125,8 @@
       }
       draft = {
         question: q, askedAt: p.askedAt || new Date().toISOString(), timeEdited, castAtInput: by('t').value,
-        timePrecision: by('p').value, watch: { until: by('wu').value || undefined, criteria: by('wc').value },
+        timePrecision: by('p').value, intentAtInput: by('it').value, intentPrecision: by('ip').value,
+        ziRule: by('zi').value, watch: { until: by('wu').value || undefined, criteria: by('wc').value },
         method: $app.querySelector('input[name="m"]:checked').value, coins: []
       };
       showCalm();
@@ -187,7 +209,9 @@
     const r = GG.reading.create({
       question: draft.question, askedAt: draft.askedAt, castAt,
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      timePrecision: draft.timePrecision, castMethod: draft.method, coins: draft.coins, watch: draft.watch
+      timePrecision: draft.timePrecision, castMethod: draft.method, coins: draft.coins, watch: draft.watch,
+      intentAt: draft.intentAtInput && !isNaN(new Date(draft.intentAtInput)) ? new Date(draft.intentAtInput).toISOString() : undefined,
+      intentPrecision: draft.intentPrecision, ziRule: draft.ziRule || loadSettings().ziRule
     });
     const res = store.add(r);
     draft.saved = { r, error: !res.ok ? res.error : store.persistent ? null : '這個瀏覽器無法保存紀錄' };
@@ -236,6 +260,80 @@
       ${items}
     </section>`;
   }
+  // 判讀頁的三個時間：起心動念、提問、起卦（沒有的就省略）。
+  function timesHTML(r) {
+    const valid = iso => iso && !isNaN(new Date(iso));
+    const rows = [];
+    if (valid(r.intentAt)) rows.push(['起心動念', fmt(r.intentAt) + (r.intentPrecision === 'exact' ? '' : '（大約）')]);
+    if (valid(r.askedAt)) rows.push(['提問', fmt(r.askedAt)]);
+    rows.push(['起卦', fmt(r.castAt) + (r.timePrecision === 'approx' ? '（大約）' : '') + '・' + (r.castMethod === 'manual' ? '實體銅錢' : '線上擲錢')]);
+    return `<dl class="times">${rows.map(x => `<div><dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd></div>`).join('')}</dl>`;
+  }
+
+  // 六爻排盤區（najia-v1）：只呈現確定的排盤計算，不判旺衰、用神、應期。
+  const POS_NAME = ['初爻', '二爻', '三爻', '四爻', '五爻', '上爻'];
+  const gz = x => (x.stem || '') + (x.branch || '') + (x.element || '');
+  // castAt 在曆法表支援範圍內才可能補排成功；超出範圍時補排只會得到同樣的錯誤。
+  function castInRange(r) {
+    const t = Date.parse(r.castAt);
+    if (!isFinite(t) || !GG.cal) return false;
+    const range = GG.cal.supportedRange();
+    return t >= range[0] && t < range[1];
+  }
+  function najiaBackfillFor(r) {
+    if (!GG.reading.najiaSnapshot) return { najia: null, najiaError: '排盤模組沒有載入' };
+    const tz = r.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return GG.reading.najiaSnapshot(r.lines, r.castAt, tz, loadSettings().ziRule);
+  }
+  function najiaChartHTML(nj, backfillAt) {
+    const pl = nj.pillars || {};
+    const pal = nj.palace || {};
+    const lines = Array.isArray(nj.lines) ? nj.lines : [];
+    const shi = lines.find(x => x.shi), ying = lines.find(x => x.ying);
+    const voids = (nj.voidBranches || pl.voidBranches || []).join('');
+    const summary = [pl.monthBranch ? '月建' + pl.monthBranch : '', pl.day ? '日辰' + pl.day : '', voids ? '旬空' + voids : ''].filter(Boolean).join('・')
+      + '；本卦屬' + (pal.name || '') + '宮（' + (pal.generation || '') + '）'
+      + (shi ? '，世在' + POS_NAME[shi.position - 1] : '') + (ying ? '、應在' + POS_NAME[ying.position - 1] : '');
+    const b = nj.boundary || {};
+    const why = [b.nearJieqi ? '起卦時間在' + (b.jieqiName || '節氣') + '交節前後兩小時內' : '', b.nearZi ? '起卦時間在 22:30 到 00:30 之間' : ''].filter(Boolean).join('；');
+    const rows = lines.slice().reverse().map(x => {
+      const c = x.changed;
+      const mv = x.moving ? `<span class="nj-mv">動</span>${c ? `<span class="nj-chg">變 ${esc(gz(c))}・${esc(c.relative)}</span>` : ''}` : '';
+      return `<tr class="${x.moving ? 'moving' : ''}"><th scope="row">${esc(POS_NAME[x.position - 1])}</th>
+        <td data-l="六神">${esc(x.spirit)}</td><td data-l="六親">${esc(x.relative)}</td><td data-l="干支">${esc(gz(x))}</td>
+        <td data-l="世應">${x.shi ? '世' : x.ying ? '應' : ''}</td><td data-l="動變">${mv}</td></tr>`;
+    }).join('');
+    const hidden = (Array.isArray(nj.hidden) ? nj.hidden : []).map(h => {
+      const f = lines[h.position - 1] || {};
+      const fly = (h.flyingStem || f.stem || '') + (h.flyingBranch || f.branch || '') + (f.element || '');
+      return `<li>${esc(POS_NAME[h.position - 1])}：伏神 ${esc(gz(h))}・${esc(h.relative)}，伏在飛神 ${esc(fly)}・${esc(h.flyingRelative || f.relative)} 之下</li>`;
+    }).join('');
+    const st = 'pending'; // najia-v1 規則集整體狀態：待查證（設計 §3；個別表的查證見 najia-tables.js）
+    return `<details class="najia" id="najia"><summary><span class="nj-title">六爻排盤</span><span class="nj-sum">${esc(summary)}</span></summary>
+      ${backfillAt ? `<p class="fine nj-backfill"><span class="tag warn">事後補排（依目前曆法設定）</span> 補排於 ${esc(fmt(backfillAt))}</p>` : ''}
+      <p class="nj-pillars">四柱：${[['年', pl.year], ['月', pl.month], ['日', pl.day], ['時', pl.hour]].filter(x => x[1]).map(x => `<span>${esc(x[1])}${esc(x[0])}</span>`).join('')}</p>
+      <p class="fine">曆法設定：子時 ${esc(ZI_LABEL[pl.ziRule] || '未記錄')}・時區 ${esc(pl.timeZone || '未記錄')}${nj.calendarVersion ? '・節氣表 ' + esc(nj.calendarVersion) : ''}</p>
+      ${b.nearJieqi || b.nearZi ? `<div class="notice warn">月建或日辰可能因曆法設定不同而改變。${why ? '（' + esc(why) + '）' : ''}</div>` : ''}
+      <table class="nj-table"><thead><tr><th scope="col">爻位</th><th scope="col">六神</th><th scope="col">六親</th><th scope="col">干支五行</th><th scope="col">世應</th><th scope="col">動變</th></tr></thead>
+        <tbody>${rows}</tbody></table>
+      ${hidden ? `<div class="nj-hidden"><h4>伏神</h4><ul>${hidden}</ul></div>` : ''}
+      <p class="fine">本宮：${esc(pal.name || '')}宮屬${esc(pal.element || '')}・規則集 ${esc(nj.ruleSetVersion || 'najia-v1')}<span class="tag warn">${esc(STATUS[st] || STATUS.pending)}</span></p>
+      <p class="fine">排盤是確定的計算；旺衰、用神、應期等判讀尚未加入。</p>
+    </details>`;
+  }
+  function najiaHTML(r, saveError) {
+    if (r.najia && Array.isArray(r.najia.lines)) return najiaChartHTML(r.najia, null);
+    if (r.najiaBackfill && r.najiaBackfill.najia) return najiaChartHTML(r.najiaBackfill.najia, r.najiaBackfill.at);
+    const head = '<section class="najia-empty" aria-labelledby="nj-h"><h3 id="nj-h">六爻排盤</h3>';
+    if (!castInRange(r)) {
+      return head + `<p class="fine">這筆紀錄沒有排盤：${esc(r.najiaError || '起卦時間超出曆法表支援的範圍（1900 至 2100 年）')}。補排也無法計算。</p></section>`;
+    }
+    if (saveError) return head + `<p class="fine">這筆紀錄沒有排盤${r.najiaError ? '：' + esc(r.najiaError) : ''}。</p></section>`;
+    return head + `<p class="fine">${r.najiaError ? '起卦當下沒有排出盤：' + esc(r.najiaError) + '。' : '這筆紀錄在加入六爻排盤之前建立，還沒有排盤。'}可以用當時的起卦時間補排，結果會標明是事後補排，原判讀不會被改寫。</p>
+      <p class="fine">補排依目前的子時設定：${esc(ZI_LABEL[loadSettings().ziRule])}。</p>
+      <div class="actions"><button type="button" id="nj-fill">補排盤</button></div><p class="fine" id="nj-msg" role="status"></p></section>`;
+  }
+
   function showReading(id) {
     const r = store.get(id);
     if (!r) { showHistory(); return; }
@@ -257,7 +355,7 @@
     render(`${backLink()}<p class="q-eyebrow">卜易 · 卦象</p>
       ${saveError ? `<div class="notice warn">這次沒有存下來（${esc(saveError)}）。<button type="button" class="link" id="copy">複製這筆紀錄</button></div>` : ''}
       <div class="buyi-q">你問：${esc(r.question)}</div>
-      <p class="when">${esc(fmt(r.castAt))}${r.timePrecision === 'approx' ? '（大約）' : ''}・${r.castMethod === 'manual' ? '實體銅錢' : '線上擲錢'}</p>
+      ${timesHTML(r)}
       <div class="pair">${fig(r.lines, '本卦・' + esc(P.name))}${C ? `<span class="arrow" aria-hidden="true">→</span>${fig(changedValues, '之卦・' + esc(C.name))}` : ''}</div>
       <p class="frame-note">${esc(GG.CONFIG.frameNote)}</p>
       <div class="anchor"><h2>${esc(a.title)}</h2><p class="orig">${esc(a.original)}</p>
@@ -265,6 +363,7 @@
       <p class="rule">${esc(meta.text)}${meta.status === 'verified' ? '' : `<span class="tag warn">規則${esc(STATUS[meta.status])}</span>`}</p>
       ${r.ruleTrace.readings.map(readingBlock).join('')}
       <p class="fine">白話為練息場自譯草稿，僅供參考。</p>
+      ${najiaHTML(r, saveError)}
       ${GG.risk.flags(r.question).length || (r.riskFlags && r.riskFlags.length) ? `<div class="notice warn">${esc(GG.CONFIG.riskNotice)}</div>` : ''}
       <section class="ai" id="ai" aria-labelledby="ai-h"></section>
       ${saveError ? watchHTML(r) : reviewHTML(r)}
@@ -277,6 +376,14 @@
       ${saveError ? '' : followupHTML(r)}
       <div class="actions"><button type="button" id="new">再問一件事</button><button type="button" id="hist">看紀錄</button></div>`);
     by('back').onclick = showHome;
+    if (by('nj-fill')) by('nj-fill').onclick = () => {
+      const msg = by('nj-msg');
+      const out = najiaBackfillFor(r);
+      if (!out.najia) { msg.textContent = '這次沒有排出來：' + out.najiaError; return; }
+      const res = store.addNajiaBackfill(r.id, { at: new Date().toISOString(), najia: out.najia });
+      if (res.ok) showReading(r.id);
+      else msg.textContent = res.error === 'not found' ? '找不到這筆紀錄。' : res.error === 'exists' ? '這筆紀錄已經有排盤了。' : '沒有存下來：' + res.error;
+    };
     aiSection(r, by('ai'));
     if (by('copy')) by('copy').onclick = () => copyText(JSON.stringify(r, null, 2), by('copy'));
     by('new').onclick = () => showAsk();

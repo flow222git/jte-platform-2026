@@ -146,6 +146,45 @@ button.link{border:0;background:none;color:var(--accent);text-decoration:underli
 .fu p{margin:2px 0 0;overflow-wrap:anywhere}
 .followups textarea{width:100%}
 
+/* 判讀頁時間 */
+.times{margin:0;display:flex;flex-wrap:wrap;gap:2px 16px;font-size:13px;color:var(--ink-soft)}
+.times div{display:flex;gap:6px}
+.times dt{color:var(--ink-faint)}
+.times dd{margin:0}
+
+/* 六爻排盤 */
+details.najia,.najia-empty{border-top:1px solid var(--line);padding-top:10px}
+details.najia[open]{display:flex;flex-direction:column;gap:10px}
+details.najia summary{display:flex;flex-direction:column;gap:2px}
+details.najia summary::-webkit-details-marker{display:none}
+.nj-title{font-family:var(--serif);font-weight:500;font-size:15px;color:var(--ink)}
+.nj-title::after{content:"展開";margin-left:8px;font-family:var(--sans);font-size:12px;color:var(--accent)}
+details.najia[open] .nj-title::after{content:"收起"}
+.nj-sum{font-size:13.5px;color:var(--ink-soft);overflow-wrap:anywhere}
+.najia-empty h3{font-family:var(--serif);font-size:15px;font-weight:500;margin:0 0 6px}
+.najia-empty{display:flex;flex-direction:column;gap:8px}
+.nj-pillars{margin:0;font-family:var(--serif);font-size:15px;display:flex;flex-wrap:wrap;gap:4px 14px}
+.nj-table{width:100%;border-collapse:collapse;font-size:14px}
+.nj-table th,.nj-table td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;font-weight:400;vertical-align:top}
+.nj-table thead th{font-size:12px;color:var(--ink-faint)}
+.nj-table tbody th{font-family:var(--serif);color:var(--ink-soft);white-space:nowrap}
+.nj-table tr.moving td,.nj-table tr.moving th{background:var(--warn-soft)}
+.nj-mv{color:var(--warn);margin-right:6px}
+.nj-chg{white-space:nowrap}
+.nj-hidden h4{font-size:14px;font-weight:500;margin:0 0 4px}
+.nj-hidden ul{margin:0;padding-left:1.2em;font-size:14px}
+.nj-backfill .tag{margin-left:0}
+@media (max-width:520px){
+  .nj-table thead{display:none}
+  .nj-table,.nj-table tbody{display:block}
+  .nj-table tr{display:flex;flex-wrap:wrap;gap:2px 12px;padding:8px 6px;border-bottom:1px solid var(--line)}
+  .nj-table th,.nj-table td{border:0;padding:0}
+  .nj-table tbody th{min-width:2.6em}
+  .nj-table td:empty{display:none}
+  .nj-table td::before{content:attr(data-l);margin-right:4px;font-size:12px;color:var(--ink-faint)}
+  .nj-table td[data-l="動變"]{flex-basis:100%}
+}
+
 /* 紀錄 */
 .hist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .hist .row{width:100%;text-align:left;border:1px solid var(--line);border-radius:12px;background:var(--card);

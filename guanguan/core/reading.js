@@ -80,5 +80,6 @@
       literal: t.literal
     };
   }
-  GG.reading = { create, anchor };
+  // najiaSnapshot 也供畫面的「補排盤」使用（舊紀錄沒有 najia 時），算法與起卦當下同一份。
+  GG.reading = { create, anchor, najiaSnapshot };
 })();
