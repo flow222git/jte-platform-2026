@@ -1,0 +1,48 @@
+// 觀觀極簡測試框架：結果寫進 #out、document.title，並 POST 給 jte-testrun.py
+(() => {
+  const suites = [];
+  const lines = [];
+  let pass = 0, fail = 0;
+  function log(s) {
+    lines.push(s);
+    const out = document.getElementById('out');
+    if (out) out.textContent = lines.join('\n');
+  }
+  window.T = {
+    suite(name, fn) { suites.push({ name, fn }); },
+    async check(name, fn) {
+      try { await fn(); pass++; log('PASS ' + name); }
+      catch (e) { fail++; log('FAIL ' + name + ' :: ' + (e && e.message || e)); }
+    },
+    eq(a, b, m) { if (a !== b) throw new Error((m || 'eq') + ' got[' + a + '] want[' + b + ']'); },
+    deepEq(a, b, m) {
+      const x = JSON.stringify(a), y = JSON.stringify(b);
+      if (x !== y) throw new Error((m || 'deepEq') + ' got' + x + ' want' + y);
+    },
+    ok(c, m) { if (!c) throw new Error(m || 'assert failed'); },
+    throws(fn, m) {
+      try { fn(); } catch (e) { return; }
+      throw new Error((m || 'throws') + ' did not throw');
+    },
+    allLineSets() {
+      const out = [];
+      for (let i = 0; i < 4096; i++) {
+        const v = []; let x = i;
+        for (let k = 0; k < 6; k++) { v.push(6 + (x % 4)); x = Math.floor(x / 4); }
+        out.push(v);
+      }
+      return out;
+    },
+    async run() {
+      for (const s of suites) {
+        log('# ' + s.name);
+        try { await s.fn(); }
+        catch (e) { fail++; log('FAIL suite ' + s.name + ' :: ' + (e && e.message || e)); }
+      }
+      if (!suites.length) { fail++; log('FAIL 沒有任何測試組'); }
+      log('---'); log('DONE pass=' + pass + ' fail=' + fail);
+      document.title = 'RESULT pass=' + pass + ' fail=' + fail;
+      try { await fetch('/__result', { method: 'POST', body: lines.join('\n') }); } catch (e) {}
+    }
+  };
+})();
