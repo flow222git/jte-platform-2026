@@ -95,11 +95,12 @@ T.suite('calendar', async () => {
     p = r(0, 0, 11); T.eq(gz(p.day), '甲戌'); T.eq(gz(p.hour), '甲子');
     T.eq(C.pillars(tpe(2024, 3, 10, 23, 0), TPE).ziRule, '23', '預設為 23');
   });
-  await T.check("子時換日 '00':23:00–23:59 日柱不換,時干依當日日干起", () => {
+  await T.check("子時換日 '00':23:00–23:59 日柱不換,時柱子時、時干依隔日日干起(夜子時)", () => {
     const r = (h, m, d) => C.pillars(tpe(2024, 3, d || 10, h, m), TPE, '00');
     let p = r(22, 59); T.eq(gz(p.day), '癸酉'); T.eq(gz(p.hour), '癸亥');
-    p = r(23, 0); T.eq(gz(p.day), '癸酉'); T.eq(gz(p.hour), '壬子');
-    p = r(23, 59); T.eq(gz(p.day), '癸酉'); T.eq(gz(p.hour), '壬子');
+    p = r(23, 0); T.eq(gz(p.day), '癸酉'); T.eq(gz(p.hour), '甲子');
+    p = r(23, 30); T.eq(gz(p.day), '癸酉'); T.eq(gz(p.hour), '甲子', '癸酉日 23:30 → 甲子');
+    p = r(23, 59); T.eq(gz(p.day), '癸酉'); T.eq(gz(p.hour), '甲子');
     p = r(0, 0, 11); T.eq(gz(p.day), '甲戌'); T.eq(gz(p.hour), '甲子');
     T.eq(p.ziRule, '00');
   });
