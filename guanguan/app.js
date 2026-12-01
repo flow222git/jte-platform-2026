@@ -6,6 +6,7 @@
   const $app = document.getElementById('app');
   const $bar = document.getElementById('bar');
   const store = GG.store.create();
+  const OUTCOME = { hit: '應驗', miss: '未應驗', unclear: '無法判定' };
   const STATUS = { pending: '待查證', verified: '已查證', disputed: '來源有異文', draft: '練息場自譯草稿' };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const pad = n => String(n).padStart(2, '0');
@@ -213,6 +214,28 @@
       <div class="actions"><button type="button" id="addfu">追記</button><button type="button" class="danger" id="del">刪除這筆</button></div>
     </section>`;
   }
+  function watchHTML(r, h = 'h3') {
+    const w = r.watch || {};
+    if (!w.until && !w.criteria) return '';
+    return `<div class="watchbox"><${h}>預先登記的觀察</${h}>
+      ${w.until ? `<p>觀察到 ${esc(w.until)}</p>` : ''}${w.criteria ? `<p>怎樣算應驗：${esc(w.criteria)}</p>` : ''}</div>`;
+  }
+  const validReviews = r => (Array.isArray(r.reviews) ? r.reviews : []).filter(x => x && OUTCOME[x.outcome]);
+  // 回顧：對照起卦時預先登記的觀察，判定應驗／未應驗／無法判定。只追加，不改原判讀。
+  function reviewHTML(r) {
+    const items = validReviews(r).slice().reverse().map(x => `<div class="fu"><span class="when">${esc(x.at ? fmt(x.at) : '')}</span>
+      <span class="tag">${esc(OUTCOME[x.outcome])}</span>${x.note ? `<p>${esc(x.note)}</p>` : ''}</div>`).join('');
+    return `<section class="review" aria-labelledby="rv-h"><h3 id="rv-h">回顧</h3>
+      <p class="fine">過一段時間後回來對照：事情的發展和當初的判讀相不相符？回顧只會往後追加，原本的判讀不會被改寫。</p>
+      ${watchHTML(r, 'h4') || '<p class="fine">起卦時沒有預先登記觀察，請依實際情況判定。</p>'}
+      <fieldset class="method"><legend>結果</legend>
+        ${Object.keys(OUTCOME).map(k => `<label><input type="radio" name="rv" value="${k}"> ${OUTCOME[k]}</label>`).join('')}</fieldset>
+      <textarea id="rvn" rows="2" maxlength="300" aria-label="回顧備註" placeholder="為什麼這樣判定（選填，最多 300 字）"></textarea>
+      <p class="fine" id="rvmsg" role="status"></p>
+      <div class="actions"><button type="button" id="addrv">記下回顧</button></div>
+      ${items}
+    </section>`;
+  }
   function showReading(id) {
     const r = store.get(id);
     if (!r) { showHistory(); return; }
@@ -237,14 +260,14 @@
       <p class="when">${esc(fmt(r.castAt))}${r.timePrecision === 'approx' ? '（大約）' : ''}・${r.castMethod === 'manual' ? '實體銅錢' : '線上擲錢'}</p>
       <div class="pair">${fig(r.lines, '本卦・' + esc(P.name))}${C ? `<span class="arrow" aria-hidden="true">→</span>${fig(changedValues, '之卦・' + esc(C.name))}` : ''}</div>
       <p class="frame-note">${esc(GG.CONFIG.frameNote)}</p>
-      <div class="anchor"><h2>${esc(a.title)}</h2><p class="orig">${esc(a.original)}</p></div>
+      <div class="anchor"><h2>${esc(a.title)}</h2><p class="orig">${esc(a.original)}</p>
+        ${a.literal ? `<p class="lit anchor-lit"><span class="lit-label">白話</span>${esc(a.literal)}</p>` : ''}</div>
       <p class="rule">${esc(meta.text)}${meta.status === 'verified' ? '' : `<span class="tag warn">規則${esc(STATUS[meta.status])}</span>`}</p>
       ${r.ruleTrace.readings.map(readingBlock).join('')}
       <p class="fine">白話為練息場自譯草稿，僅供參考。</p>
       ${GG.risk.flags(r.question).length || (r.riskFlags && r.riskFlags.length) ? `<div class="notice warn">${esc(GG.CONFIG.riskNotice)}</div>` : ''}
       <section class="ai" id="ai" aria-labelledby="ai-h"></section>
-      ${r.watch && (r.watch.until || r.watch.criteria) ? `<div class="watchbox"><h3>預先登記的觀察</h3>
-        ${r.watch.until ? `<p>觀察到 ${esc(r.watch.until)}</p>` : ''}${r.watch.criteria ? `<p>怎樣算應驗：${esc(r.watch.criteria)}</p>` : ''}</div>` : ''}
+      ${saveError ? watchHTML(r) : reviewHTML(r)}
       <details class="more"><summary>排盤與規則細節</summary>
         <p>本卦 ${esc(P.fullName)}（第 ${P.number} 卦）${C ? `・之卦 ${esc(C.fullName)}（第 ${C.number} 卦）` : ''}・動爻 ${r.movingLines.length ? esc(r.movingLines.join('、')) : '無'}</p>
         <p>錢面（由初爻起）：${r.coins.map(c => c.map(x => (x === 3 ? '正' : '反')).join('')).join(' / ')}</p>
@@ -263,6 +286,13 @@
       if (res.ok) showReading(r.id);
       else if (res.error === 'not found') alert('找不到這筆紀錄');
       else if (res.error !== 'empty') alert('沒有存下來：' + res.error);
+    };
+    if (by('addrv')) by('addrv').onclick = () => {
+      const pick = $app.querySelector('input[name="rv"]:checked');
+      if (!pick) { by('rvmsg').textContent = '請先選一個結果。'; refocus($app.querySelector('input[name="rv"]')); return; }
+      const res = store.addReview(r.id, { at: new Date().toISOString(), outcome: pick.value, note: by('rvn').value });
+      if (res.ok) showReading(r.id);
+      else by('rvmsg').textContent = res.error === 'not found' ? '找不到這筆紀錄。' : '沒有存下來：' + res.error;
     };
     if (by('del')) by('del').onclick = () => {
       if (confirm('確定刪除這筆紀錄？刪除後無法復原。')) {
@@ -352,8 +382,10 @@
       } catch (e) {
         gua = '（紀錄格式無法辨識）';
       }
+      const rv = validReviews(r);
+      const last = rv.length ? rv[rv.length - 1] : null;
       return `<li><button type="button" class="row" data-id="${esc(r.id)}"><span class="when">${esc(fmt(r.castAt))}</span>
-        <span class="hq">${esc(r.question)}</span><span class="gua">${gua}</span></button></li>`;
+        <span class="hq">${esc(r.question)}</span><span class="gua">${gua}${last ? `<span class="tag">${esc(OUTCOME[last.outcome])}</span>` : ''}</span></button></li>`;
     }).join('');
     render(`${backLink()}${head('卜易 · 紀錄', '我的問事紀錄')}
       ${list.length ? '<ul class="hist">' + rows + '</ul>' : '<p class="fine">還沒有紀錄。</p>'}

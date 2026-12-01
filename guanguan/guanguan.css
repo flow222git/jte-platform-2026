@@ -134,7 +134,13 @@ button.link{border:0;background:none;color:var(--accent);text-decoration:underli
 .read .label{font-size:13px;color:var(--ink-soft)}
 .tag{display:inline-block;margin-left:8px;padding:0 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-size:12px;white-space:nowrap}
 .tag.warn{background:var(--warn-soft);color:var(--warn)}
-.watchbox h3,.followups h3{font-size:15px;font-weight:500;margin:0 0 6px}
+.anchor-lit{margin-top:10px}
+.lit-label{display:inline-block;margin-right:8px;font-size:12px;color:var(--accent);letter-spacing:.08em}
+.review{border-top:1px solid var(--line);padding-top:14px;display:flex;flex-direction:column;gap:10px}
+.review textarea{width:100%}
+.review .tag{margin-left:8px}
+.review #rvmsg:empty{display:none}
+.watchbox h3,.watchbox h4,.review h3,.followups h3{font-size:15px;font-weight:500;margin:0 0 6px}
 .watchbox p{margin:0;font-size:14px}
 .fu{border-top:1px dashed var(--line);padding:8px 0}
 .fu p{margin:2px 0 0;overflow-wrap:anywhere}
