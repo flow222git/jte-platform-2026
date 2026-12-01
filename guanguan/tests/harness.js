@@ -20,8 +20,14 @@
       if (x !== y) throw new Error((m || 'deepEq') + ' got' + x + ' want' + y);
     },
     ok(c, m) { if (!c) throw new Error(m || 'assert failed'); },
+    // 只接受程式「主動拒絕」丟出的錯誤;TypeError/ReferenceError/SyntaxError 代表程式缺漏或壞掉,不算通過。
     throws(fn, m) {
-      try { fn(); } catch (e) { return; }
+      try { fn(); } catch (e) {
+        if (e instanceof TypeError || e instanceof ReferenceError || e instanceof SyntaxError) {
+          throw new Error((m || 'throws') + ' 丟出的是程式錯誤而非主動拒絕:' + e.name + ': ' + e.message);
+        }
+        return;
+      }
       throw new Error((m || 'throws') + ' did not throw');
     },
     allLineSets() {
