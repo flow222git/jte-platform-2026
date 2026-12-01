@@ -50,7 +50,8 @@
     return {
       title: C ? P.fullName + ' 之 ' + C.fullName : P.fullName + '（六爻不變）',
       label: GG.hex.byNumber(p.hex).name + '・' + t.label,
-      original: t.original
+      original: t.original,
+      literal: t.literal
     };
   }
   GG.reading = { create, anchor };

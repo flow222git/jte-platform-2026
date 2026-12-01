@@ -6,6 +6,14 @@ T.suite('risk', async () => {
   await T.check('多個字詞去重、依字表順序', () => {
     T.deepEq(GG.risk.flags('借錢買股票，股票會漲嗎', ['股票', '借錢']), ['股票', '借錢']);
   });
+  await T.check('法律與財務字詞比中', () => {
+    T.deepEq(GG.risk.flags('這份合約該不該簽'), ['合約']);
+    T.deepEq(GG.risk.flags('要不要買房'), ['買房']);
+    T.deepEq(GG.risk.flags('離婚後遺產怎麼繼承'), ['離婚', '遺產', '繼承']);
+    ['契約', '簽約', '房貸', '賣房', '保險', '理財', '虧損', '破產', '欠款', '詐騙'].forEach(k =>
+      T.ok(GG.CONFIG.riskKeywords.indexOf(k) >= 0, '字表應含 ' + k));
+  });
+  await T.check('一般問題不比中', () => T.deepEq(GG.risk.flags('我想換工作'), []));
   await T.check('空問題不出錯', () => T.deepEq(GG.risk.flags(''), []));
 });
 T.suite('similar', async () => {

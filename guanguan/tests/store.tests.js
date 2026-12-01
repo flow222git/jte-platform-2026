@@ -43,6 +43,26 @@ T.suite('store', async () => {
     T.deepEq(st.addAiReading('zz', { text: '內容' }), { ok: false, error: 'not found' });
     T.eq('aiReadings' in JSON.parse(s.getItem('k'))[0], false);
   });
+  await T.check('addReview 只追加，其他欄位不變', () => {
+    const { s, st } = mk(); st.add(rd('a', '2026-12-01T01:00:00.000Z')); st.addFollowup('a', '追記', '2026-12-02T00:00:00.000Z');
+    const before = JSON.parse(s.getItem('k'))[0];
+    T.ok(st.addReview('a', { at: '2026-12-10T00:00:00.000Z', outcome: 'hit', note: '  對方回覆了  ' }).ok);
+    T.ok(st.addReview('a', { at: '2026-12-20T00:00:00.000Z', outcome: 'unclear' }).ok);
+    const after = JSON.parse(s.getItem('k'))[0];
+    T.deepEq(after.reviews, [{ at: '2026-12-10T00:00:00.000Z', outcome: 'hit', note: '對方回覆了' }, { at: '2026-12-20T00:00:00.000Z', outcome: 'unclear', note: '' }]);
+    delete after.reviews; T.deepEq(after, before, '其他欄位不變');
+  });
+  await T.check('addReview 驗證 outcome、截斷備註、拒絕不存在的 id', () => {
+    const { s, st } = mk(); st.add(rd('a', '2026-12-01T01:00:00.000Z'));
+    T.deepEq(st.addReview('a', { outcome: 'maybe' }), { ok: false, error: 'bad outcome' });
+    T.deepEq(st.addReview('a', {}), { ok: false, error: 'bad outcome' });
+    T.deepEq(st.addReview('a'), { ok: false, error: 'bad outcome' });
+    T.deepEq(st.addReview('zz', { outcome: 'miss' }), { ok: false, error: 'not found' });
+    T.eq('reviews' in JSON.parse(s.getItem('k'))[0], false);
+    T.ok(st.addReview('a', { outcome: 'miss', note: 'x'.repeat(400) }).ok);
+    const r = st.get('a').reviews[0];
+    T.eq(r.outcome, 'miss'); T.eq(r.note.length, 300); T.ok(typeof r.at === 'string' && r.at.length > 0);
+  });
   await T.check('addFollowup 拒絕空白與不存在的 id', () => {
     const { st } = mk(); st.add(rd('a', '2026-12-01T01:00:00.000Z'));
     T.deepEq(st.addFollowup('a', '   '), { ok: false, error: 'empty' });
@@ -81,6 +101,7 @@ T.suite('store', async () => {
     T.deepEq(st.add(rd('a', '2026-12-01T01:00:00.000Z')), E);
     T.deepEq(st.addFollowup('a', '內容'), E);
     T.deepEq(st.addAiReading('a', { text: '內容' }), E);
+    T.deepEq(st.addReview('a', { outcome: 'hit' }), E);
     T.deepEq(st.remove('a'), E);
     T.deepEq(st.clear(), E);
     T.eq(m.getItem('k'), '{壞掉', '寫入都被擋下後原檔仍在');

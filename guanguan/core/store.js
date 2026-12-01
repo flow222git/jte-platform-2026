@@ -23,6 +23,7 @@
   // 只有「物件且 id 是字串」的元素算一筆紀錄；其他元素讀取時略過，寫回時原樣保留。
   const isRecord = x => !!x && typeof x === 'object' && typeof x.id === 'string';
   const BLOCKED = { ok: false, error: '紀錄檔損壞且無法備份，為避免覆蓋已停止寫入' };
+  const REVIEW_OUTCOMES = ['hit', 'miss', 'unclear'];
   const errText = e => String(e && (e.name ? e.name + ': ' : '') + (e.message || e) || e);
 
   function create(storage, key) {
@@ -82,6 +83,18 @@
         if (!r) return { ok: false, error: 'not found' };
         const item = { at: e.at || new Date().toISOString(), model: String(e.model || ''), text };
         r.aiReadings = (Array.isArray(r.aiReadings) ? r.aiReadings : []).concat([item]);
+        return save(l);
+      },
+      // 回顧只能追加：應驗 hit／未應驗 miss／無法判定 unclear，備註選填（最多 300 字）。
+      addReview(id, entry) {
+        const e = entry || {};
+        if (REVIEW_OUTCOMES.indexOf(e.outcome) < 0) return { ok: false, error: 'bad outcome' };
+        const l = load();
+        if (blocked) return copy(BLOCKED);
+        const r = l.find(x => isRecord(x) && x.id === id);
+        if (!r) return { ok: false, error: 'not found' };
+        const item = { at: e.at || new Date().toISOString(), outcome: e.outcome, note: String(e.note || '').trim().slice(0, 300) };
+        r.reviews = (Array.isArray(r.reviews) ? r.reviews : []).concat([item]);
         return save(l);
       },
       remove(id) {

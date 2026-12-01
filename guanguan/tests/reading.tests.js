@@ -42,12 +42,15 @@ T.suite('reading', async () => {
     const r = GG.reading.create(base()), a = GG.reading.anchor(r);
     T.eq(a.title, GG.hex.byNumber(5).fullName + '（六爻不變）');
     T.eq(a.original, GG.hex.byNumber(5).judgment.original);
+    T.eq(a.literal, GG.hex.byNumber(5).judgment.literal);
   });
   await T.check('anchor:有動爻顯示「本卦 之 之卦」與主讀經文', () => {
     const i = base(); i.coins = [[3, 3, 3], [3, 2, 2], [3, 2, 2], [3, 3, 2], [3, 2, 2], [3, 3, 2]]; // 初爻動
     const r = GG.reading.create(i), a = GG.reading.anchor(r);
     T.eq(a.title, GG.hex.byNumber(5).fullName + ' 之 ' + GG.hex.byNumber(r.changedHex).fullName);
     T.eq(a.original, GG.hex.byNumber(5).lines[0].original);
+    T.eq(a.literal, GG.hex.byNumber(5).lines[0].literal);
+    T.ok(a.literal && a.literal !== a.original, '白話應存在且不同於原文');
   });
   await T.check('anchor:三爻變不標主從時，取第一讀（本卦卦辭）', () => {
     const i = base(); i.coins = [[3, 3, 3], [3, 3, 3], [3, 3, 3], [3, 3, 2], [3, 2, 2], [3, 3, 2]]; // [9,9,9,8,7,8]
@@ -57,5 +60,6 @@ T.suite('reading', async () => {
     T.eq(a.title, GG.hex.byNumber(5).fullName + ' 之 ' + GG.hex.byNumber(r.changedHex).fullName);
     T.eq(a.original, GG.hex.byNumber(5).judgment.original);
     T.eq(a.label, GG.hex.byNumber(5).name + '・' + GG.hex.text(5, 'judgment').label);
+    T.eq(a.literal, GG.hex.byNumber(5).judgment.literal);
   });
 });
