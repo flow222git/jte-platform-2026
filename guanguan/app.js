@@ -241,7 +241,8 @@
       <p class="rule">${esc(meta.text)}${meta.status === 'verified' ? '' : `<span class="tag warn">規則${esc(STATUS[meta.status])}</span>`}</p>
       ${r.ruleTrace.readings.map(readingBlock).join('')}
       <p class="fine">白話為練息場自譯草稿，僅供參考。</p>
-      ${r.riskFlags && r.riskFlags.length ? `<div class="notice warn">${esc(GG.CONFIG.riskNotice)}</div>` : ''}
+      ${GG.risk.flags(r.question).length || (r.riskFlags && r.riskFlags.length) ? `<div class="notice warn">${esc(GG.CONFIG.riskNotice)}</div>` : ''}
+      <section class="ai" id="ai" aria-labelledby="ai-h"></section>
       ${r.watch && (r.watch.until || r.watch.criteria) ? `<div class="watchbox"><h3>預先登記的觀察</h3>
         ${r.watch.until ? `<p>觀察到 ${esc(r.watch.until)}</p>` : ''}${r.watch.criteria ? `<p>怎樣算應驗：${esc(r.watch.criteria)}</p>` : ''}</div>` : ''}
       <details class="more"><summary>排盤與規則細節</summary>
@@ -253,6 +254,7 @@
       ${saveError ? '' : followupHTML(r)}
       <div class="actions"><button type="button" id="new">再問一件事</button><button type="button" id="hist">看紀錄</button></div>`);
     by('back').onclick = showHome;
+    aiSection(r, by('ai'));
     if (by('copy')) by('copy').onclick = () => copyText(JSON.stringify(r, null, 2), by('copy'));
     by('new').onclick = () => showAsk();
     by('hist').onclick = showHistory;
@@ -268,6 +270,76 @@
         if (res.ok) showHistory(); else alert('沒有刪除成功：' + res.error);
       }
     };
+  }
+
+  // AI 解讀區：不自動送出；只在按下按鈕時呼叫。模型輸出一律用 textContent，不進 innerHTML。
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  function aiTextNodes(text) {
+    const out = [];
+    String(text).replace(/\r\n?/g, '\n').split(/\n\s*\n/).forEach(par => {
+      const t = par.trim();
+      if (!t) return;
+      const lines = t.split('\n');
+      // 單獨一行的【…】當小標，其餘照段落（段內換行保留）。
+      if (/^【[^】]{1,24}】$/.test(lines[0].trim())) {
+        out.push(el('p', 'ai-h', lines[0].trim()));
+        const rest = lines.slice(1).join('\n').trim();
+        if (rest) out.push(el('p', 'ai-p', rest));
+      } else out.push(el('p', 'ai-p', t));
+    });
+    return out;
+  }
+  function aiSection(r, box) {
+    if (!box) return;
+    const items = (Array.isArray(r.aiReadings) ? r.aiReadings : [])
+      .filter(x => x && typeof x.text === 'string' && x.text.trim())
+      .map(x => ({ at: x.at, model: x.model, text: x.text }));
+    let state = 'idle', error = '';
+    const v = view;
+    function draw() {
+      box.textContent = '';
+      box.appendChild(el('h3', null, 'AI 解讀')).id = 'ai-h';
+      items.slice().reverse().forEach(x => {
+        const item = el('article', 'ai-item');
+        const meta = el('p', 'when', (x.at ? fmt(x.at) : '') + (x.model ? '・' + x.model : ''));
+        item.appendChild(meta);
+        item.appendChild(el('p', 'ai-label', GG.CONFIG.aiLabel));
+        aiTextNodes(x.text).forEach(n => item.appendChild(n));
+        if (x.unsaved) item.appendChild(el('p', 'notice warn', '這則解讀沒有存進紀錄（' + x.unsaved + '）。離開這一頁就會消失，需要的話請先自行複製。'));
+        box.appendChild(item);
+      });
+      if (state === 'error') {
+        box.appendChild(el('div', 'notice warn', '這次沒有取得 AI 解讀：' + error));
+      }
+      box.appendChild(el('p', 'fine', GG.CONFIG.aiConsent));
+      const actions = el('div', 'actions');
+      const label = state === 'loading' ? '解讀中…' : state === 'error' ? '重試' : items.length ? '再解讀一次' : '請 AI 解讀這一卦';
+      const b = el('button', 'primary', label);
+      b.type = 'button'; b.id = 'ai-go';
+      if (state === 'loading') { b.disabled = true; b.setAttribute('aria-busy', 'true'); }
+      b.onclick = ask;
+      actions.appendChild(b);
+      box.appendChild(actions);
+      const live = el('p', 'sr-only', state === 'loading' ? '解讀中' : state === 'error' ? '這次沒有取得 AI 解讀' : '');
+      live.setAttribute('role', 'status');
+      box.appendChild(live);
+    }
+    async function ask() {
+      if (state === 'loading') return;
+      state = 'loading'; draw();
+      const res = await GG.ai.interpret(r);
+      if (res.ok) {
+        const entry = { at: new Date().toISOString(), model: res.model, text: res.text };
+        const saved = store.addAiReading(r.id, entry);
+        if (!saved.ok) entry.unsaved = saved.error === 'not found' ? '這筆紀錄沒有存在這台裝置' : saved.error;
+        items.push(entry);
+        state = 'idle';
+      } else {
+        state = 'error'; error = res.error;
+      }
+      if (v === view) draw(); // 使用者已切到別的畫面就不重繪（成功的解讀仍已存檔）
+    }
+    draw();
   }
 
   function showHistory() {

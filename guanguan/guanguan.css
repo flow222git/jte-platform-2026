@@ -155,3 +155,11 @@ details.rules{text-align:center}
 details.rules summary{font-size:13px}
 details.rules p{margin-top:6px}
 
+/* AI 解讀 */
+.ai{border-top:1px solid var(--line);padding-top:14px;display:flex;flex-direction:column;gap:10px}
+.ai h3{font-size:15px;font-weight:500;margin:0}
+.ai-item{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.ai-label{font-size:12px;color:var(--warn);margin:2px 0 8px}
+.ai-h{font-family:var(--serif);font-weight:600;font-size:15px;color:var(--accent);margin:12px 0 2px}
+.ai-p{font-size:15px;line-height:1.8;margin:4px 0 0;white-space:pre-line;overflow-wrap:anywhere}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
