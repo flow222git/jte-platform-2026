@@ -144,11 +144,12 @@ T.suite('ai', async () => {
     ['1985-06-15T04:00:00.000Z', 'America/New_York', '23']
   ];
 
-  await T.check('CONFIG.aiSendNajia 預設為 false，buildRequest 不帶 najia', () => {
-    T.eq(GG.CONFIG.aiSendNajia, false);
+  await T.check('CONFIG.aiSendNajia 預設為 true（Worker PR #168 已部署）；旗標關閉時 buildRequest 不帶 najia', () => {
+    T.eq(GG.CONFIG.aiSendNajia, true);
     const r = mkReading([9, 7, 8, 7, 6, 7]);
     T.ok(r.najia, '紀錄本身有排盤快照');
-    T.ok(!('najia' in GG.ai.buildRequest(r)), '旗標關閉時不送 najia');
+    T.ok('najia' in GG.ai.buildRequest(r), '旗標開啟時送 najia');
+    withNajiaFlag(false, () => T.ok(!('najia' in GG.ai.buildRequest(r)), '旗標關閉時不送 najia'));
   });
   await T.check('aiSendNajia 開啟：4096 種爻組 × 數個日期都通過 Worker 的 najia 驗證', () => {
     const bad = [];
@@ -294,17 +295,18 @@ T.suite('ai', async () => {
       });
       T.eq(bodies.length, 2); T.ok(bodies[0].najia, '第一次帶 najia'); T.ok(!('najia' in bodies[1]), '重送不帶 najia');
       T.eq(violation(bodies[1]), null);
-      T.deepEq(res, { ok: true, text: '重送成功', model: 'm' });
+      T.deepEq(res, { ok: true, text: '重送成功', model: 'm', chartDropped: true });
       bodies = [];
       res = await GG.ai.interpret(r, (url, init) => { bodies.push(JSON.parse(init.body)); return resp(400, { error: 'x' }); });
-      T.eq(bodies.length, 2, '只重送一次'); T.deepEq(res, { ok: false, status: 400, error: '資料格式不符' });
+      T.eq(bodies.length, 2, '只重送一次'); T.deepEq(res, { ok: false, status: 400, error: '資料格式不符', chartDropped: true });
       bodies = [];
       res = await GG.ai.interpret(r, (url, init) => { bodies.push(JSON.parse(init.body)); return resp(429, { error: 'x' }); });
-      T.eq(bodies.length, 1, '非 400 不重送'); T.eq(res.status, 429);
+      T.eq(bodies.length, 1, '非 400 不重送'); T.eq(res.status, 429); T.ok(!res.chartDropped, '沒重送不標 chartDropped');
+      GG.CONFIG.aiSendNajia = false;
+      let n = 0;
+      res = await GG.ai.interpret(r, () => { n += 1; return resp(400, { error: 'x' }); });
+      T.eq(n, 1, '沒帶 najia 的 400 不重送'); T.eq(res.ok, false); T.ok(!res.chartDropped);
     } finally { GG.CONFIG.aiSendNajia = prev; }
-    let n = 0;
-    const res = await GG.ai.interpret(r, () => { n += 1; return resp(400, { error: 'x' }); });
-    T.eq(n, 1, '沒帶 najia 的 400 不重送'); T.eq(res.ok, false);
   });
   await T.check('interpret 網路錯誤', async () => {
     const res = await GG.ai.interpret(reading, () => Promise.reject(new TypeError('Failed to fetch')));

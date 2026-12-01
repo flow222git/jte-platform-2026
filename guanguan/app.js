@@ -15,6 +15,8 @@
   const by = id => document.getElementById(id);
   // 本機設定（目前只有子時換日方式）。讀寫失敗時退回預設，不影響起卦。
   const ZI_LABEL = { '23': '23:00 換日（子初換日）', '00': '00:00 換日（子正換日）' };
+  // 選單上的說明比 ZI_LABEL 多一句待查證提醒；排盤區與紀錄仍用 ZI_LABEL。
+  const ZI_OPTION = { '23': ZI_LABEL['23'], '00': ZI_LABEL['00'] + '（晚子時時干取次日，待查證）' };
   function loadSettings() {
     let s = {};
     try { s = JSON.parse(localStorage.getItem(GG.CONFIG.settingsKey) || '{}') || {}; } catch (e) { s = {}; }
@@ -99,7 +101,7 @@
         <label class="field inline"><span>時間精度</span>
           <select id="p"><option value="exact">精確</option><option value="approx" ${p.timePrecision === 'approx' ? 'selected' : ''}>大約</option></select></label>
         <label class="field inline"><span>子時換日</span>
-          <select id="zi">${Object.keys(ZI_LABEL).map(k => `<option value="${k}" ${zi === k ? 'selected' : ''}>${ZI_LABEL[k]}</option>`).join('')}</select></label>
+          <select id="zi">${Object.keys(ZI_LABEL).map(k => `<option value="${k}" ${zi === k ? 'selected' : ''}>${ZI_OPTION[k]}</option>`).join('')}</select></label>
         <p class="fine" id="zimsg" role="status">目前設定：${esc(ZI_LABEL[zi])}。這是本機設定，之後起卦都照這個排盤。</p>
         <label class="field"><span>觀察到哪一天</span><input id="wu" type="date" value="${esc(w.until || '')}"></label>
         <label class="field"><span>怎樣算應驗</span><textarea id="wc" rows="2" placeholder="例如：一個月內對方主動回覆">${esc(w.criteria)}</textarea></label>
@@ -401,7 +403,7 @@
       ${GG.risk.flags(r.question).length || (r.riskFlags && r.riskFlags.length) ? `<div class="notice warn">${esc(GG.CONFIG.riskNotice)}</div>` : ''}
       <section class="ai" id="ai" aria-labelledby="ai-h"></section>
       ${saveError ? watchHTML(r) : reviewHTML(r)}
-      <details class="more"><summary>排盤與規則細節</summary>
+      <details class="more"><summary>卦象與規則細節</summary>
         <p>本卦 ${esc(P.fullName)}（第 ${P.number} 卦）${C ? `・之卦 ${esc(C.fullName)}（第 ${C.number} 卦）` : ''}・動爻 ${r.movingLines.length ? esc(r.movingLines.join('、')) : '無'}</p>
         <p>錢面（由初爻起）：${r.coins.map(c => c.map(x => (x === 3 ? '正' : '反')).join('')).join(' / ')}</p>
         <p>規則集 ${esc(r.ruleSetVersion)}・${esc(r.ruleTrace.ruleId)}・${esc(STATUS[meta.status])}</p>
@@ -460,12 +462,13 @@
     });
     return out;
   }
+  const CHART_DROPPED = '這次 AI 沒有讀到六爻排盤（資料未通過檢查）';
   function aiSection(r, box) {
     if (!box) return;
     const items = (Array.isArray(r.aiReadings) ? r.aiReadings : [])
       .filter(x => x && typeof x.text === 'string' && x.text.trim())
       .map(x => ({ at: x.at, model: x.model, text: x.text }));
-    let state = 'idle', error = '';
+    let state = 'idle', error = '', errorChartDropped = false;
     const v = view;
     function draw() {
       box.textContent = '';
@@ -476,11 +479,13 @@
         item.appendChild(meta);
         item.appendChild(el('p', 'ai-label', GG.CONFIG.aiLabel));
         aiTextNodes(x.text).forEach(n => item.appendChild(n));
+        if (x.chartDropped) item.appendChild(el('p', 'fine', CHART_DROPPED));
         if (x.unsaved) item.appendChild(el('p', 'notice warn', '這則解讀沒有存進紀錄（' + x.unsaved + '）。離開這一頁就會消失，需要的話請先自行複製。'));
         box.appendChild(item);
       });
       if (state === 'error') {
         box.appendChild(el('div', 'notice warn', '這次沒有取得 AI 解讀：' + error));
+        if (errorChartDropped) box.appendChild(el('p', 'fine', CHART_DROPPED));
       }
       box.appendChild(el('p', 'fine', GG.CONFIG.aiConsent));
       const actions = el('div', 'actions');
@@ -503,10 +508,11 @@
         const entry = { at: new Date().toISOString(), model: res.model, text: res.text };
         const saved = store.addAiReading(r.id, entry);
         if (!saved.ok) entry.unsaved = saved.error === 'not found' ? '這筆紀錄沒有存在這台裝置' : saved.error;
+        if (res.chartDropped) entry.chartDropped = true; // 只在這次畫面顯示，不存進紀錄
         items.push(entry);
         state = 'idle';
       } else {
-        state = 'error'; error = res.error;
+        state = 'error'; error = res.error; errorChartDropped = !!res.chartDropped;
       }
       if (v === view) draw(); // 使用者已切到別的畫面就不重繪（成功的解讀仍已存檔）
     }

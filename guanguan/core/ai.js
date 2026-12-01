@@ -100,8 +100,9 @@
     return req;
   }
 
-  // → Promise<{ok:true, text, model} | {ok:false, error, status?}>；不丟錯。
-  // 帶了 najia 卻被 Worker 以 400 擋下時，拿掉 najia 重送一次（以重送結果為準），避免壞掉的排盤快照擋住解讀。
+  // → Promise<{ok:true, text, model, chartDropped?} | {ok:false, error, status?, chartDropped?}>；不丟錯。
+  // 帶了 najia 卻被 Worker 以 400 擋下時，拿掉 najia 重送一次（以重送結果為準），避免壞掉的排盤快照擋住解讀；
+  // 這時結果帶 chartDropped: true，畫面據此說明 AI 這次沒有讀到排盤。
   async function interpret(r, fetchImpl, opts) {
     const f = fetchImpl || (typeof fetch === 'function' ? fetch.bind(window) : null);
     const o = Object.assign({ timeoutMs: TIMEOUT_MS, endpoint: GG.CONFIG.aiEndpoint }, opts);
@@ -112,7 +113,7 @@
     const first = await send(f, o, body);
     if (first.ok || first.status !== 400 || !req.najia) return first;
     delete req.najia;
-    return send(f, o, JSON.stringify(req));
+    return Object.assign(await send(f, o, JSON.stringify(req)), { chartDropped: true });
   }
 
   async function send(f, o, body) {
