@@ -1,0 +1,414 @@
+// 觀觀畫面：唯一碰 DOM 的檔案（古錢與爻條的 HTML 字串在 ui-coins.js）。所有使用者文字都經過 esc() 才進 innerHTML。
+// 動線照 ven-i 卜易：首頁 → 問事 → 靜心 → 擲錢（n/6）→ 六爻已成、按「看卦象」→ 判讀。
+(() => {
+  const GG = window.GG;
+  const UI = GG.ui;
+  const $app = document.getElementById('app');
+  const $bar = document.getElementById('bar');
+  const store = GG.store.create();
+  const OUTCOME = { hit: '應驗', miss: '未應驗', unclear: '無法判定' };
+  const STATUS = { pending: '待查證', verified: '已查證', disputed: '來源有異文', draft: '練息場自譯草稿' };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const pad = n => String(n).padStart(2, '0');
+  const toLocalInput = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  const fmt = iso => { const d = new Date(iso); return d.getFullYear() + '/' + pad(d.getMonth() + 1) + '/' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+  const by = id => document.getElementById(id);
+  const reduceMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const LEAVE_MSG = '擲到一半離開，這次的結果不會保存。確定要離開嗎？';
+  const PAUSE_MS = 700; // 每爻擲完停一下再長出（ven-i 同值）
+  let draft = null; // 進行中的這一卦：問題、設定、已擲錢面；第六爻擲完存檔後帶 saved
+  let view = 0;     // 每次換畫面加一，讓延遲重繪不會蓋掉使用者已切走的畫面
+  // 最近一次操作是滑鼠／觸控還是鍵盤：重繪後把焦點移到新按鈕時，只有鍵盤操作才顯示焦點框。
+  let pointerUsed = false;
+  document.addEventListener('pointerdown', () => { pointerUsed = true; document.documentElement.classList.add('pointer'); }, true);
+  document.addEventListener('keydown', () => { pointerUsed = false; document.documentElement.classList.remove('pointer'); }, true);
+  function refocus(el) {
+    if (!el) return;
+    try { el.focus({ focusVisible: !pointerUsed }); } catch (e) { el.focus(); }
+  }
+
+  document.getElementById('stamp').textContent = GG.CONFIG.stamp + (store.persistent ? '' : '・這個瀏覽器無法保存紀錄');
+  const midCast = () => !!(draft && draft.coins.length && !draft.saved);
+  // 擲到一半切走等於重擲，先確認；確定離開就丟掉這次。
+  function leave() {
+    if (midCast() && !confirm(LEAVE_MSG)) return false;
+    draft = null;
+    return true;
+  }
+  window.addEventListener('beforeunload', e => { if (midCast()) { e.preventDefault(); e.returnValue = ''; } });
+  by('logo').addEventListener('click', () => { if (leave()) showHome(); });
+
+  // 換畫面：內文進 #app，主按鈕進固定在底部的 #bar（沒有就收起）。
+  function render(html, barHTML) {
+    view++;
+    $app.innerHTML = `<div class="step">${html}</div>`;
+    $bar.innerHTML = barHTML ? `<div class="bar-inner">${barHTML}</div>` : '';
+    $bar.hidden = !barHTML;
+    window.scrollTo(0, 0);
+  }
+  const backLink = (label = '← 回首頁') => `<button type="button" class="home-link" id="back">${label}</button>`;
+  const head = (eyebrow, title, hint) => `<p class="q-eyebrow">${eyebrow}</p><h2 class="q">${title}</h2>${hint ? `<p class="q-hint">${hint}</p>` : ''}`;
+  function copyText(text, btn) {
+    const fallback = () => {
+      const ta = document.createElement('textarea'); ta.value = text; ta.rows = 6;
+      $app.appendChild(ta); ta.select(); btn.textContent = '請手動複製下方文字';
+    };
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => { btn.textContent = '已複製'; }, fallback);
+    else fallback();
+  }
+
+  function showHome() {
+    render(`<p class="intro-motto">觀己，觀勢，觀其變</p>
+      <div class="intro-block"><p>心裡有一關過不去的時候，<br>先停下來，靜心擲一卦，<br>借古人的框架看看自己站在哪裡。</p></div>
+      <div class="intro-block"><p>卦象<b>不是預言</b>，是一面鏡子：<br>照見<b>此刻的處境</b>與<b>情勢的走向</b>，<br>再決定你要怎麼走。</p></div>
+      <button type="button" class="entry" id="enter"><div class="entry-title">卜易</div><div class="entry-sub">以古錢占問，求一卦參考</div>
+        <p class="entry-desc">寫下想問的事，靜心後擲六次古錢，由下往上得出本卦與之卦，再對照經文。</p><span class="entry-go">進入 →</span></button>
+      <button type="button" class="hist-entry-link" id="hist">我的問事紀錄 →</button>`);
+    by('enter').onclick = () => showAsk();
+    by('hist').onclick = showHistory;
+  }
+
+  // 問事：問題、擲錢方式；時間精度與觀察登記收在次要展開區。prev 用於從靜心頁返回修改。
+  function showAsk(prev) {
+    const p = prev || {};
+    const w = p.watch || {};
+    render(`${backLink()}${head('卜易 · 問事', '想問什麼事？', '一次問一件事，寫具體一點，之後比較好對照。')}
+      <textarea id="q" rows="4" maxlength="300" aria-label="想問的事" placeholder="例如：我該不該在年底前接下這個合作？">${esc(p.question)}</textarea>
+      <fieldset class="method"><legend>擲錢方式</legend>
+        <label><input type="radio" name="m" value="crypto" ${p.method === 'manual' ? '' : 'checked'}> 線上擲古錢</label>
+        <label><input type="radio" name="m" value="manual" ${p.method === 'manual' ? 'checked' : ''}> 用實體銅錢自己擲</label></fieldset>
+      <details class="watch" ${p.timeEdited || w.until || w.criteria ? 'open' : ''}><summary>起卦時間與預先登記觀察（選填）</summary>
+        <label class="field"><span>起卦時間</span><input id="t" type="datetime-local" value="${esc(p.castAtInput || toLocalInput(new Date()))}"></label>
+        <label class="field inline"><span>時間精度</span>
+          <select id="p"><option value="exact">精確</option><option value="approx" ${p.timePrecision === 'approx' ? 'selected' : ''}>大約</option></select></label>
+        <label class="field"><span>觀察到哪一天</span><input id="wu" type="date" value="${esc(w.until || '')}"></label>
+        <label class="field"><span>怎樣算應驗</span><textarea id="wc" rows="2" placeholder="例如：一個月內對方主動回覆">${esc(w.criteria)}</textarea></label>
+      </details>
+      <div id="similar"></div>`,
+    '<button type="button" class="btn btn-primary" id="next">下一步</button>');
+    by('back').onclick = showHome;
+    let timeEdited = !!p.timeEdited;
+    by('t').addEventListener('input', () => { timeEdited = true; });
+    const next = force => {
+      const q = by('q').value.trim();
+      if (!q) { by('q').focus(); return; }
+      if (!force) {
+        const hit = GG.similar.findRecent(q, store.list(), new Date().toISOString());
+        if (hit) {
+          by('similar').innerHTML = `<div class="notice">這件事在 ${esc(fmt(hit.reading.castAt))} 已經問過（「${esc(hit.reading.question)}」）。同一件事不必反覆占問。
+            <button type="button" class="link" id="seeOld">看上次的判讀</button> <button type="button" class="link" id="force">仍要起卦</button></div>`;
+          by('seeOld').onclick = () => showReading(hit.reading.id);
+          by('force').onclick = () => next(true);
+          return;
+        }
+      }
+      draft = {
+        question: q, askedAt: p.askedAt || new Date().toISOString(), timeEdited, castAtInput: by('t').value,
+        timePrecision: by('p').value, watch: { until: by('wu').value || undefined, criteria: by('wc').value },
+        method: $app.querySelector('input[name="m"]:checked').value, coins: []
+      };
+      showCalm();
+    };
+    by('next').onclick = () => next(false);
+  }
+
+  // 靜心（ven-i buyiQuestion：「卜易 · 靜心」與「靜好了，開始擲錢」）
+  function showCalm() {
+    const manual = draft.method === 'manual';
+    render(`${backLink('← 返回修改')}${head('卜易 · 靜心', '先靜下來，想著你的問題', '把心定下，將想問的事在心裡想清楚。占問貴在誠，問題越具體，越能對照。')}
+      <div class="buyi-q">你問：${esc(draft.question)}</div>
+      <p class="fine">${manual ? '準備好三枚銅錢。每一爻擲一次，再照實點出三枚的正反面。' : '接下來擲六次，每次三枚古錢，由下往上排成一卦。'}擲出的結果不重擲。</p>`,
+    '<button type="button" class="btn btn-primary" id="start">靜好了，開始擲錢</button>');
+    by('back').onclick = () => { const d = draft; draft = null; showAsk(d); };
+    by('start').onclick = showCast;
+    refocus(by('start'));
+  }
+
+  // 擲錢（ven-i buyiToss）：六個空位由下往上長出；古錢翻面後顯示「第 n 爻：9 · 老陽（變爻）」。
+  function showCast() {
+    const n = draft.coins.length;
+    const done = n === 6;
+    const manual = draft.method === 'manual';
+    const values = draft.coins.map(GG.cast.lineValue);
+    const last = draft.coins[n - 1];
+    const coins = manual && !done
+      ? `<div class="coins pick">${[0, 1, 2].map(i => `<button type="button" class="coin-btn" data-i="${i}" aria-label="第${i + 1}枚，還沒選"><span class="coin">${UI.coinSVG('blank')}</span><span class="cap">未選</span></button>`).join('')}</div>`
+      : `<div class="coins">${[0, 1, 2].map(i => `<span class="coin">${UI.coinSVG(done ? UI.faceOf(last[i]) : 'blank')}</span>`).join('')}</div>`;
+    const hint = done ? '這就是這次的卦。看清楚了，再進入判讀。'
+      : manual ? '擲實體銅錢後，點錢幣標出正反面（點一下切換），再按確定。'
+        : '由下而上，一爻一爻擲。每擲一次＝三枚古錢，按下方按鈕擲出。';
+    const result = done ? UI.resultText(6, values[5]) : manual ? '正面記 3、反面記 2' : '按下方按鈕，擲出三枚古錢';
+    render(`${backLink()}${head(`卜易 · 擲錢（${n}/6）`, done ? '六爻已成' : `擲出第 ${n + 1} 爻`, hint)}
+      ${UI.stackHTML(values, { slots: true })}
+      <div class="coin-wrap">${coins}<div class="coin-result" id="result" role="status">${esc(result)}</div></div>
+      <details class="rules"><summary>擲錢規則</summary><p class="fine">正面=3、反面=2；三枚相加 6 老陰（變）、7 少陽、8 少陰、9 老陽（變）。擲出的結果不重擲。</p></details>`,
+    `<button type="button" class="btn btn-primary" id="toss" ${manual && !done ? 'disabled' : ''}>${done ? '看卦象' : manual ? '確定這一爻' : '擲這一爻'}</button>`);
+    if (n) $app.querySelectorAll('.yao-stack .yao')[6 - n].classList.add('fresh');
+    by('back').onclick = () => { if (leave()) showHome(); };
+    const btn = by('toss');
+    if (done) {
+      btn.onclick = () => { const s = draft.saved; draft = null; renderReading(s.r, s.error); };
+      refocus(btn);
+      return;
+    }
+    const picks = [...$app.querySelectorAll('.pick .coin-btn')];
+    picks.forEach(b => b.onclick = () => {
+      const face = b.dataset.face === 'heads' ? 'tails' : 'heads';
+      b.dataset.face = face;
+      b.querySelector('.coin').innerHTML = UI.coinSVG(face === 'heads' ? 'yang' : 'yin');
+      b.querySelector('.cap').textContent = face === 'heads' ? '正面' : '反面';
+      b.setAttribute('aria-label', '第' + (+b.dataset.i + 1) + '枚，目前' + (face === 'heads' ? '正面' : '反面'));
+      btn.disabled = picks.some(x => !x.dataset.face);
+    });
+    btn.onclick = () => {
+      btn.disabled = true;
+      picks.forEach(b => { b.disabled = true; });
+      const line = manual ? GG.cast.manualLine(picks.map(b => b.dataset.face)) : GG.cast.tossLine();
+      if (!manual) {
+        $app.querySelectorAll('.coins .coin').forEach((c, i) => {
+          const set = () => { c.innerHTML = UI.coinSVG(UI.faceOf(line[i])); };
+          if (reduceMotion()) { set(); return; }
+          c.classList.add('flip');
+          setTimeout(() => { set(); c.classList.remove('flip'); }, 160);
+        });
+      }
+      by('result').textContent = UI.resultText(n + 1, GG.cast.lineValue(line));
+      draft.coins.push(line);
+      if (draft.coins.length === 6) save(); // 第六爻擲完就存檔，之後停在擲錢頁等「看卦象」
+      const v = view;
+      setTimeout(() => { if (v === view && draft) showCast(); }, PAUSE_MS);
+    };
+    // 手動模式的確定鍵一開始是停用的，焦點放在第一枚錢幣。
+    refocus(manual ? picks[0] : btn);
+  }
+
+  function save() {
+    const castAt = draft.timeEdited && draft.castAtInput ? new Date(draft.castAtInput).toISOString() : new Date().toISOString();
+    const r = GG.reading.create({
+      question: draft.question, askedAt: draft.askedAt, castAt,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      timePrecision: draft.timePrecision, castMethod: draft.method, coins: draft.coins, watch: draft.watch
+    });
+    const res = store.add(r);
+    draft.saved = { r, error: !res.ok ? res.error : store.persistent ? null : '這個瀏覽器無法保存紀錄' };
+  }
+
+  // 經文查證狀態，有勘誤就附註處數。
+  function originalStatus(h) {
+    const n = (h.corrections || []).length;
+    return STATUS[h.provenance.original.status] + (n ? '（已依兩個來源勘誤 ' + n + ' 處）' : '');
+  }
+  function readingBlock(x) {
+    const t = GG.hex.text(x.hex, x.kind, x.position);
+    const h = GG.hex.byNumber(x.hex);
+    return `<div class="read ${x.primary ? 'primary' : ''}">
+      <div class="label">${esc(h.name)}・${esc(t.label)}${x.primary ? '<span class="tag">主</span>' : ''}${x.role ? `<span class="tag">${esc(x.role)}</span>` : ''}</div>
+      <p class="orig">${esc(t.original)}</p><p class="lit">${esc(t.literal)}</p>
+      <p class="fine status">經文：${esc(originalStatus(h))}</p></div>`;
+  }
+  function followupHTML(r) {
+    const items = (r.followups || []).map(f => `<div class="fu"><span class="when">${esc(fmt(f.at))}</span><p>${esc(f.text)}</p></div>`).join('');
+    return `<section class="followups"><h3>後來發生的事</h3>
+      ${items || '<p class="fine">還沒有追記。原本的判讀不會被改寫，只能往後追加。</p>'}
+      <textarea id="fu" rows="2" placeholder="記下實際發生的事"></textarea>
+      <div class="actions"><button type="button" id="addfu">追記</button><button type="button" class="danger" id="del">刪除這筆</button></div>
+    </section>`;
+  }
+  function watchHTML(r, h = 'h3') {
+    const w = r.watch || {};
+    if (!w.until && !w.criteria) return '';
+    return `<div class="watchbox"><${h}>預先登記的觀察</${h}>
+      ${w.until ? `<p>觀察到 ${esc(w.until)}</p>` : ''}${w.criteria ? `<p>怎樣算應驗：${esc(w.criteria)}</p>` : ''}</div>`;
+  }
+  const validReviews = r => (Array.isArray(r.reviews) ? r.reviews : []).filter(x => x && OUTCOME[x.outcome]);
+  // 回顧：對照起卦時預先登記的觀察，判定應驗／未應驗／無法判定。只追加，不改原判讀。
+  function reviewHTML(r) {
+    const items = validReviews(r).slice().reverse().map(x => `<div class="fu"><span class="when">${esc(x.at ? fmt(x.at) : '')}</span>
+      <span class="tag">${esc(OUTCOME[x.outcome])}</span>${x.note ? `<p>${esc(x.note)}</p>` : ''}</div>`).join('');
+    return `<section class="review" aria-labelledby="rv-h"><h3 id="rv-h">回顧</h3>
+      <p class="fine">過一段時間後回來對照：事情的發展和當初的判讀相不相符？回顧只會往後追加，原本的判讀不會被改寫。</p>
+      ${watchHTML(r, 'h4') || '<p class="fine">起卦時沒有預先登記觀察，請依實際情況判定。</p>'}
+      <fieldset class="method"><legend>結果</legend>
+        ${Object.keys(OUTCOME).map(k => `<label><input type="radio" name="rv" value="${k}"> ${OUTCOME[k]}</label>`).join('')}</fieldset>
+      <textarea id="rvn" rows="2" maxlength="300" aria-label="回顧備註" placeholder="為什麼這樣判定（選填，最多 300 字）"></textarea>
+      <p class="fine" id="rvmsg" role="status"></p>
+      <div class="actions"><button type="button" id="addrv">記下回顧</button></div>
+      ${items}
+    </section>`;
+  }
+  function showReading(id) {
+    const r = store.get(id);
+    if (!r) { showHistory(); return; }
+    try {
+      renderReading(r, null);
+    } catch (e) {
+      console.error(e);
+      render(`<div class="notice warn">這筆紀錄的格式無法辨識，可能來自較新或較舊的版本。</div>
+        <div class="actions"><button type="button" id="hist">回到紀錄</button></div>`);
+      by('hist').onclick = showHistory;
+    }
+  }
+  function renderReading(r, saveError) {
+    const a = GG.reading.anchor(r);
+    const P = GG.hex.byNumber(r.primaryHex), C = r.changedHex ? GG.hex.byNumber(r.changedHex) : null;
+    const meta = GG.rules.ZHUXI_V1_META.find(m => m.id === r.ruleTrace.ruleId);
+    const changedValues = r.lines.map(v => (v === 6 ? 7 : v === 9 ? 8 : v));
+    const fig = (values, cap) => `<figure class="hexfig">${UI.stackHTML(values)}<figcaption>${cap}</figcaption></figure>`;
+    render(`${backLink()}<p class="q-eyebrow">卜易 · 卦象</p>
+      ${saveError ? `<div class="notice warn">這次沒有存下來（${esc(saveError)}）。<button type="button" class="link" id="copy">複製這筆紀錄</button></div>` : ''}
+      <div class="buyi-q">你問：${esc(r.question)}</div>
+      <p class="when">${esc(fmt(r.castAt))}${r.timePrecision === 'approx' ? '（大約）' : ''}・${r.castMethod === 'manual' ? '實體銅錢' : '線上擲錢'}</p>
+      <div class="pair">${fig(r.lines, '本卦・' + esc(P.name))}${C ? `<span class="arrow" aria-hidden="true">→</span>${fig(changedValues, '之卦・' + esc(C.name))}` : ''}</div>
+      <p class="frame-note">${esc(GG.CONFIG.frameNote)}</p>
+      <div class="anchor"><h2>${esc(a.title)}</h2><p class="orig">${esc(a.original)}</p>
+        ${a.literal ? `<p class="lit anchor-lit"><span class="lit-label">白話</span>${esc(a.literal)}</p>` : ''}</div>
+      <p class="rule">${esc(meta.text)}${meta.status === 'verified' ? '' : `<span class="tag warn">規則${esc(STATUS[meta.status])}</span>`}</p>
+      ${r.ruleTrace.readings.map(readingBlock).join('')}
+      <p class="fine">白話為練息場自譯草稿，僅供參考。</p>
+      ${GG.risk.flags(r.question).length || (r.riskFlags && r.riskFlags.length) ? `<div class="notice warn">${esc(GG.CONFIG.riskNotice)}</div>` : ''}
+      <section class="ai" id="ai" aria-labelledby="ai-h"></section>
+      ${saveError ? watchHTML(r) : reviewHTML(r)}
+      <details class="more"><summary>排盤與規則細節</summary>
+        <p>本卦 ${esc(P.fullName)}（第 ${P.number} 卦）${C ? `・之卦 ${esc(C.fullName)}（第 ${C.number} 卦）` : ''}・動爻 ${r.movingLines.length ? esc(r.movingLines.join('、')) : '無'}</p>
+        <p>錢面（由初爻起）：${r.coins.map(c => c.map(x => (x === 3 ? '正' : '反')).join('')).join(' / ')}</p>
+        <p>規則集 ${esc(r.ruleSetVersion)}・${esc(r.ruleTrace.ruleId)}・${esc(STATUS[meta.status])}</p>
+        <p>經文原文：本卦 ${esc(originalStatus(P))}${C ? `・之卦 ${esc(originalStatus(C))}` : ''}・白話：${esc(STATUS[P.provenance.literal.status])}・資料版本 ${esc(r.dataVersion)}</p>
+      </details>
+      ${saveError ? '' : followupHTML(r)}
+      <div class="actions"><button type="button" id="new">再問一件事</button><button type="button" id="hist">看紀錄</button></div>`);
+    by('back').onclick = showHome;
+    aiSection(r, by('ai'));
+    if (by('copy')) by('copy').onclick = () => copyText(JSON.stringify(r, null, 2), by('copy'));
+    by('new').onclick = () => showAsk();
+    by('hist').onclick = showHistory;
+    if (by('addfu')) by('addfu').onclick = () => {
+      const res = store.addFollowup(r.id, by('fu').value);
+      if (res.ok) showReading(r.id);
+      else if (res.error === 'not found') alert('找不到這筆紀錄');
+      else if (res.error !== 'empty') alert('沒有存下來：' + res.error);
+    };
+    if (by('addrv')) by('addrv').onclick = () => {
+      const pick = $app.querySelector('input[name="rv"]:checked');
+      if (!pick) { by('rvmsg').textContent = '請先選一個結果。'; refocus($app.querySelector('input[name="rv"]')); return; }
+      const res = store.addReview(r.id, { at: new Date().toISOString(), outcome: pick.value, note: by('rvn').value });
+      if (res.ok) showReading(r.id);
+      else by('rvmsg').textContent = res.error === 'not found' ? '找不到這筆紀錄。' : '沒有存下來：' + res.error;
+    };
+    if (by('del')) by('del').onclick = () => {
+      if (confirm('確定刪除這筆紀錄？刪除後無法復原。')) {
+        const res = store.remove(r.id);
+        if (res.ok) showHistory(); else alert('沒有刪除成功：' + res.error);
+      }
+    };
+  }
+
+  // AI 解讀區：不自動送出；只在按下按鈕時呼叫。模型輸出一律用 textContent，不進 innerHTML。
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  function aiTextNodes(text) {
+    const out = [];
+    String(text).replace(/\r\n?/g, '\n').split(/\n\s*\n/).forEach(par => {
+      const t = par.trim();
+      if (!t) return;
+      const lines = t.split('\n');
+      // 單獨一行的【…】當小標，其餘照段落（段內換行保留）。
+      if (/^【[^】]{1,24}】$/.test(lines[0].trim())) {
+        out.push(el('p', 'ai-h', lines[0].trim()));
+        const rest = lines.slice(1).join('\n').trim();
+        if (rest) out.push(el('p', 'ai-p', rest));
+      } else out.push(el('p', 'ai-p', t));
+    });
+    return out;
+  }
+  function aiSection(r, box) {
+    if (!box) return;
+    const items = (Array.isArray(r.aiReadings) ? r.aiReadings : [])
+      .filter(x => x && typeof x.text === 'string' && x.text.trim())
+      .map(x => ({ at: x.at, model: x.model, text: x.text }));
+    let state = 'idle', error = '';
+    const v = view;
+    function draw() {
+      box.textContent = '';
+      box.appendChild(el('h3', null, 'AI 解讀')).id = 'ai-h';
+      items.slice().reverse().forEach(x => {
+        const item = el('article', 'ai-item');
+        const meta = el('p', 'when', (x.at ? fmt(x.at) : '') + (x.model ? '・' + x.model : ''));
+        item.appendChild(meta);
+        item.appendChild(el('p', 'ai-label', GG.CONFIG.aiLabel));
+        aiTextNodes(x.text).forEach(n => item.appendChild(n));
+        if (x.unsaved) item.appendChild(el('p', 'notice warn', '這則解讀沒有存進紀錄（' + x.unsaved + '）。離開這一頁就會消失，需要的話請先自行複製。'));
+        box.appendChild(item);
+      });
+      if (state === 'error') {
+        box.appendChild(el('div', 'notice warn', '這次沒有取得 AI 解讀：' + error));
+      }
+      box.appendChild(el('p', 'fine', GG.CONFIG.aiConsent));
+      const actions = el('div', 'actions');
+      const label = state === 'loading' ? '解讀中…' : state === 'error' ? '重試' : items.length ? '再解讀一次' : '請 AI 解讀這一卦';
+      const b = el('button', 'primary', label);
+      b.type = 'button'; b.id = 'ai-go';
+      if (state === 'loading') { b.disabled = true; b.setAttribute('aria-busy', 'true'); }
+      b.onclick = ask;
+      actions.appendChild(b);
+      box.appendChild(actions);
+      const live = el('p', 'sr-only', state === 'loading' ? '解讀中' : state === 'error' ? '這次沒有取得 AI 解讀' : '');
+      live.setAttribute('role', 'status');
+      box.appendChild(live);
+    }
+    async function ask() {
+      if (state === 'loading') return;
+      state = 'loading'; draw();
+      const res = await GG.ai.interpret(r);
+      if (res.ok) {
+        const entry = { at: new Date().toISOString(), model: res.model, text: res.text };
+        const saved = store.addAiReading(r.id, entry);
+        if (!saved.ok) entry.unsaved = saved.error === 'not found' ? '這筆紀錄沒有存在這台裝置' : saved.error;
+        items.push(entry);
+        state = 'idle';
+      } else {
+        state = 'error'; error = res.error;
+      }
+      if (v === view) draw(); // 使用者已切到別的畫面就不重繪（成功的解讀仍已存檔）
+    }
+    draw();
+  }
+
+  function showHistory() {
+    const list = store.list();
+    const rows = list.map(r => {
+      let gua;
+      try {
+        const P = GG.hex.byNumber(r.primaryHex), C = r.changedHex ? GG.hex.byNumber(r.changedHex) : null;
+        gua = esc(P.name) + (C ? ' → ' + esc(C.name) : '');
+      } catch (e) {
+        gua = '（紀錄格式無法辨識）';
+      }
+      const rv = validReviews(r);
+      const last = rv.length ? rv[rv.length - 1] : null;
+      return `<li><button type="button" class="row" data-id="${esc(r.id)}"><span class="when">${esc(fmt(r.castAt))}</span>
+        <span class="hq">${esc(r.question)}</span><span class="gua">${gua}${last ? `<span class="tag">${esc(OUTCOME[last.outcome])}</span>` : ''}</span></button></li>`;
+    }).join('');
+    render(`${backLink()}${head('卜易 · 紀錄', '我的問事紀錄')}
+      ${list.length ? '<ul class="hist">' + rows + '</ul>' : '<p class="fine">還沒有紀錄。</p>'}
+      <div class="actions"><button type="button" id="export" ${list.length ? '' : 'disabled'}>匯出 JSON</button>
+        <button type="button" class="danger" id="clear" ${list.length ? '' : 'disabled'}>全部刪除</button></div>
+      <p class="fine">紀錄只存在這台裝置的瀏覽器裡，不會上傳。清除瀏覽器資料就會消失，建議定期匯出。</p>`);
+    by('back').onclick = showHome;
+    $app.querySelectorAll('.row').forEach(b => b.onclick = () => showReading(b.dataset.id));
+    by('export').onclick = () => {
+      const blob = new Blob([store.exportJSON()], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'guanguan-' + new Date().toISOString().slice(0, 10) + '.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
+    by('clear').onclick = () => {
+      if (confirm('確定刪除全部 ' + list.length + ' 筆紀錄？刪除後無法復原。')) {
+        const res = store.clear();
+        if (res.ok) showHistory(); else alert('沒有刪除成功：' + res.error);
+      }
+    };
+  }
+
+  showHome();
+})();

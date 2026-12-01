@@ -1,0 +1,10 @@
+[
+ {
+  "number": 17,
+  "field": "lines.6.original",
+  "from": "上九",
+  "to": "上六",
+  "sourceIds": ["ctext-zhouyi", "wikisource-zhouyi"],
+  "note": "隨卦上卦兌、上爻為陰爻，爻題應為「上六」。ctext 與維基文庫皆作上六；ven-i/data/hexagrams.json 作上九，ven-i 不改，在此勘誤。見 guanguan/docs/text-verification.md。"
+ }
+]

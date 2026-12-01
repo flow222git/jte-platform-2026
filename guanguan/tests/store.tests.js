@@ -1,0 +1,135 @@
+T.suite('store', async () => {
+  const mk = () => { const s = GG.store.memoryStorage(); return { s, st: GG.store.create(s, 'k') }; };
+  const rd = (id, castAt) => ({ id, castAt, question: 'q' + id, followups: [], slip: null, extra: { keep: 1 } });
+  await T.check('add 後 list 依 castAt 新到舊', () => {
+    const { st } = mk();
+    T.ok(st.add(rd('a', '2026-12-01T01:00:00.000Z')).ok);
+    T.ok(st.add(rd('b', '2026-12-01T02:00:00.000Z')).ok);
+    T.deepEq(st.list().map(r => r.id), ['b', 'a']);
+  });
+  await T.check('未知欄位原樣保存（含 slip)', () => {
+    const { st } = mk(); st.add(rd('a', '2026-12-01T01:00:00.000Z'));
+    const r = st.get('a'); T.eq(r.slip, null); T.deepEq(r.extra, { keep: 1 });
+  });
+  await T.check('get/list 回傳拷貝，改它不影響存檔', () => {
+    const { st } = mk(); st.add(rd('a', '2026-12-01T01:00:00.000Z'));
+    st.get('a').question = '被改了'; st.list()[0].question = '被改了';
+    T.eq(st.get('a').question, 'qa');
+  });
+  await T.check('重複 id 拒絕', () => {
+    const { st } = mk(); st.add(rd('a', '2026-12-01T01:00:00.000Z'));
+    T.eq(st.add(rd('a', '2026-12-01T02:00:00.000Z')).ok, false);
+  });
+  await T.check('addFollowup 只追加，原判讀不變', () => {
+    const { st } = mk(); st.add(rd('a', '2026-12-01T01:00:00.000Z'));
+    T.ok(st.addFollowup('a', ' 對方回覆了 ', '2026-12-05T00:00:00.000Z').ok);
+    T.ok(st.addFollowup('a', '後來簽約', '2026-12-09T00:00:00.000Z').ok);
+    const r = st.get('a');
+    T.deepEq(r.followups, [{ at: '2026-12-05T00:00:00.000Z', text: '對方回覆了' }, { at: '2026-12-09T00:00:00.000Z', text: '後來簽約' }]);
+    T.eq(r.question, 'qa');
+  });
+  await T.check('addAiReading 只追加，其他欄位不變', () => {
+    const { s, st } = mk(); st.add(rd('a', '2026-12-01T01:00:00.000Z')); st.addFollowup('a', '追記', '2026-12-02T00:00:00.000Z');
+    const before = JSON.parse(s.getItem('k'))[0];
+    T.ok(st.addAiReading('a', { at: '2026-12-03T00:00:00.000Z', model: 'm1', text: '【此刻】一' }).ok);
+    T.ok(st.addAiReading('a', { at: '2026-12-04T00:00:00.000Z', model: 'm2', text: '二' }).ok);
+    const after = JSON.parse(s.getItem('k'))[0];
+    T.deepEq(after.aiReadings, [{ at: '2026-12-03T00:00:00.000Z', model: 'm1', text: '【此刻】一' }, { at: '2026-12-04T00:00:00.000Z', model: 'm2', text: '二' }]);
+    delete after.aiReadings; T.deepEq(after, before, '其他欄位不變');
+  });
+  await T.check('addAiReading 拒絕空白與不存在的 id，不新增欄位', () => {
+    const { s, st } = mk(); st.add(rd('a', '2026-12-01T01:00:00.000Z'));
+    T.deepEq(st.addAiReading('a', { text: '  ' }), { ok: false, error: 'empty' });
+    T.deepEq(st.addAiReading('zz', { text: '內容' }), { ok: false, error: 'not found' });
+    T.eq('aiReadings' in JSON.parse(s.getItem('k'))[0], false);
+  });
+  await T.check('addReview 只追加，其他欄位不變', () => {
+    const { s, st } = mk(); st.add(rd('a', '2026-12-01T01:00:00.000Z')); st.addFollowup('a', '追記', '2026-12-02T00:00:00.000Z');
+    const before = JSON.parse(s.getItem('k'))[0];
+    T.ok(st.addReview('a', { at: '2026-12-10T00:00:00.000Z', outcome: 'hit', note: '  對方回覆了  ' }).ok);
+    T.ok(st.addReview('a', { at: '2026-12-20T00:00:00.000Z', outcome: 'unclear' }).ok);
+    const after = JSON.parse(s.getItem('k'))[0];
+    T.deepEq(after.reviews, [{ at: '2026-12-10T00:00:00.000Z', outcome: 'hit', note: '對方回覆了' }, { at: '2026-12-20T00:00:00.000Z', outcome: 'unclear', note: '' }]);
+    delete after.reviews; T.deepEq(after, before, '其他欄位不變');
+  });
+  await T.check('addReview 驗證 outcome、截斷備註、拒絕不存在的 id', () => {
+    const { s, st } = mk(); st.add(rd('a', '2026-12-01T01:00:00.000Z'));
+    T.deepEq(st.addReview('a', { outcome: 'maybe' }), { ok: false, error: 'bad outcome' });
+    T.deepEq(st.addReview('a', {}), { ok: false, error: 'bad outcome' });
+    T.deepEq(st.addReview('a'), { ok: false, error: 'bad outcome' });
+    T.deepEq(st.addReview('zz', { outcome: 'miss' }), { ok: false, error: 'not found' });
+    T.eq('reviews' in JSON.parse(s.getItem('k'))[0], false);
+    T.ok(st.addReview('a', { outcome: 'miss', note: 'x'.repeat(400) }).ok);
+    const r = st.get('a').reviews[0];
+    T.eq(r.outcome, 'miss'); T.eq(r.note.length, 300); T.ok(typeof r.at === 'string' && r.at.length > 0);
+  });
+  await T.check('addFollowup 拒絕空白與不存在的 id', () => {
+    const { st } = mk(); st.add(rd('a', '2026-12-01T01:00:00.000Z'));
+    T.deepEq(st.addFollowup('a', '   '), { ok: false, error: 'empty' });
+    T.deepEq(st.addFollowup('zz', '內容'), { ok: false, error: 'not found' });
+  });
+  await T.check('remove 與 clear', () => {
+    const { st } = mk(); st.add(rd('a', '2026-12-01T01:00:00.000Z')); st.add(rd('b', '2026-12-01T02:00:00.000Z'));
+    T.ok(st.remove('a').ok); T.deepEq(st.list().map(r => r.id), ['b']);
+    T.eq(st.remove('a').ok, false);
+    T.ok(st.clear().ok); T.deepEq(st.list(), []);
+  });
+  await T.check('exportJSON 含全部紀錄與格式標記', () => {
+    const { st } = mk(); st.add(rd('a', '2026-12-01T01:00:00.000Z'));
+    const o = JSON.parse(st.exportJSON());
+    T.eq(o.app, 'guanguan'); T.eq(o.schema, 1); T.eq(o.readings.length, 1); T.ok(o.exportedAt);
+  });
+  await T.check('壞掉的存檔先備份再重置', () => {
+    const { s, st } = mk(); s.setItem('k', '{壞掉');
+    T.deepEq(st.list(), []);
+    const backup = s.keys().find(k => k.indexOf('k_corrupt_') === 0);
+    T.ok(backup, '應有備份鍵'); T.eq(s.getItem(backup), '{壞掉');
+  });
+  await T.check('壞掉的存檔無法備份時不刪原檔，並停止一切寫入', () => {
+    const m = GG.store.memoryStorage();
+    const s = {
+      getItem: k => m.getItem(k),
+      setItem: (k, v) => { if (k.indexOf('_corrupt_') >= 0) throw new Error('QuotaExceededError'); m.setItem(k, v); },
+      removeItem: k => m.removeItem(k),
+      keys: () => m.keys()
+    };
+    m.setItem('k', '{壞掉');
+    const st = GG.store.create(s, 'k');
+    T.deepEq(st.list(), []);
+    T.eq(m.getItem('k'), '{壞掉', '原檔不應被刪');
+    const E = { ok: false, error: '紀錄檔損壞且無法備份，為避免覆蓋已停止寫入' };
+    T.deepEq(st.add(rd('a', '2026-12-01T01:00:00.000Z')), E);
+    T.deepEq(st.addFollowup('a', '內容'), E);
+    T.deepEq(st.addAiReading('a', { text: '內容' }), E);
+    T.deepEq(st.addReview('a', { outcome: 'hit' }), E);
+    T.deepEq(st.remove('a'), E);
+    T.deepEq(st.clear(), E);
+    T.eq(m.getItem('k'), '{壞掉', '寫入都被擋下後原檔仍在');
+    T.deepEq(m.keys(), ['k']);
+  });
+  await T.check('非物件或沒有字串 id 的元素：讀取略過、寫入保留', () => {
+    const { s, st } = mk();
+    s.setItem('k', JSON.stringify([null, 5, { id: 7 }, { id: 'a', castAt: '2026-12-01T01:00:00.000Z' }]));
+    T.deepEq(st.list().map(r => r.id), ['a']);
+    T.eq(st.get('a').id, 'a'); T.eq(st.get(7), null); T.eq(st.get(undefined), null);
+    T.ok(st.add(rd('b', '2026-12-01T02:00:00.000Z')).ok);
+    T.ok(st.addFollowup('a', '後來簽約', '2026-12-09T00:00:00.000Z').ok);
+    T.eq(st.remove('zz').ok, false);
+    T.ok(st.remove('b').ok);
+    const raw = JSON.parse(s.getItem('k'));
+    T.eq(raw[0], null); T.eq(raw[1], 5); T.deepEq(raw[2], { id: 7 });
+    T.deepEq(raw.map(x => x && x.id), [null, undefined, 7, 'a']);
+    T.deepEq(st.list().map(r => r.id), ['a']);
+  });
+  await T.check('寫入失敗回報 ok:false，不丟錯', () => {
+    const bad = { getItem: () => null, setItem: () => { throw new Error('QuotaExceededError'); }, removeItem: () => {} };
+    const st = GG.store.create(bad, 'k');
+    const res = st.add(rd('a', '2026-12-01T01:00:00.000Z'));
+    T.eq(res.ok, false); T.ok(res.error.indexOf('Quota') >= 0);
+  });
+  await T.check('預設用 localStorage 且 persistent', () => {
+    const st = GG.store.create();
+    T.eq(st.persistent, true);
+    T.eq(GG.CONFIG.storageKey, 'guanguan_readings_v1');
+  });
+});

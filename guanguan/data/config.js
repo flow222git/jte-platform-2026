@@ -1,0 +1,21 @@
+// 觀觀可調設定（canonical）。改字表或門檻只改這裡。
+(() => {
+  const GG = window.GG = window.GG || {};
+  GG.CONFIG = {
+    storageKey: 'guanguan_readings_v1',
+    stamp: 'v0.1 試玩版·規則待查證',
+    riskKeywords: ['病', '醫', '健康', '身體', '住院', '症狀', '手術', '開刀', '藥', '治療', '診斷', '懷孕', '癌',
+      '官司', '訴訟', '律師', '法院', '股票', '投資', '基金', '期貨', '加密貨幣', '比特幣',
+      '借錢', '貸款', '債',
+      '合約', '契約', '簽約', '買房', '房貸', '賣房', '離婚', '遺產', '繼承', '保險', '理財', '虧損', '破產', '欠款', '詐騙'],
+    // 判讀頁經文前固定顯示的框架說明。
+    frameNote: '以下是傳統易學框架中的可能性；之卦是趨向，不是必然結果。',
+    riskNotice: '這類決定請以現實證據與專業意見為準；卦象只提供傳統框架中的參考。',
+    similarThreshold: 0.6,
+    similarWindowHours: 24,
+    // AI 解讀服務（Cloudflare Worker，見設計文件 2.2）。只在使用者按下按鈕時呼叫。
+    aiEndpoint: 'https://calm-sunset-97f8.simon-ec6.workers.dev/guanguan',
+    aiConsent: '按下後，會把你的問題、這一卦的排盤與經文送到練息場的 AI 服務（經 Cloudflare 轉給 Anthropic 的 Claude）產生解讀。紀錄本身仍只存在這台裝置。',
+    aiLabel: 'AI 詮釋，非經文、非預言；以傳統框架提供參考'
+  };
+})();

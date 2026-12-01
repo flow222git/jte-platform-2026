@@ -1,0 +1,58 @@
+// 組裝一筆問事紀錄。原始判讀寫入後永不改寫；之後只能追加 followups。
+(() => {
+  const GG = window.GG = window.GG || {};
+  function newId() {
+    const b = new Uint8Array(6);
+    crypto.getRandomValues(b);
+    return 'gg-' + Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+  }
+  function create(input) {
+    const question = String(input.question || '').trim();
+    if (!question) throw new Error('請先寫下要問的事');
+    if (input.castMethod !== 'crypto' && input.castMethod !== 'manual') throw new Error('castMethod 只能是 crypto 或 manual');
+    const coins = input.coins.map(c => c.slice());
+    const lines = GG.cast.linesFromCoins(coins);
+    const a = GG.hex.analyze(lines);
+    const rule = GG.rules.zhuxiV1(a);
+    const watch = {};
+    if (input.watch && input.watch.until) watch.until = input.watch.until;
+    if (input.watch && input.watch.criteria && input.watch.criteria.trim()) watch.criteria = input.watch.criteria.trim();
+    return {
+      id: input.id || newId(),
+      schema: 1,
+      question,
+      askedAt: input.askedAt,
+      castAt: input.castAt,
+      timezone: input.timezone,
+      timePrecision: input.timePrecision || 'exact',
+      castMethod: input.castMethod,
+      coins,
+      lines,
+      primaryHex: a.primary,
+      movingLines: a.moving,
+      changedHex: a.changed,
+      ruleSetVersion: rule.ruleSetId,
+      dataVersion: GG.HEXAGRAMS.version,
+      ruleTrace: rule,
+      riskFlags: GG.risk.flags(question),
+      watch,
+      followups: [],
+      slip: null, // 預留給籤詩（子專案三），見設計文件第 11 節
+      createdAt: input.now || new Date().toISOString()
+    };
+  }
+  function anchor(r) {
+    // 沒有主讀時（例如三爻變不標主從）取第一讀。
+    const p = r.ruleTrace.readings.find(x => x.primary) || r.ruleTrace.readings[0];
+    const t = GG.hex.text(p.hex, p.kind, p.position);
+    const P = GG.hex.byNumber(r.primaryHex);
+    const C = r.changedHex ? GG.hex.byNumber(r.changedHex) : null;
+    return {
+      title: C ? P.fullName + ' 之 ' + C.fullName : P.fullName + '（六爻不變）',
+      label: GG.hex.byNumber(p.hex).name + '・' + t.label,
+      original: t.original,
+      literal: t.literal
+    };
+  }
+  GG.reading = { create, anchor };
+})();
