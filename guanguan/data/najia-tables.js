@@ -95,15 +95,16 @@
       '甲午': ['辰', '巳'], '甲辰': ['寅', '卯'], '甲寅': ['子', '丑']
     },
 
-    // 門派敏感的約定（2a 採用值）。各項依據與分歧見 provenance 與 najia-verification.md。
+    // 門派敏感的約定（2a 採用值）。各項依據與分歧見 provenance.conventions 與 najia-verification.md。
+    // 子時換日的預設值不在這裡定：唯一來源是 GG.CONFIG.ziRuleDefault（Task 7 加入），此處只記查證。
     conventions: {
-      ziRuleDefault: '23',                 // 子初換日（23:00 起算隔日）
       lateZiHourStem: 'nextDay',           // ziRule '00'（夜子時）：日柱不換，23 時的時干依隔日日干起
       changedLineRelativeBy: 'originalPalace', // 變爻六親依本卦宮五行
       hiddenSpirit: 'missingOnly-palaceHeadSamePosition', // 卦中缺某六親才找伏神，取本宮純卦同位爻
       spiritBy: 'dayStem'                  // 六神依日干起
     },
 
+    // provenance：第一層是表格（key 與上方表名相同）；conventions 底下是門派約定的查證紀錄。
     provenance: {
       branchElement: {
         sourceIds: ['wikisource-zengshan-buyi', 'wikipedia-ja-najia'],
@@ -138,12 +139,12 @@
       spiritStart: {
         sourceIds: ['wikisource-zengshan-buyi', 'wikisource-huozhulin'],
         status: 'pending',
-        note: '古籍：《增刪卜易》六神章第十八的六神表（甲乙日初爻青龍……壬癸日初爻元武），與參考值一致；《火珠林》附六神列名順序同。注意：同章兩個占例在維基文庫轉錄中，勾陳與螣蛇的爻位對調，和同章表格矛盾，判為轉錄錯誤。現代可靠來源未取得，暫列 pending。'
+        note: '古籍：《增刪卜易》六神章第十八的六神表（甲乙日初爻青龍……壬癸日初爻元武），與參考值一致；《火珠林》附六神列名順序同。注意：書本身前後不一——同章表格的順序是青龍、朱雀、勾陳、螣蛇、白虎、玄武，但同頁兩個占例（戊子日剝之觀、甲辰日屯之震）都是青龍、朱雀、螣蛇、勾陳、白虎、玄武（勾陳與螣蛇對調）。本表依表格（也與參考值、火珠林列名順序相同）；是原書或轉錄所致無法判斷，需對影印本或印本確認。現代可靠來源未取得，暫列 pending。'
       },
       spiritOrder: {
         sourceIds: ['wikisource-zengshan-buyi', 'wikisource-huozhulin'],
         status: 'pending',
-        note: '同 spiritStart。古籍「元武」即玄武。現代來源未取得。'
+        note: '同 spiritStart（含表格與占例順序不一的問題）。古籍「元武」即玄武。現代來源未取得。'
       },
       wuHu: {
         sourceIds: ['wikisource-sanming-tonghui', 'wikipedia-zh-ganzhi'],
@@ -160,30 +161,32 @@
         status: 'verified',
         note: '古籍：《增刪卜易》旬空章「甲子旬中戌亥空……甲寅旬中子丑空」。現代：中文維基百科「空亡」旬中空亡表（引劉道超、周榮益《神秘的擇吉》）。三方一致。'
       },
-      ziRuleDefault: {
-        sourceIds: ['wikipedia-zh-ganzhi'],
-        status: 'disputed',
-        note: '六爻古籍（增刪卜易、火珠林）未見子時換日的明文。中文維基百科「干支」條〈子初分日問題〉：曆法以子正 0 時分日（引李淳風「古歷分日起於子半」），紫微斗數以子初 23 時換日，八字有早子、夜子之爭。2a 預設 23:00 換日是設計決定，不是古籍定論；需使用者確認。'
-      },
-      lateZiHourStem: {
-        sourceIds: ['wikipedia-zh-ganzhi'],
-        status: 'pending',
-        note: '中文維基百科「干支」條：早子時（0–1 時）與前一日夜子時（23–24 時）「雖有相同時干支，卻為不同日干支」，即夜子時日柱用當日、時干支與隔日子時相同，與 calendar.js 的實作一致。古籍原文未取得（該條轉引袁樹珊《命理探源》，屬民國著作，本次未取得原文）。'
-      },
-      changedLineRelativeBy: {
-        sourceIds: ['wikisource-zengshan-buyi'],
-        status: 'pending',
-        note: '古籍：《增刪卜易》動變章「變出之爻安六親者仍照正卦而推」；八宮圖章夬之姤例「六親須照前卦……變卦之丑、戌二土也寫兄弟」。與參考值一致。「依變卦宮論」的異說出處與現代來源均未取得。'
-      },
-      hiddenSpirit: {
-        sourceIds: ['wikisource-zengshan-buyi', 'wikisource-huozhulin'],
-        status: 'disputed',
-        note: '《增刪卜易》飛伏神章：用神不現才「在本宮首卦尋之」，例：姤缺財，取乾為天二爻寅木伏於姤二爻亥水之下，與參考值一致。《火珠林》六親根源則以本宮六親逐爻為伏（「世持辛丑，土伏甲子」），不限缺六親時才看。另《增刪卜易》記古法有乾坤互換、易林補遺取離宮等異說。2a 採增刪卜易的做法，需使用者確認。'
-      },
-      spiritBy: {
-        sourceIds: ['wikisource-zengshan-buyi'],
-        status: 'pending',
-        note: '《增刪卜易》八宮圖章「凡問事先寫年月日辰，再照六神章中寫出六神」，六神章表以日干分欄。現代來源未取得。'
+      conventions: {
+        ziRuleDefault: {
+          sourceIds: ['wikipedia-zh-ganzhi'],
+          status: 'disputed',
+          note: '只是查證紀錄；預設值以 GG.CONFIG.ziRuleDefault 為準（設計定為 23）。六爻古籍（增刪卜易、火珠林）未見子時換日的明文。中文維基百科「干支」條〈子初分日問題〉：曆法以子正 0 時分日（引李淳風「古歷分日起於子半」），紫微斗數以子初 23 時換日，八字有早子、夜子之爭。預設 23:00 換日是設計決定，不是古籍定論；需使用者確認。'
+        },
+        lateZiHourStem: {
+          sourceIds: ['wikipedia-zh-ganzhi'],
+          status: 'pending',
+          note: '中文維基百科「干支」條：早子時（0–1 時）與前一日夜子時（23–24 時）「雖有相同時干支，卻為不同日干支」，即夜子時日柱用當日、時干支與隔日子時相同，與 calendar.js 的實作一致。古籍原文未取得（該條轉引袁樹珊《命理探源》，屬民國著作，本次未取得原文）。'
+        },
+        changedLineRelativeBy: {
+          sourceIds: ['wikisource-zengshan-buyi'],
+          status: 'pending',
+          note: '古籍：《增刪卜易》動變章「變出之爻安六親者仍照正卦而推」；八宮圖章夬之姤例「六親須照前卦……變卦之丑、戌二土也寫兄弟」。與參考值一致。「依變卦宮論」的異說出處與現代來源均未取得。'
+        },
+        hiddenSpirit: {
+          sourceIds: ['wikisource-zengshan-buyi', 'wikisource-huozhulin'],
+          status: 'disputed',
+          note: '《增刪卜易》飛伏神章：用神不現才「在本宮首卦尋之」，例：姤缺財，取乾為天二爻寅木伏於姤二爻亥水之下，與參考值一致。《火珠林》六親根源則以本宮六親逐爻為伏（「世持辛丑，土伏甲子」），不限缺六親時才看。另《增刪卜易》記古法有乾坤互換、易林補遺取離宮等異說。2a 採增刪卜易的做法，需使用者確認。'
+        },
+        spiritBy: {
+          sourceIds: ['wikisource-zengshan-buyi'],
+          status: 'pending',
+          note: '《增刪卜易》八宮圖章「凡問事先寫年月日辰，再照六神章中寫出六神」，六神章表以日干分欄。現代來源未取得。'
+        }
       }
     }
   });
