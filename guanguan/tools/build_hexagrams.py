@@ -35,6 +35,12 @@ def main():
     if os.path.exists(VERIFY):
         with open(VERIFY, encoding='utf-8') as f:
             statuses = json.load(f).get('original', {})
+        if not isinstance(statuses, dict):
+            raise ValueError('verification.json 的 original 必須是物件')
+        valid_keys = set(str(i) for i in range(1, 65))
+        bad = sorted(k for k in statuses if k not in valid_keys)
+        if bad:
+            raise ValueError('verification.json 有不合法的卦序鍵（只接受字串 "1".."64"）：%s' % ', '.join(repr(k) for k in bad))
     out = []
     for h in sorted(data['hexagrams'], key=lambda x: x['number']):
         up = split_trigram(h['trigrams']['upper'])

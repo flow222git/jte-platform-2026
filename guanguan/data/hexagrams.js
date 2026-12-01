@@ -58,7 +58,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -119,7 +119,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "verified"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -176,7 +176,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "verified"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -233,7 +233,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "verified"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -290,7 +290,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "verified"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -347,7 +347,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "verified"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -404,7 +404,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "verified"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -461,7 +461,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -518,7 +518,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -575,7 +575,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -632,7 +632,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "verified"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -689,7 +689,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -746,7 +746,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -803,7 +803,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -860,7 +860,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "verified"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -917,7 +917,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -974,7 +974,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -1031,7 +1031,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "verified"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -1088,7 +1088,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "verified"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -1145,7 +1145,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -1202,7 +1202,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -1259,7 +1259,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -1316,7 +1316,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -1373,7 +1373,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -1430,7 +1430,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -1487,7 +1487,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -1544,7 +1544,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "verified"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -1601,7 +1601,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -1658,7 +1658,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -1715,7 +1715,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -1772,7 +1772,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "verified"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -1829,7 +1829,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -1886,7 +1886,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "verified"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -1943,7 +1943,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -2000,7 +2000,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -2057,7 +2057,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -2114,7 +2114,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -2171,7 +2171,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -2228,7 +2228,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "verified"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -2285,7 +2285,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -2342,7 +2342,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -2399,7 +2399,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "verified"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -2456,7 +2456,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "verified"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -2513,7 +2513,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -2570,7 +2570,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -2627,7 +2627,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -2684,7 +2684,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -2741,7 +2741,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -2798,7 +2798,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -2855,7 +2855,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -2912,7 +2912,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "verified"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -2969,7 +2969,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -3026,7 +3026,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -3083,7 +3083,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "verified"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -3140,7 +3140,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -3197,7 +3197,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -3254,7 +3254,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -3311,7 +3311,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "verified"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -3368,7 +3368,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -3425,7 +3425,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "verified"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -3482,7 +3482,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "disputed"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -3539,7 +3539,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "verified"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -3596,7 +3596,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "verified"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
@@ -3653,7 +3653,7 @@
    "provenance": {
     "original": {
      "sourceId": "veni-hex-1.0.0",
-     "status": "pending"
+     "status": "verified"
     },
     "literal": {
      "sourceId": "veni-hex-1.0.0",
