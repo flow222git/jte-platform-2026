@@ -26,8 +26,9 @@ body{background:var(--paper);color:var(--ink);font-family:var(--sans);font-weigh
 .step{animation:rise .5s ease both;display:flex;flex-direction:column;gap:14px}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 .q-eyebrow{font-size:12px;letter-spacing:.2em;color:var(--accent);margin:0;font-weight:500}
-h2.q{font-family:var(--serif);font-weight:500;font-size:21px;line-height:1.5;margin:-8px 0 0}
-.q-hint{font-size:13px;color:var(--ink-soft);margin:-6px 0 0}
+h2.q{font-family:var(--serif);font-weight:500;font-size:21px;line-height:1.5;margin:-6px 0 0}
+/* 與 ven-i 同距：眉標→標題 8px、標題→說明 4px、說明→下一塊 20px（.step 的 gap 是 14px） */
+.q-hint{font-size:13px;color:var(--ink-soft);margin:-10px 0 6px}
 .home-link{align-self:flex-start;background:none;border:none;color:var(--ink-soft);font-family:inherit;font-size:13px;cursor:pointer;padding:0}
 .home-link:hover{color:var(--accent)}
 .buyi-q{background:var(--accent-soft);border-radius:12px;padding:12px 14px;font-size:14px;color:var(--accent);line-height:1.6;
@@ -58,6 +59,8 @@ textarea,input,select{font:inherit;font-size:16px;color:var(--ink);background:va
 textarea#q{width:100%;min-height:120px;border-radius:var(--radius);padding:15px 16px;line-height:1.6;resize:vertical}
 textarea::placeholder{color:var(--ink-faint)}
 textarea:focus,input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* 滑鼠／觸控操作後重繪移焦點時不畫焦點框；按任何鍵就恢復 */
+html.pointer button:focus-visible{outline:none}
 fieldset.method{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;color:var(--ink-soft)}
 fieldset.method legend{padding:0;margin-bottom:6px}
 fieldset.method label{display:flex;align-items:center;gap:6px;cursor:pointer}
@@ -97,7 +100,7 @@ button.link{border:0;background:none;color:var(--accent);text-decoration:underli
 .coin-result{font-size:14px;color:var(--ink-soft);min-height:22px;font-family:var(--serif)}
 .pick .coin-btn{display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;padding:0;
   font:inherit;font-size:13px;color:var(--ink-soft);cursor:pointer}
-.pick .coin-btn[aria-pressed="true"]{color:var(--accent)}
+.pick .coin-btn[data-face="heads"]{color:var(--accent)}
 
 /* 爻象堆疊（ven-i .yao-stack/.yao） */
 .yao-stack{list-style:none;margin:0;padding:6px 0;display:flex;flex-direction:column;gap:9px}
@@ -146,3 +149,9 @@ button.link{border:0;background:none;color:var(--accent);text-decoration:underli
 .hist .row .gua{font-family:var(--serif);color:var(--accent);white-space:nowrap}
 .stamp{margin-top:48px;font-size:12px;color:var(--ink-soft);letter-spacing:.08em;text-align:center}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* 擲錢規則收合 */
+details.rules{text-align:center}
+details.rules summary{font-size:13px}
+details.rules p{margin-top:6px}
+

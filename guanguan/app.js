@@ -17,6 +17,14 @@
   const PAUSE_MS = 700; // 每爻擲完停一下再長出（ven-i 同值）
   let draft = null; // 進行中的這一卦：問題、設定、已擲錢面；第六爻擲完存檔後帶 saved
   let view = 0;     // 每次換畫面加一，讓延遲重繪不會蓋掉使用者已切走的畫面
+  // 最近一次操作是滑鼠／觸控還是鍵盤：重繪後把焦點移到新按鈕時，只有鍵盤操作才顯示焦點框。
+  let pointerUsed = false;
+  document.addEventListener('pointerdown', () => { pointerUsed = true; document.documentElement.classList.add('pointer'); }, true);
+  document.addEventListener('keydown', () => { pointerUsed = false; document.documentElement.classList.remove('pointer'); }, true);
+  function refocus(el) {
+    if (!el) return;
+    try { el.focus({ focusVisible: !pointerUsed }); } catch (e) { el.focus(); }
+  }
 
   document.getElementById('stamp').textContent = GG.CONFIG.stamp + (store.persistent ? '' : '・這個瀏覽器無法保存紀錄');
   const midCast = () => !!(draft && draft.coins.length && !draft.saved);
@@ -112,7 +120,7 @@
     '<button type="button" class="btn btn-primary" id="start">靜好了，開始擲錢</button>');
     by('back').onclick = () => { const d = draft; draft = null; showAsk(d); };
     by('start').onclick = showCast;
-    by('start').focus();
+    refocus(by('start'));
   }
 
   // 擲錢（ven-i buyiToss）：六個空位由下往上長出；古錢翻面後顯示「第 n 爻：9 · 老陽（變爻）」。
@@ -123,7 +131,7 @@
     const values = draft.coins.map(GG.cast.lineValue);
     const last = draft.coins[n - 1];
     const coins = manual && !done
-      ? `<div class="coins pick">${[0, 1, 2].map(i => `<button type="button" class="coin-btn" data-i="${i}" aria-pressed="false" aria-label="第${i + 1}枚，還沒選"><span class="coin">${UI.coinSVG('blank')}</span><span class="cap">未選</span></button>`).join('')}</div>`
+      ? `<div class="coins pick">${[0, 1, 2].map(i => `<button type="button" class="coin-btn" data-i="${i}" aria-label="第${i + 1}枚，還沒選"><span class="coin">${UI.coinSVG('blank')}</span><span class="cap">未選</span></button>`).join('')}</div>`
       : `<div class="coins">${[0, 1, 2].map(i => `<span class="coin">${UI.coinSVG(done ? UI.faceOf(last[i]) : 'blank')}</span>`).join('')}</div>`;
     const hint = done ? '這就是這次的卦。看清楚了，再進入判讀。'
       : manual ? '擲實體銅錢後，點錢幣標出正反面（點一下切換），再按確定。'
@@ -132,14 +140,14 @@
     render(`${backLink()}${head(`卜易 · 擲錢（${n}/6）`, done ? '六爻已成' : `擲出第 ${n + 1} 爻`, hint)}
       ${UI.stackHTML(values, { slots: true })}
       <div class="coin-wrap">${coins}<div class="coin-result" id="result" role="status">${esc(result)}</div></div>
-      <p class="fine">正面=3、反面=2；三枚相加 6 老陰（變）、7 少陽、8 少陰、9 老陽（變）。擲出的結果不重擲。</p>`,
+      <details class="rules"><summary>擲錢規則</summary><p class="fine">正面=3、反面=2；三枚相加 6 老陰（變）、7 少陽、8 少陰、9 老陽（變）。擲出的結果不重擲。</p></details>`,
     `<button type="button" class="btn btn-primary" id="toss" ${manual && !done ? 'disabled' : ''}>${done ? '看卦象' : manual ? '確定這一爻' : '擲這一爻'}</button>`);
     if (n) $app.querySelectorAll('.yao-stack .yao')[6 - n].classList.add('fresh');
     by('back').onclick = () => { if (leave()) showHome(); };
     const btn = by('toss');
     if (done) {
       btn.onclick = () => { const s = draft.saved; draft = null; renderReading(s.r, s.error); };
-      btn.focus();
+      refocus(btn);
       return;
     }
     const picks = [...$app.querySelectorAll('.pick .coin-btn')];
@@ -148,7 +156,6 @@
       b.dataset.face = face;
       b.querySelector('.coin').innerHTML = UI.coinSVG(face === 'heads' ? 'yang' : 'yin');
       b.querySelector('.cap').textContent = face === 'heads' ? '正面' : '反面';
-      b.setAttribute('aria-pressed', String(face === 'heads'));
       b.setAttribute('aria-label', '第' + (+b.dataset.i + 1) + '枚，目前' + (face === 'heads' ? '正面' : '反面'));
       btn.disabled = picks.some(x => !x.dataset.face);
     });
@@ -170,7 +177,8 @@
       const v = view;
       setTimeout(() => { if (v === view && draft) showCast(); }, PAUSE_MS);
     };
-    btn.focus();
+    // 手動模式的確定鍵一開始是停用的，焦點放在第一枚錢幣。
+    refocus(manual ? picks[0] : btn);
   }
 
   function save() {
