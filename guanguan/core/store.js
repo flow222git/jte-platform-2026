@@ -1,0 +1,81 @@
+// 紀錄層：只存本機。沒有改寫原判讀的方法；追記只能追加。
+(() => {
+  const GG = window.GG = window.GG || {};
+  function memoryStorage() {
+    const m = {};
+    return {
+      getItem: k => (k in m ? m[k] : null),
+      setItem: (k, v) => { m[k] = String(v); },
+      removeItem: k => { delete m[k]; },
+      keys: () => Object.keys(m)
+    };
+  }
+  function defaultStorage() {
+    try {
+      const ls = window.localStorage;
+      ls.setItem('__gg_probe', '1'); ls.removeItem('__gg_probe');
+      return { storage: ls, persistent: true };
+    } catch (e) {
+      return { storage: memoryStorage(), persistent: false };
+    }
+  }
+  const copy = x => JSON.parse(JSON.stringify(x));
+  const errText = e => String(e && (e.name ? e.name + ': ' : '') + (e.message || e) || e);
+
+  function create(storage, key) {
+    let persistent = true;
+    if (!storage) { const d = defaultStorage(); storage = d.storage; persistent = d.persistent; }
+    key = key || GG.CONFIG.storageKey;
+
+    function load() {
+      const raw = storage.getItem(key);
+      if (raw == null) return [];
+      try {
+        const v = JSON.parse(raw);
+        if (Array.isArray(v)) return v;
+        throw new Error('not an array');
+      } catch (e) {
+        try { storage.setItem(key + '_corrupt_' + Date.now(), raw); storage.removeItem(key); } catch (e2) {}
+        return [];
+      }
+    }
+    function save(list) {
+      try { storage.setItem(key, JSON.stringify(list)); return { ok: true }; }
+      catch (e) { return { ok: false, error: errText(e) }; }
+    }
+    return {
+      persistent,
+      list() { return copy(load()).sort((a, b) => String(b.castAt).localeCompare(String(a.castAt))); },
+      get(id) { const r = load().find(x => x.id === id); return r ? copy(r) : null; },
+      add(reading) {
+        const l = load();
+        if (l.some(x => x.id === reading.id)) return { ok: false, error: 'duplicate id' };
+        l.push(copy(reading));
+        return save(l);
+      },
+      addFollowup(id, text, at) {
+        const t = String(text || '').trim();
+        if (!t) return { ok: false, error: 'empty' };
+        const l = load();
+        const r = l.find(x => x.id === id);
+        if (!r) return { ok: false, error: 'not found' };
+        r.followups = (r.followups || []).concat([{ at: at || new Date().toISOString(), text: t }]);
+        return save(l);
+      },
+      remove(id) {
+        const l = load();
+        const n = l.filter(x => x.id !== id);
+        if (n.length === l.length) return { ok: false, error: 'not found' };
+        return save(n);
+      },
+      clear() {
+        try { storage.removeItem(key); return { ok: true }; }
+        catch (e) { return { ok: false, error: errText(e) }; }
+      },
+      exportJSON() {
+        return JSON.stringify({ app: 'guanguan', schema: 1, exportedAt: new Date().toISOString(), readings: load() }, null, 2);
+      }
+    };
+  }
+  GG.store = { create, memoryStorage };
+})();
