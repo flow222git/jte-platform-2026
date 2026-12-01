@@ -39,7 +39,11 @@
       }
       return out;
     },
-    async run() {
+    // expected:這一頁應該跑到的測試組名稱。測試檔沒載入(例如伺服器拒絕連線)時直接算失敗,避免少跑還顯示全過。
+    async run(expected) {
+      (expected || []).forEach(n => {
+        if (!suites.some(s => s.name === n)) { fail++; log('FAIL 測試組沒有載入:' + n); }
+      });
       for (const s of suites) {
         log('# ' + s.name);
         try { await s.fn(); }
