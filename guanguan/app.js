@@ -117,7 +117,7 @@
     });
     draft = null;
     const res = store.add(r);
-    renderReading(r, res.ok ? null : res.error);
+    renderReading(r, !res.ok ? res.error : store.persistent ? null : '這個瀏覽器無法保存紀錄');
   }
 
   function readingBlock(x) {
@@ -138,7 +138,14 @@
   function showReading(id) {
     const r = store.get(id);
     if (!r) { showHistory(); return; }
-    renderReading(r, null);
+    try {
+      renderReading(r, null);
+    } catch (e) {
+      console.error(e);
+      $app.innerHTML = `<section class="screen"><div class="notice warn">這筆紀錄的格式無法辨識，可能來自較新或較舊的版本。</div>
+        <div class="actions"><button type="button" id="hist">回到紀錄</button></div></section>`;
+      by('hist').onclick = showHistory;
+    }
   }
   function renderReading(r, saveError) {
     const a = GG.reading.anchor(r);
@@ -157,7 +164,7 @@
       ${r.watch && (r.watch.until || r.watch.criteria) ? `<div class="watchbox"><h3>預先登記的觀察</h3>
         ${r.watch.until ? `<p>觀察到 ${esc(r.watch.until)}</p>` : ''}${r.watch.criteria ? `<p>怎樣算應驗：${esc(r.watch.criteria)}</p>` : ''}</div>` : ''}
       <details class="more"><summary>排盤與規則細節</summary>
-        <p>本卦 ${esc(P.fullName)}（第 ${P.number} 卦）${C ? `・之卦 ${esc(C.fullName)}（第 ${C.number} 卦）` : ''}・動爻 ${r.movingLines.length ? r.movingLines.join('、') : '無'}</p>
+        <p>本卦 ${esc(P.fullName)}（第 ${P.number} 卦）${C ? `・之卦 ${esc(C.fullName)}（第 ${C.number} 卦）` : ''}・動爻 ${r.movingLines.length ? esc(r.movingLines.join('、')) : '無'}</p>
         <p>錢面（由初爻起）：${r.coins.map(c => c.map(x => (x === 3 ? '正' : '反')).join('')).join(' / ')}</p>
         <p>規則集 ${esc(r.ruleSetVersion)}・${esc(r.ruleTrace.ruleId)}・${esc(STATUS[meta.status])}</p>
         <p>經文原文：${esc(STATUS[P.provenance.original.status])}・白話：${esc(STATUS[P.provenance.literal.status])}・資料版本 ${esc(r.dataVersion)}</p>
@@ -171,19 +178,29 @@
     if (by('addfu')) by('addfu').onclick = () => {
       const res = store.addFollowup(r.id, by('fu').value);
       if (res.ok) showReading(r.id);
+      else if (res.error === 'not found') alert('找不到這筆紀錄');
       else if (res.error !== 'empty') alert('沒有存下來：' + res.error);
     };
     if (by('del')) by('del').onclick = () => {
-      if (confirm('確定刪除這筆紀錄？刪除後無法復原。')) { store.remove(r.id); showHistory(); }
+      if (confirm('確定刪除這筆紀錄？刪除後無法復原。')) {
+        const res = store.remove(r.id);
+        if (res.ok) showHistory(); else alert('沒有刪除成功：' + res.error);
+      }
     };
   }
 
   function showHistory() {
     const list = store.list();
     const rows = list.map(r => {
-      const P = GG.hex.byNumber(r.primaryHex), C = r.changedHex ? GG.hex.byNumber(r.changedHex) : null;
+      let gua;
+      try {
+        const P = GG.hex.byNumber(r.primaryHex), C = r.changedHex ? GG.hex.byNumber(r.changedHex) : null;
+        gua = esc(P.name) + (C ? ' → ' + esc(C.name) : '');
+      } catch (e) {
+        gua = '（紀錄格式無法辨識）';
+      }
       return `<li><button type="button" class="row" data-id="${esc(r.id)}"><span class="when">${esc(fmt(r.castAt))}</span>
-        <span class="q">${esc(r.question)}</span><span class="gua">${esc(P.name)}${C ? ' → ' + esc(C.name) : ''}</span></button></li>`;
+        <span class="q">${esc(r.question)}</span><span class="gua">${gua}</span></button></li>`;
     }).join('');
     $app.innerHTML = `<section class="screen"><h2 class="q">我的問事紀錄</h2>
       ${list.length ? '<ul class="hist">' + rows + '</ul>' : '<p class="fine">還沒有紀錄。</p>'}
@@ -200,7 +217,10 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     };
     by('clear').onclick = () => {
-      if (confirm('確定刪除全部 ' + list.length + ' 筆紀錄？刪除後無法復原。')) { store.clear(); showHistory(); }
+      if (confirm('確定刪除全部 ' + list.length + ' 筆紀錄？刪除後無法復原。')) {
+        const res = store.clear();
+        if (res.ok) showHistory(); else alert('沒有刪除成功：' + res.error);
+      }
     };
   }
 
