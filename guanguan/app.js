@@ -57,7 +57,7 @@
         const hit = GG.similar.findRecent(q, store.list(), new Date().toISOString());
         if (hit) {
           by('similar').innerHTML = `<div class="notice">這件事在 ${esc(fmt(hit.reading.castAt))} 已經問過（「${esc(hit.reading.question)}」）。同一件事不必反覆占問。
-            <button type="button" class="link" id="seeOld">看上次的判讀</button><button type="button" class="link" id="force">仍要起卦</button></div>`;
+            <button type="button" class="link" id="seeOld">看上次的判讀</button> <button type="button" class="link" id="force">仍要起卦</button></div>`;
           by('seeOld').onclick = () => showReading(hit.reading.id);
           by('force').onclick = () => start(method, true);
           return;
@@ -83,11 +83,11 @@
       : (n ? coinsHTML(draft.coins[n - 1]) : '<div class="coins"><span class="coin blank"></span><span class="coin blank"></span><span class="coin blank"></span></div>');
     $app.innerHTML = `<section class="screen">
       <p class="q">${esc(draft.question)}</p>
-      <p class="hint">第 ${n + 1} 爻（由下往上）${manual ? ':擲實體銅錢後，點選三枚的正反面' : ''}</p>
+      <p class="hint">第 ${n + 1} 爻（由下往上）${manual ? '：擲實體銅錢後，點選三枚的正反面' : ''}</p>
       ${shown}
       ${linesHTML(values)}
       <div class="actions"><button type="button" class="primary" id="toss">${manual ? '確定這一爻' : '擲錢'}</button></div>
-      <p class="fine">正面=3、反面=2;三枚相加 6 老陰（動）、7 少陽、8 少陰、9 老陽（動）。擲出的結果不重擲。</p>
+      <p class="fine">正面=3、反面=2；三枚相加 6 老陰（動）、7 少陽、8 少陰、9 老陽（動）。擲出的結果不重擲。</p>
     </section>`;
     if (manual) {
       $app.querySelectorAll('.pick .coin').forEach(b => b.onclick = () => {
@@ -158,7 +158,7 @@
         ${r.watch.until ? `<p>觀察到 ${esc(r.watch.until)}</p>` : ''}${r.watch.criteria ? `<p>怎樣算應驗：${esc(r.watch.criteria)}</p>` : ''}</div>` : ''}
       <details class="more"><summary>排盤與規則細節</summary>
         <p>本卦 ${esc(P.fullName)}（第 ${P.number} 卦）${C ? `・之卦 ${esc(C.fullName)}（第 ${C.number} 卦）` : ''}・動爻 ${r.movingLines.length ? r.movingLines.join('、') : '無'}</p>
-        <p>錢面（由初爻起）:${r.coins.map(c => c.map(x => (x === 3 ? '正' : '反')).join('')).join(' / ')}</p>
+        <p>錢面（由初爻起）：${r.coins.map(c => c.map(x => (x === 3 ? '正' : '反')).join('')).join(' / ')}</p>
         <p>規則集 ${esc(r.ruleSetVersion)}・${esc(r.ruleTrace.ruleId)}・${esc(STATUS[meta.status])}</p>
         <p>經文原文：${esc(STATUS[P.provenance.original.status])}・白話：${esc(STATUS[P.provenance.literal.status])}・資料版本 ${esc(r.dataVersion)}</p>
       </details>
