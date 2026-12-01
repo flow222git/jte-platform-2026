@@ -17,7 +17,6 @@ import http.server
 import os
 import re
 import signal
-import socketserver
 import subprocess
 import sys
 import tempfile
@@ -82,6 +81,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         pass  # 安靜
 
 
+class Server(http.server.ThreadingHTTPServer):
+    # 多執行緒 + 調高 listen backlog：
+    # 原本單執行緒 TCPServer 的 backlog 只有 5，測試頁一次要十幾支 script 時，
+    # 偶爾有連線被拒、整支 script 沒載入，該組測試就整組消失（2026-12-01 在觀觀
+    # core 測試頁重現：約 3 次 1 次少一組，伺服器端也確實少收到那支 GET）。
+    request_queue_size = 128
+    daemon_threads = True
+
+
 def main():
     if len(sys.argv) < 2:
         print('用法：python3 jte-testrun.py <page.html>')
@@ -92,7 +100,7 @@ def main():
     if os.path.exists(result_path):
         os.remove(result_path)
 
-    httpd = socketserver.TCPServer(('127.0.0.1', 0), Handler)
+    httpd = Server(('127.0.0.1', 0), Handler)
     httpd.allow_reuse_address = True
     port = httpd.server_address[1]
     server_thread = threading.Thread(target=httpd.serve_forever, daemon=True)
