@@ -966,7 +966,7 @@
     },
     {
      "position": 6,
-     "original": "上九:拘係之,乃從維之,王用亨于西山。",
+     "original": "上六:拘係之,乃從維之,王用亨于西山。",
      "literal": "跟隨到了極致,如同被緊緊繫住、全然交付——這是最深的追隨與奉獻。"
     }
    ],
@@ -980,7 +980,18 @@
      "sourceId": "veni-hex-1.0.0",
      "status": "draft"
     }
-   }
+   },
+   "corrections": [
+    {
+     "field": "lines.6.original",
+     "from": "上九",
+     "to": "上六",
+     "sourceIds": [
+      "ctext-zhouyi",
+      "wikisource-zhouyi"
+     ]
+    }
+   ]
   },
   {
    "number": 18,

@@ -29,6 +29,24 @@ T.suite('data', async () => {
       T.eq(TRI[h.binary.slice(3)], h.upper, h.name + ' 上卦');
     });
   });
+  await T.check('每爻爻題的九/六與位置字合乎 binary（陽=九、陰=六；初二三四五上）', () => {
+    const POS = ['初', '二', '三', '四', '五', '上'];
+    const bad = [];
+    L.forEach(h => h.lines.forEach(l => {
+      const p = l.position, n = h.binary[p - 1] === '1' ? '九' : '六';
+      const want = p === 1 ? '初' + n : p === 6 ? '上' + n : n + POS[p - 1];
+      if (String(l.original).slice(0, 2) !== want) bad.push(h.name + '第' + p + '爻應為' + want + '，實為' + String(l.original).slice(0, 2));
+    }));
+    T.deepEq(bad, []);
+  });
+  await T.check('隨卦上爻勘誤為上六，並記錄勘誤來源', () => {
+    const h = L[16];
+    T.eq(h.name, '隨');
+    T.ok(h.lines[5].original.indexOf('上六') === 0, '隨上爻 ' + h.lines[5].original);
+    T.deepEq(h.corrections, [{ field: 'lines.6.original', from: '上九', to: '上六', sourceIds: ['ctext-zhouyi', 'wikisource-zhouyi'] }]);
+    h.corrections[0].sourceIds.forEach(id => T.ok(GG.SOURCES.some(s => s.id === id), 'sourceId ' + id));
+    T.eq(L.filter(x => x.corrections).length, 1, '目前只有隨卦有勘誤');
+  });
   await T.check('卦名用「無妄」，經文原文保留通行本「无」', () => {
     T.eq(L[24].name, '無妄');
     T.ok(L[24].fullName.indexOf('無妄') >= 0, 'fullName ' + L[24].fullName);

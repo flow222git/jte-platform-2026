@@ -2,6 +2,7 @@
 # ven-i/data/hexagrams.json → guanguan/data/hexagrams.js
 # 只轉入原文與白話；不轉 state/summary/keywords/image（見設計文件第 6 節）。
 # 可選讀 guanguan/data/verification.json 覆寫各卦原文的查證狀態。
+# 可選讀 guanguan/data/corrections.json 勘誤（ven-i 不改）；每筆勘誤都記在該卦的 corrections，可追溯。
 import json
 import os
 import sys
@@ -12,6 +13,7 @@ ROOT = os.path.normpath(os.path.join(GG_DIR, '..'))
 SRC = os.path.join(ROOT, 'ven-i', 'data', 'hexagrams.json')
 OUT = os.path.join(GG_DIR, 'data', 'hexagrams.js')
 VERIFY = os.path.join(GG_DIR, 'data', 'verification.json')
+CORRECTIONS = os.path.join(GG_DIR, 'data', 'corrections.json')
 SOURCE_ID = 'veni-hex-1.0.0'
 VERSION = 'gg-hex-0.1.0'
 
@@ -28,13 +30,46 @@ def split_trigram(s):
     return parts
 
 
+def apply_corrections(by_number, corrections):
+    # field 形如 "lines.6.original" 或 "judgment.original"；目標字串必須以 from 開頭，只替換這個開頭。
+    if not isinstance(corrections, list):
+        raise ValueError('corrections.json 頂層必須是陣列')
+    for c in corrections:
+        if not isinstance(c, dict):
+            raise ValueError('corrections.json 每筆必須是物件：%r' % (c,))
+        num, field, frm, to = c.get('number'), c.get('field'), c.get('from'), c.get('to')
+        src = c.get('sourceIds')
+        if num not in by_number:
+            raise ValueError('勘誤指到不存在的卦序：%r' % (num,))
+        if not (isinstance(frm, str) and frm and isinstance(to, str) and to):
+            raise ValueError('勘誤 %s %s 缺少 from/to' % (num, field))
+        if not (isinstance(src, list) and src and all(isinstance(x, str) for x in src)):
+            raise ValueError('勘誤 %s %s 缺少 sourceIds' % (num, field))
+        h = by_number[num]
+        parts = field.split('.') if isinstance(field, str) else []
+        if len(parts) == 3 and parts[0] == 'lines' and parts[2] == 'original' and parts[1] in ('1', '2', '3', '4', '5', '6'):
+            target = next(l for l in h['lines'] if l['position'] == int(parts[1]))
+        elif parts == ['judgment', 'original']:
+            target = h['judgment']
+        else:
+            raise ValueError('勘誤欄位不支援：%s %r' % (num, field))
+        text = target['original']
+        if not text.startswith(frm):
+            raise ValueError('勘誤 %s %s：原文不是以「%s」開頭（實為「%s」）' % (num, field, frm, text[:8]))
+        target['original'] = to + text[len(frm):]
+        h.setdefault('corrections', []).append({'field': field, 'from': frm, 'to': to, 'sourceIds': list(src)})
+
+
 def main():
     with open(SRC, encoding='utf-8') as f:
         data = json.load(f)
     statuses = {}
     if os.path.exists(VERIFY):
         with open(VERIFY, encoding='utf-8') as f:
-            statuses = json.load(f).get('original', {})
+            vdata = json.load(f)
+        if not isinstance(vdata, dict):
+            raise ValueError('verification.json 頂層必須是物件')
+        statuses = vdata.get('original', {})
         if not isinstance(statuses, dict):
             raise ValueError('verification.json 的 original 必須是物件')
         valid_keys = set(str(i) for i in range(1, 65))
@@ -66,6 +101,9 @@ def main():
                 'literal': {'sourceId': SOURCE_ID, 'status': 'draft'}
             }
         })
+    if os.path.exists(CORRECTIONS):
+        with open(CORRECTIONS, encoding='utf-8') as f:
+            apply_corrections({h['number']: h for h in out}, json.load(f))
     if len(out) != 64:
         raise ValueError('應有 64 卦，實得 %d' % len(out))
     payload = {
