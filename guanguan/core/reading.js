@@ -42,7 +42,8 @@
     };
   }
   function anchor(r) {
-    const p = r.ruleTrace.readings.find(x => x.primary);
+    // 沒有主讀時（例如三爻變不標主從）取第一讀。
+    const p = r.ruleTrace.readings.find(x => x.primary) || r.ruleTrace.readings[0];
     const t = GG.hex.text(p.hex, p.kind, p.position);
     const P = GG.hex.byNumber(r.primaryHex);
     const C = r.changedHex ? GG.hex.byNumber(r.changedHex) : null;
