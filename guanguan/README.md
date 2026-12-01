@@ -1,34 +1,47 @@
-# 觀觀(試玩版 v0.1)
+# 觀觀（試玩版 v0.1）
 
-關關難過,觀觀來過。問事時幫自己定錨的卜易工具。
+關關難過，觀觀來過。問事時幫自己定錨的卜易工具。
 
-- 上位規格:`guanguan/guanguan-spec.html`
-- 子專案一設計:`docs/superpowers/specs/2026-12-01-guanguan-phase1-design.md`
-- 原典查證:`guanguan/docs/`(`text-verification.md`、`zhuxi-v1-verification.md`)
+- 上位規格：`guanguan/guanguan-spec.html`
+- 子專案一設計：`docs/superpowers/specs/2026-12-01-guanguan-phase1-design.md`
+- 子專案二 2a 設計（六爻納甲排盤）：`docs/superpowers/specs/2026-12-01-guanguan-najia-2a-design.md`
+- 原典查證：`guanguan/docs/`（`text-verification.md`、`zhuxi-v1-verification.md`、`jieqi-verification.md`、`najia-verification.md`）
+- 需求檢查清單與審查結果：`guanguan/docs/requirements-checklist.md`
 
 ## 現況
 
-- 有:
-  - 三錢起卦:線上用 crypto 亂數,或手動輸入實體銅錢。擲錢體驗移植自原站卜易(問事 → 靜心 → 古錢翻面、六爻由下往上長出 → 看卦象)。
+- 有：
+  - 三錢起卦：線上用 crypto 亂數，或手動輸入實體銅錢。擲錢體驗移植自原站卜易（問事 → 靜心 → 古錢翻面、六爻由下往上長出 → 看卦象）。
   - 本卦、動爻、之卦。
-  - 朱熹變爻規則集 zhuxi-v1。三爻變讀本卦與之卦卦辭(本卦為貞、之卦為悔),原典「前十卦主貞,後十卦主悔」尚未實作,所以暫不標主從。
-  - 判讀頁每一段經文各自標出查證狀態(已查證/來源有異文/待查證),並寫明白話為自譯草稿。
-  - 擲到一半切到「問事」或「紀錄」會先確認;確定離開就不保存這次,避免用切頁重擲。
-  - 判讀頁錨點卡在經文下方附主讀的白話(由規則引擎決定,不靠 AI)。
-  - 本機紀錄、預先登記觀察、追記。紀錄檔壞掉又無法備份時停止寫入,不覆蓋原檔。
-  - 回顧:應驗/未應驗/無法判定加選填備註,只追加在 `reviews`,表單旁顯示當初預先登記的觀察;紀錄列表標出最近一次回顧結果。原判讀不改寫。
-  - AI 解讀:使用者按下按鈕才送出,經 Cloudflare Worker `/guanguan`(claude-sonnet-5-5)。結果只追加存進該筆紀錄的 `aiReadings`,以純文字呈現。
-  - 高風險問句提醒、一事不再占提醒。
-- 沒有:納甲、籤詩(已預留 `slip` 欄位)、登入、雲端。
-- 查證狀態:
-  - 經文原文:對照 ctext 與維基文庫兩個來源,23 卦 `verified`、41 卦 `disputed`。`disputed` 畫面上顯示為「來源有異文」,多半是異體字,詳見查證報告。
-  - 勘誤:隨卦上爻爻題依兩個來源改為「上六」,寫在 `data/corrections.json`,產生資料時套用並記在該卦 `corrections`。`ven-i/` 沒改,原站仍顯示「上九」,另案處理。
-  - 規則集 zhuxi-v1:7 條全部 `pending`,等使用者審。
-  - 白話:練息場自譯草稿 `draft`。
+  - 朱熹變爻規則集 zhuxi-v1。三爻變讀本卦與之卦卦辭（本卦為貞、之卦為悔），原典「前十卦主貞，後十卦主悔」尚未實作，所以暫不標主從。
+  - 判讀頁每一段經文各自標出查證狀態（已查證／來源有異文／待查證），並寫明白話為自譯草稿。
+  - 擲到一半切到「問事」或「紀錄」會先確認；確定離開就不保存這次，避免用切頁重擲。
+  - 判讀頁錨點卡在經文下方附主讀的白話（由規則引擎決定，不靠 AI）。
+  - 本機紀錄、預先登記觀察、追記。紀錄檔壞掉又無法備份時停止寫入，不覆蓋原檔。
+  - 回顧：應驗／未應驗／無法判定加選填備註，只追加在 `reviews`，表單旁顯示當初預先登記的觀察；紀錄列表標出最近一次回顧結果。原判讀不改寫。
+  - AI 解讀：使用者按下按鈕才送出，經 Cloudflare Worker `/guanguan`（claude-sonnet-5-5）。結果只追加存進該筆紀錄的 `aiReadings`，以純文字呈現。
+  - 高風險問句提醒（健康、法律、財務）、一事不再占提醒。
+  - 2a 六爻納甲排盤：
+    - 精確節氣：`data/jieqi.js` 收 1900–2100 年 24 節氣交節時刻（UTC，到分鐘），由 `tools/build_jieqi.py` 依 Meeus 演算法產生。驗證範圍：香港天文台與中央氣象署 2018–2028 年 324 筆全部差 ≤ 60 秒；美國海軍天文台四季 1900–2100 每 5 年比對，1900–2055 ≤ 60 秒，2060 年後最大 120 秒（未來 ΔT 不確定）。**2018–2028 以外的立春等節氣只靠演算法，沒有官方逐筆比對**，詳見 `docs/jieqi-verification.md`。
+    - 四柱：立春換年、12 節換月、五虎遁月干、五鼠遁時干，依瀏覽器時區換成當地時間，不做真太陽時。起卦時間落在交節前後 2 小時內或 22:30–00:30 之間時，排盤區提醒月建或日辰可能因曆法設定而不同。
+    - 子時設定：問事頁的選填區可選 23:00 換日（子初，預設）或 00:00 換日（子正），存在本機 `guanguan_settings_v1`，排盤區寫明用的是哪一種。
+    - 起心動念：問事頁選填「這件事從什麼時候開始掛在心上」，可標大約或精確；只記錄，不參與排盤。判讀頁並列起心動念、提問、起卦三個時間。
+    - 六爻排盤區：判讀頁經文下方的收合區，收起時一行摘要（月建、日辰、旬空、本宮與世應），展開有四柱與曆法設定、上爻到初爻的六神／六親／干支五行／世應／動變、變爻、伏神，手機寬度改成每爻一張卡片。只排盤、不判斷：旺衰、用神、應期屬 2b。
+    - 排盤在起卦當下算好，存進紀錄的 `najia`（含 `ruleSetVersion: 'najia-v1'`、`calendarVersion`、`ruleTrace`），之後不重算。2a 以前的紀錄可按「補排盤」用當時的起卦時間計算，結果只追加在 `najiaBackfill`，畫面標明「事後補排」。
+    - 排盤表在 `data/najia-tables.js`，每張表附來源與查證狀態；與京房一卦引擎及《增刪卜易》10 個占例交叉比對，全部一致（`docs/najia-verification.md`）。
+    - AI 讀排盤：Worker PR #168（najia 驗證與守則）部署後，`data/config.js` 的 `aiSendNajia` 打開（`true`），按下 AI 解讀時會把排盤事實組成 `najia` 欄位一併送出；AI 只描述排盤事實，不推論旺衰、用神、應期。若 Worker 以 400 擋下排盤，會拿掉排盤重送一次，畫面註明「這次 AI 沒有讀到六爻排盤（資料未通過檢查）」。
+    - 門派約定：子時預設 23:00 換日、伏神只在缺六親時列出、六神順序青龍朱雀勾陳螣蛇白虎玄武，已由使用者定案（2026-12-01，理由見 `docs/najia-verification.md`）；夜子時時干、變爻六親依本卦宮、游魂世四爻仍待查證。
+- 沒有：納甲判讀（用神、旺衰、應期，2b）、籤詩（已預留 `slip` 欄位）、登入、雲端。
+- 查證狀態：
+  - 經文原文：對照 ctext 與維基文庫兩個來源，23 卦 `verified`、41 卦 `disputed`。`disputed` 畫面上顯示為「來源有異文」，多半是異體字，詳見查證報告。
+  - 勘誤：隨卦上爻爻題依兩個來源改為「上六」，寫在 `data/corrections.json`，產生資料時套用並記在該卦 `corrections`。`ven-i/` 沒改，原站仍顯示「上九」，另案處理。
+  - 規則集 zhuxi-v1：7 條全部 `pending`，等使用者審。
+  - 規則集 najia-v1：整體 `pending`，畫面標「待查證」。10 張表中 8 張 `verified`、2 張 `pending`（世應、六神，現代來源不足）；門派約定中子時換日預設與伏神範圍是 `disputed`，夜子時時干、變爻六親、六神依日干是 `pending`，都等使用者決定。
+  - 白話：練息場自譯草稿 `draft`。
   - 頁面底部有誠實印章。
-- 紀錄只存在使用者裝置的 localStorage(`guanguan_readings_v1`),不上傳;唯一的例外是使用者按下「AI 解讀」時,把這一卦的問題與判讀送到 Worker。
+- 紀錄只存在使用者裝置的 localStorage（`guanguan_readings_v1`），不上傳；唯一的例外是使用者按下「AI 解讀」時，把這一卦的問題與判讀送到 Worker。
 
-## 跑測試(Git Bash,repo 根目錄)
+## 跑測試（Git Bash，repo 根目錄）
 
 ```
 PY="/c/Users/User/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/python.exe"
@@ -36,28 +49,28 @@ PYTHONUTF8=1 PYTHONIOENCODING=utf-8 "$PY" jte-testrun.py guanguan/tests/core.tes
 PYTHONUTF8=1 PYTHONIOENCODING=utf-8 "$PY" jte-testrun.py guanguan/tests/store.test.html
 ```
 
-這台機器的 `python` 是會靜默失敗的 stub,一律用上面的直譯器。
+這台機器的 `python` 是會靜默失敗的 stub，一律用上面的直譯器。
 
 ## 更新卦資料
 
-不要手改 `data/hexagrams.js`。要改就改來源、`data/verification.json`(查證狀態)或 `data/corrections.json`(勘誤,目標經文必須以 `from` 開頭),再執行:
+不要手改 `data/hexagrams.js`。要改就改來源、`data/verification.json`（查證狀態）或 `data/corrections.json`（勘誤，目標經文必須以 `from` 開頭），再執行：
 
 ```
 PYTHONUTF8=1 "$PY" guanguan/tools/build_hexagrams.py
 ```
 
-`tests/venioracle.js` 也不要手改,它由 `tools/extract_venioracle.py` 從 `ven-i/index.html` 逐字抽出。
+`tests/venioracle.js` 也不要手改，它由 `tools/extract_venioracle.py` 從 `ven-i/index.html` 逐字抽出。同理，`data/jieqi.js` 由 `tools/build_jieqi.py` 產生，`tests/jingfang-oracle.js` 由 `tools/extract_jingfang_oracle.py` 從 `ven-i/jingfang/engine.js` 抽出，都不要手改。
 
 ## 預覽
 
-在 repo 根目錄執行:
+在 repo 根目錄執行：
 
 ```
 "$PY" -m http.server 8766
 ```
 
-再開 `http://localhost:8766/guanguan/`。本機若有 `.claude/launch.json` 的 `guanguan-preview`,也可以用它開,只是方便,不是必要。
+再開 `http://localhost:8766/guanguan/`。本機若有 `.claude/launch.json` 的 `guanguan-preview`，也可以用它開，只是方便，不是必要。
 
 ## 上線
 
-目前只在 `guanguan` 分支。合併進 main 會由 GitHub Pages 公開,所以合併前必須先經使用者同意。上線後不放任何平台連結,頁面已設 noindex。
+第一版已經使用者同意合併進 main（GitHub Pages 公開）；2a 合併進 main 前同樣必須先經使用者同意。上線後不放任何平台連結，頁面已設 noindex。

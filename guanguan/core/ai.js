@@ -23,6 +23,36 @@
     if (c >= 0xd800 && c <= 0xdbff) t = t.slice(0, -1);
     return t + '…';
   }
+  // 納甲排盤事實（設計文件 2a 第 6 節）：只從紀錄存下的快照照抄契約欄位，不重算、不判讀。
+  // 有 najia 用 najia，否則用事後補排的 najiaBackfill.najia；四柱任一缺漏就整段不送。
+  function najiaFacts(r) {
+    const src = r.najia || (r.najiaBackfill && r.najiaBackfill.najia);
+    if (!src || !src.pillars || !src.palace || !Array.isArray(src.lines) || src.lines.length !== 6) return null;
+    const P = src.pillars;
+    const pillars = { year: P.year, month: P.month, day: P.day, hour: P.hour };
+    if (Object.keys(pillars).some(k => typeof pillars[k] !== 'string')) return null;
+    const out = {
+      pillars,
+      monthBranch: P.monthBranch, dayStem: P.dayStem, dayBranch: P.dayBranch,
+      voidBranches: (src.voidBranches || []).slice(0, 2),
+      ziRule: P.ziRule || r.ziRule,
+      timezone: P.timeZone || r.timezone,
+      palace: { name: src.palace.name, element: src.palace.element, generation: src.palace.generation },
+      lines: src.lines.map(x => {
+        const o = { position: x.position, spirit: x.spirit, relative: x.relative, stem: x.stem, branch: x.branch,
+          element: x.element, shi: !!x.shi, ying: !!x.ying, moving: !!x.moving };
+        if (x.moving && x.changed) {
+          o.changed = { stem: x.changed.stem, branch: x.changed.branch, element: x.changed.element, relative: x.changed.relative };
+        }
+        return o;
+      })
+    };
+    if (Array.isArray(src.hidden) && src.hidden.length) {
+      out.hidden = src.hidden.slice(0, 6).map(h => ({ position: h.position, relative: h.relative, stem: h.stem,
+        branch: h.branch, element: h.element, flyingRelative: h.flyingRelative }));
+    }
+    return out;
+  }
   const hexRef = n => { const h = GG.hex.byNumber(n); return { number: h.number, name: h.name, fullName: h.fullName }; };
 
   function buildRequest(r) {
@@ -47,7 +77,7 @@
         textStatus: STATUS.indexOf(st) >= 0 ? st : 'pending'
       };
     });
-    return {
+    const req = {
       question,
       cast: {
         primary: hexRef(r.primaryHex),
@@ -60,16 +90,33 @@
       // 依問題重算，不只信存檔裡的 riskFlags（舊紀錄字表較短）。
       riskFlags: GG.risk.flags(r.question).slice(0, LIMIT.flags).map(f => clip(f, LIMIT.flag))
     };
+    // 排盤事實只在 CONFIG.aiSendNajia 開啟時送。舊版 Worker 會忽略不認得的頂層欄位（照常 200、只是沒有 <chart>），
+    // 所以要先部署 Worker，開旗標才有效果；Worker 只在 najia 內部嚴格拒收不認得的欄位，
+    // 因此日後 najia 新增欄位，一律先上 Worker 再上前端。
+    if (GG.CONFIG && GG.CONFIG.aiSendNajia === true) {
+      const nj = najiaFacts(r);
+      if (nj) req.najia = nj;
+    }
+    return req;
   }
 
-  // → Promise<{ok:true, text, model} | {ok:false, error, status?}>；不丟錯。
+  // → Promise<{ok:true, text, model, chartDropped?} | {ok:false, error, status?, chartDropped?}>；不丟錯。
+  // 帶了 najia 卻被 Worker 以 400 擋下時，拿掉 najia 重送一次（以重送結果為準），避免壞掉的排盤快照擋住解讀；
+  // 這時結果帶 chartDropped: true，畫面據此說明 AI 這次沒有讀到排盤。
   async function interpret(r, fetchImpl, opts) {
     const f = fetchImpl || (typeof fetch === 'function' ? fetch.bind(window) : null);
     const o = Object.assign({ timeoutMs: TIMEOUT_MS, endpoint: GG.CONFIG.aiEndpoint }, opts);
-    let body;
-    try { body = JSON.stringify(buildRequest(r)); }
+    let req, body;
+    try { req = buildRequest(r); body = JSON.stringify(req); }
     catch (e) { return { ok: false, error: MSG[400] }; }
     if (!f) return { ok: false, error: MSG.network };
+    const first = await send(f, o, body);
+    if (first.ok || first.status !== 400 || !req.najia) return first;
+    delete req.najia;
+    return Object.assign(await send(f, o, JSON.stringify(req)), { chartDropped: true });
+  }
+
+  async function send(f, o, body) {
     const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
     let timedOut = false, timer;
     const timeout = new Promise(res => {

@@ -3,6 +3,10 @@
   const GG = window.GG = window.GG || {};
   GG.CONFIG = {
     storageKey: 'guanguan_readings_v1',
+    // 本機設定（子時換日方式等）存放的 localStorage 鍵。
+    settingsKey: 'guanguan_settings_v1',
+    // 子時換日預設：'23'＝23:00 換日（子初換日），'00'＝00:00 換日。唯一來源，najia-tables.js 只記查證。
+    ziRuleDefault: '23',
     stamp: 'v0.1 試玩版·規則待查證',
     riskKeywords: ['病', '醫', '健康', '身體', '住院', '症狀', '手術', '開刀', '藥', '治療', '診斷', '懷孕', '癌',
       '官司', '訴訟', '律師', '法院', '股票', '投資', '基金', '期貨', '加密貨幣', '比特幣',
@@ -15,7 +19,9 @@
     similarWindowHours: 24,
     // AI 解讀服務（Cloudflare Worker，見設計文件 2.2）。只在使用者按下按鈕時呼叫。
     aiEndpoint: 'https://calm-sunset-97f8.simon-ec6.workers.dev/guanguan',
-    aiConsent: '按下後，會把你的問題、這一卦的排盤與經文送到練息場的 AI 服務（經 Cloudflare 轉給 Anthropic 的 Claude）產生解讀。紀錄本身仍只存在這台裝置。',
+    // 是否在 AI 請求附上納甲排盤事實（najia 欄位，設計文件 2a 第 6 節）。需 Worker 已部署 najia 驗證（PR #168）。
+    aiSendNajia: true,
+    aiConsent: '按下後，會把你的問題、這一卦的卦象、經文與六爻排盤送到練息場的 AI 服務（經 Cloudflare 轉給 Anthropic 的 Claude）產生解讀。紀錄本身仍只存在這台裝置。',
     aiLabel: 'AI 詮釋，非經文、非預言；以傳統框架提供參考'
   };
 })();

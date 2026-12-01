@@ -132,4 +132,46 @@ T.suite('store', async () => {
     T.eq(st.persistent, true);
     T.eq(GG.CONFIG.storageKey, 'guanguan_readings_v1');
   });
+  const NJ = { ruleSetVersion: 'najia-v1', lines: [1, 2, 3, 4, 5, 6].map(position => ({ position })), hidden: [] };
+  await T.check('舊紀錄（沒有 najia）照常 add/list/get', () => {
+    const { st } = mk(); T.ok(st.add(rd('old', '2025-01-01T00:00:00.000Z')).ok);
+    T.deepEq(st.list().map(r => r.id), ['old']);
+    const r = st.get('old'); T.eq(r.najia, undefined); T.eq(r.question, 'qold');
+  });
+  await T.check('addNajiaBackfill 成功時只追加 najiaBackfill', () => {
+    const { s, st } = mk(); st.add(rd('a', '2026-12-01T01:00:00.000Z'));
+    const before = JSON.parse(s.getItem('k'))[0];
+    T.deepEq(st.addNajiaBackfill('a', { at: '2026-12-02T00:00:00.000Z', najia: NJ }), { ok: true });
+    const after = JSON.parse(s.getItem('k'))[0];
+    T.deepEq(after.najiaBackfill, { at: '2026-12-02T00:00:00.000Z', najia: NJ });
+    delete after.najiaBackfill; T.deepEq(after, before, '其他欄位不變');
+  });
+  await T.check('addNajiaBackfill 已有 najia 或已補排時回 exists', () => {
+    const { s, st } = mk();
+    const withNj = rd('n', '2026-12-01T01:00:00.000Z'); withNj.najia = NJ; st.add(withNj);
+    const before = s.getItem('k');
+    T.deepEq(st.addNajiaBackfill('n', { at: '2026-12-02T00:00:00.000Z', najia: NJ }), { ok: false, error: 'exists' });
+    T.eq(s.getItem('k'), before, '不寫入');
+    st.add(rd('b', '2026-12-01T02:00:00.000Z'));
+    T.ok(st.addNajiaBackfill('b', { at: '2026-12-02T00:00:00.000Z', najia: NJ }).ok);
+    T.deepEq(st.addNajiaBackfill('b', { at: '2026-12-03T00:00:00.000Z', najia: NJ }), { ok: false, error: 'exists' });
+    T.eq(st.get('b').najiaBackfill.at, '2026-12-02T00:00:00.000Z');
+  });
+  await T.check('addNajiaBackfill 驗證輸入、拒絕不存在的 id', () => {
+    const { s, st } = mk(); st.add(rd('a', '2026-12-01T01:00:00.000Z'));
+    T.deepEq(st.addNajiaBackfill('a', { at: 'x', najia: null }), { ok: false, error: 'bad najia' });
+    T.deepEq(st.addNajiaBackfill('a', { najia: { lines: [1, 2] } }), { ok: false, error: 'bad najia' });
+    T.deepEq(st.addNajiaBackfill('a'), { ok: false, error: 'bad najia' });
+    T.deepEq(st.addNajiaBackfill('zz', { najia: NJ }), { ok: false, error: 'not found' });
+    T.eq('najiaBackfill' in JSON.parse(s.getItem('k'))[0], false);
+  });
+  await T.check('addNajiaBackfill 遵守寫入封鎖', () => {
+    const raw = '{壞掉';
+    const s = GG.store.memoryStorage(); s.setItem('k', raw);
+    const real = s.setItem; s.setItem = (k, v) => { if (k !== 'k') throw new Error('quota'); real(k, v); };
+    const st = GG.store.create(s, 'k');
+    const res = st.addNajiaBackfill('a', { at: '2026-12-02T00:00:00.000Z', najia: NJ });
+    T.eq(res.ok, false); T.ok(/停止寫入/.test(res.error), res.error);
+    T.eq(s.getItem('k'), raw, '原檔不動');
+  });
 });
