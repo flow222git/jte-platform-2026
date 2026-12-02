@@ -1,0 +1,23 @@
+[
+ {
+  "year": 1914, "month": 10, "leap": false,
+  "computed": "1914-11-18", "start": "1914-11-17",
+  "source": "https://www.hko.gov.hk/tc/gts/time/calendar/text/files/T1914c.txt",
+  "fetched": "2026-12-02",
+  "reason": "朔在 UTC+8 1914-11-18 00:01:42，換北京地方平時（UTC+7:45:40）為 11-17 23:47:22。1929 年前中國曆法用北京地方平時，但此規則不符 1906 年四月，故逐月覆寫、以香港天文台為準。見 guanguan/docs/lunar-verification.md。"
+ },
+ {
+  "year": 1916, "month": 1, "leap": false,
+  "computed": "1916-02-04", "start": "1916-02-03",
+  "source": "https://www.hko.gov.hk/tc/gts/time/calendar/text/files/T1916c.txt",
+  "fetched": "2026-12-02",
+  "reason": "朔在 UTC+8 1916-02-04 00:05:16，換北京地方平時（UTC+7:45:40）為 02-03 23:50:56。1929 年前中國曆法用北京地方平時，但此規則不符 1906 年四月，故逐月覆寫、以香港天文台為準。見 guanguan/docs/lunar-verification.md。"
+ },
+ {
+  "year": 1920, "month": 10, "leap": false,
+  "computed": "1920-11-11", "start": "1920-11-10",
+  "source": "https://www.hko.gov.hk/tc/gts/time/calendar/text/files/T1920c.txt",
+  "fetched": "2026-12-02",
+  "reason": "朔在 UTC+8 1920-11-11 00:04:49，換北京地方平時（UTC+7:45:40）為 11-10 23:50:29。1929 年前中國曆法用北京地方平時，但此規則不符 1906 年四月，故逐月覆寫、以香港天文台為準。見 guanguan/docs/lunar-verification.md。"
+ }
+]
