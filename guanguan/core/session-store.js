@@ -36,8 +36,8 @@
         return save(l);
       },
       // 起卦開始紀錄：六爻第一爻顯示時、席內每次求籤時追加一筆，只增不減；只接受 next() 指定的方法，席完成後不再接受。
-      // 選填 number（求籤抽到的籤號）與 tradition（該筆籤系，不帶＝六十甲子籤）：number 是 1 到該籤系首數的整數才存
-      // （首數取 GG.qian.traditions()，core/qian.js 與籤詩資料檔須先載入）；其他值或不認得的籤系丟棄號碼，但這一筆照記（次數不能因格式問題少算）。
+      // 選填 number（求籤抽到的籤號）與 tradition（該筆籤系 id）：籤號範圍依籤系，number 是 1 到該籤系首數的整數才存
+      // （首數取 GG.qian.traditions()，core/qian.js 與籤詩資料檔須先載入）；其他值、沒帶或不認得的籤系丟棄號碼，但這一筆照記（次數不能因格式問題少算）。
       // 籤系不另存進這一筆：席的計畫（plannedMethods）已記下籤系。
       addCastStart(sessionId, entry) {
         const e = entry || {};
@@ -49,7 +49,7 @@
         if (!nx || s.status === 'complete') return { ok: false, error: 'complete' };
         if (nx.id !== e.methodId) return { ok: false, error: 'wrong method' };
         const item = { methodId: nx.id, at: e.at || new Date().toISOString() };
-        const t = GG.qian.traditions().find(x => x.id === (e.tradition === undefined ? '60jiazi' : e.tradition));
+        const t = GG.qian.traditions().find(x => x.id === e.tradition);
         if (t && Number.isInteger(e.number) && e.number >= 1 && e.number <= t.count) item.number = e.number;
         s.castStarts = (Array.isArray(s.castStarts) ? s.castStarts : []).concat([item]);
         return save(l);

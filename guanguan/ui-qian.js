@@ -40,5 +40,5 @@
     return ls.map((l, i) => `<p class="qian-line">${esc(l)}${i % 2 === 0 ? '，' : '。'}</p>`).join('');
   }
 
-  GG.uiQian = { ganzhiOf, ganzhiFor, pieceSVG, pieceHTML, piecesHTML, poemHTML, TRADITION: GG.qian.TRADITION, VERSION: GG.qian.VERSION };
+  GG.uiQian = { ganzhiOf, ganzhiFor, pieceSVG, pieceHTML, piecesHTML, poemHTML };
 })();

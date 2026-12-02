@@ -114,7 +114,7 @@ T.suite('methods', async () => {
   }, over || {}));
   const fr = GG.jiaobei.fromResult;
   const draws = () => {
-    const p = GG.qian.process();
+    const p = GG.qian.process('60jiazi');
     p.draw(n => Uint8Array.from([6]), NOW); p.confirm(fr('xiao'), NOW);
     p.draw(n => Uint8Array.from([0]), NOW); p.confirm(fr('yin'), NOW);
     p.draw(n => Uint8Array.from([32]), NOW); p.confirm(fr('sheng'), NOW);
@@ -123,7 +123,7 @@ T.suite('methods', async () => {
   const qian = (q, over) => GG.reading.createQian(Object.assign({
     question: '換工作的事', askedAt: NOW, castAt: NOW, timezone: 'Asia/Taipei', id: 'gg-secret-id', now: NOW, qian: q
   }, over || {}));
-  const online = () => qian({ mode: 'online', draws: draws() });
+  const online = () => qian({ mode: 'online', tradition: '60jiazi', draws: draws() });
   const templeOk = () => qian({ mode: 'temple', tradition: '60jiazi', slipId: 60, matches: true, temple: '秘密宮' });
   const templeUser = () => qian({ mode: 'temple', tradition: '60jiazi', slipId: 5, matches: false, userText: '  第一句詩\n\n第二句詩\n  ', temple: '秘密宮' });
   const otherUser = (t) => qian({ mode: 'temple', tradition: null, userText: t || '別的籤系一\n別的籤系二' });
@@ -298,9 +298,10 @@ T.suite('methods', async () => {
     T.ok(GG.QIAN_TEXT.userTextAiNote.indexOf('8 句') >= 0 && GG.QIAN_TEXT.userTextAiNote.indexOf('40 字') >= 0, '畫面說明與上限一致');
   });
 
-  await T.check('M4：籤系與版本 id 單一來源；新文案在資料檔', () => {
-    T.eq(GG.qian.TRADITION, '60jiazi'); T.eq(GG.qian.VERSION, 'std-60');
-    T.eq(online().slip.tradition, GG.qian.TRADITION); T.eq(online().slip.version, GG.qian.VERSION);
+  await T.check('M4：籤系與版本 id 單一來源（GG.qian.traditions()）；新文案在資料檔', () => {
+    const t0 = GG.qian.traditions()[0];
+    T.eq(t0.id, '60jiazi'); T.eq(t0.versionId, 'std-60');
+    T.eq(online().slip.tradition, t0.id); T.eq(online().slip.version, t0.versionId);
     T.eq(GG.QIAN_TEXT.slipNo(5), '第 5 籤');
     T.eq(GG.QIAN_TEXT.templeVersion(5, '甲申'), '本工具版本：第 5 籤（甲申）');
     T.eq(M.summary(online()).anchor.title, GG.QIAN_TEXT.slipTitle('六十甲子籤', 33, '己巳'));

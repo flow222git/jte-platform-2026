@@ -94,7 +94,7 @@
     labels: { wuxing: '五行方位', status: '對校', draws: '抽籤', allusions: '典故人物', variants: '異文', palace: '宮位', title: '籤題', grades: '各來源等第' },
     // 關帝一百籤的各來源等第：一站一則「來源：等第」，以「；」相連，照原樣並列、不擇一、不換算。
     // 來源簡稱只在這裡；沒列的來源退回 GG.SOURCES 的 title。
-    gradeSource: { 'temple01-guandi100': '台灣好廟網', 'goodfate-guandi100': '流年知否' },
+    gradeSource: { 'temple01-guandi100': '台灣好廟網', 'goodfate-guandi100': '流年知否', 'k366-guandi100': 'k366' },
     gradeItem: (source, text) => source + '：' + text,
     gradeSep: '；',
     gradesNote: '各來源印的等第寫法不同，照原樣並列，不擇一、不換算。',
@@ -105,8 +105,12 @@
     paperHint: '照你手上的籤紙寫，沒有就留空。',
     paperGradeField: '籤紙上的吉凶（選填，8 字內，例如：上上、中吉）',
     paperMattersField: '事項判語（選填，一行一則，最多 15 則、每則 40 字內）',
+    // 上限與 GG.reading.GRADE_MAX、MATTERS_MAX、MATTER_LEN 一致（測試核對）。
     paperGradeInvalid: '籤紙上的吉凶最多 8 字。',
     paperMattersInvalid: '事項判語最多 15 則，每則 40 字內。',
+    // tab 會先換成空白；其餘看不見的控制字元（或文字方向控制字元）存不下時的專屬訊息。
+    paperGradeBadChar: '籤紙上的吉凶裡有看不見的特殊字元，請刪掉後重打。',
+    paperMattersBadChar: '事項判語裡有看不見的特殊字元，請刪掉後重打。',
     paperNote: '這是你照籤紙抄錄的內容，本工具沒有比對，照原樣記下。',
     templeTitle: '記下你抽到的籤',
     templeHint: '選籤系、輸入籤號，再對照本工具的版本；求籤時間可以補錄。',
@@ -231,30 +235,34 @@
     previewNote: '照片還沒送出。方向不對可以先轉正，確認後再按「送出辨識」。',
     doneNote: '辨識完成，照片沒有保存。請看下方說明，對照籤紙確認後再按原本的按鈕建立紀錄。',
     retakeTips: '重拍時讓籤紙填滿畫面、對準焦距，避開反光與陰影。',
-    // 辨識稿讀到的欄位摘要（籤號、干支、籤系、廟名、神明），沒讀到的不列。
+    // 辨識稿讀到的欄位摘要（籤號、干支、宮位、籤題、籤系、廟名、神明），沒讀到的不列。舊的 8 鍵辨識稿沒有宮位與籤題。
     read: o => {
       const x = o || {};
       const parts = [].concat(x.slipNumber ? ['第 ' + x.slipNumber + ' 籤'] : [], x.ganzhi ? [x.ganzhi] : [],
+        x.palace ? ['宮位' + x.palace] : [], x.slipTitle ? [x.slipTitle] : [],
         x.traditionLabel ? [x.traditionLabel] : [], x.temple ? [x.temple] : [], x.deity ? [x.deity] : []);
-      return '籤紙上讀到：' + (parts.length ? parts.join('、') : '沒有讀到籤號、干支或籤系');
+      return '籤紙上讀到：' + (parts.length ? parts.join('、') : '沒有讀到籤號、干支、宮位或籤系');
     },
+    // 籤紙上的吉凶與事項判語：辨識稿照抄的內容預填進表單兩欄（#qt-grade、#qt-matters），本工具沒有比對。
+    paperFilled: '籤紙上的吉凶與事項判語已照辨識稿預填在下方兩欄，本工具沒有比對，請對照籤紙修改。',
     unclear: '看不清的地方：',
-    sideTitle: n => '辨識稿與本工具版本第 ' + n + ' 籤並排',
+    // 並排與採用按鈕都寫出籤系名稱（兩套籤系可能同號）。
+    sideTitle: (name, n) => '辨識稿與本工具' + name + '第 ' + n + ' 籤並排',
     sideOcr: '辨識稿',
     sideCanon: '本工具版本',
     noLines: '沒有讀到詩句',
     diffNote: '底色標出與本工具版本不同的字，只供核對，不會自動改字。',
     score: s => '詩句相似度 ' + Math.round(s * 100) + '%',
     reference: '僅供參考',
-    pick: n => '採用第 ' + n + ' 籤',
-    picked: n => '已採用第 ' + n + ' 籤，請對照籤紙確認是否一致。',
+    pick: (name, n) => '採用' + name + '第 ' + n + ' 籤',
+    picked: (name, n) => '已採用' + name + '第 ' + n + ' 籤，請對照籤紙確認是否一致。',
     // 五種比對結果的說明（畫面標題下的一段話）。
     results: {
       // 不列舉欄位：實際核對了哪些，由 notes 依情況說明。
-      consistent: '讀到的內容與本工具版本對得上，已預填籤號；核對了哪些地方見下方說明。請對照籤紙確認後再建立紀錄。',
+      consistent: '讀到的內容與本工具版本對得上，已預填籤系與籤號；核對了哪些地方見下方說明。請對照籤紙確認後再建立紀錄。',
       conflict: '這次讀到的內容無法確定是哪一首，籤號欄先留空，請對照籤紙自己填。原因見下方說明。',
       poemMatch: '沒有讀到籤號，以下是由詩句比對找到的候選，點選與籤紙相符的一首才會採用。',
-      other: '這張籤看起來不是本工具收錄的六十甲子籤 60 首版本，會以「其他籤系」記錄，詩句標為未確認。',
+      other: '這張籤看起來不是本工具收錄的籤系（六十甲子籤 60 首、關帝一百籤 100 首），會以「其他籤系」記錄，詩句標為未確認。',
       unreadable: '這張照片讀不出籤號或詩句。可以重拍一張，或直接手動填寫。'
     },
     fromPoem: '由詩句比對推得',
@@ -273,43 +281,62 @@
       // 檔頭顯示是大圖、但解碼失敗（多半是記憶體不夠）時。
       decodeLarge: '這張照片無法開啟，可能是照片太大，請換一張或先截圖縮小。'
     },
-    // GG.photo.match 的 notes：每種結果的說明句。
+    // GG.photo.match 的 notes：每種結果的說明句。籤系名稱（六十甲子籤、關帝一百籤）由 match 傳入（取 GG.qian.traditions()）。
     // 「籤號欄先留空」只放在 results.conflict，notes 不重複，免得畫面出現兩次。
     notes: {
-      // seen：{ganzhi, poem, label} 實際核對到的線索（干支相符、詩句 ≥ 0.8、籤系名稱含「甲子」）。
+      // seen：{mark, poem, label} 實際核對到的線索（標記相符、詩句 ≥ 0.8、籤系名稱字串或空字串）。
+      // name 為比對到的籤系名稱；markName 為該籤系的標記（六十甲子籤「干支」、關帝一百籤「宮位」）。
       // 只講核對到的欄位，沒讀到的照實說沒讀到。
-      consistent: (n, seen) => {
-        const s = seen || {};
-        const agreed = ['籤號'].concat(s.ganzhi ? ['干支'] : [], s.poem ? ['詩句'] : []);
-        const missing = [].concat(s.ganzhi ? [] : ['干支'], s.poem ? [] : ['詩句']);
+      consistent: (n, seen, name, markName) => {
+        const s = seen || {}, mark = markName || '干支';
+        const agreed = ['籤號'].concat(s.mark ? [mark] : [], s.poem ? ['詩句'] : []);
+        const missing = [].concat(s.mark ? [] : [mark], s.poem ? [] : ['詩句']);
         let t = '籤紙印第 ' + n + ' 籤';
-        if (s.label) t += '，標示為六十甲子籤';
-        if (agreed.length > 1) t += '，對照本工具版本：' + agreed.slice(0, -1).join('、') + '與' + agreed[agreed.length - 1] + '一致';
+        if (s.label) t += s.label === name ? '，標示為' + name : '，籤系名稱「' + s.label + '」屬' + name;
+        if (agreed.length > 1) t += '，對照本工具的' + name + '版本：' + agreed.slice(0, -1).join('、') + '與' + agreed[agreed.length - 1] + '一致';
         if (missing.length) t += '；沒有讀到' + missing.join('與');
         return t + '。';
       },
-      onlyNumber: '只讀到籤號，無法確認是六十甲子籤，請對照籤紙填寫。',
+      // names：籤號落在其內的籤系名稱（1–60 兩套都有、61–100 只有關帝一百籤）。
+      onlyNumber: names => '只讀到籤號，無法確認是' + names.join('或') + '，請對照籤紙填寫。',
+      onlyNumberRef: (name, n) => '下方列出本工具' + name + '第 ' + n + ' 籤，僅供參考。',
       ganzhiOnly: (ganzhi, n) => '沒有讀到籤號與詩句；干支' + ganzhi + '對應第 ' + n + ' 籤，僅供參考。',
-      poemMatch: n => '沒有讀到籤號；詩句與第 ' + n + ' 籤相符，' + GG.PHOTO_TEXT.fromPoem + '，點選後才採用。',
-      otherLabel: label => '籤紙寫的是「' + label + '」，不是本工具收錄的六十甲子籤。',
-      otherNumber: n => '籤紙印第 ' + n + ' 籤，超出六十甲子籤的 60 首。',
-      otherPoem: '詩句與本工具收錄的 60 首都不相符。',
+      palaceOnly: (palace, name, n) => '沒有讀到籤號與詩句；宮位' + palace + '對應' + name + '第 ' + n + ' 籤，僅供參考。',
+      poemMatch: (name, n) => '沒有讀到籤號；詩句與' + name + '第 ' + n + ' 籤相符，' + GG.PHOTO_TEXT.fromPoem + '，點選後才採用。',
+      otherLabel: (label, names) => '籤紙寫的是「' + label + '」，不是本工具收錄的' + names.join('或') + '。',
+      // list：[{ name, count }]，籤號超出的籤系。
+      otherNumber: (n, list) => '籤紙印第 ' + n + ' 籤，超出' + list.map(t => t.name + '的 ' + t.count + ' 首').join('與') + '。',
+      otherPoem: names => '詩句與本工具收錄的' + names.join('、') + '都不相符。',
       otherFillUser: '辨識出的詩句會填入自貼原文，標未確認。',
       unreadable: '讀不出籤號或詩句，請重拍或手動填寫。'
     },
-    // 列出矛盾點用的模板函式（conflict 時逐條列出）。
+    // 列出矛盾點用的模板函式（conflict 時逐條列出）。name 為籤系名稱。
     conflictFields: {
+      markName: { ganzhi: '干支', palace: '宮位' },
       ganzhi: (n, ganzhi, m) => '籤紙印第 ' + n + ' 籤，但干支' + ganzhi + '對應的是第 ' + m + ' 籤',
       ganzhiInvalid: (n, ganzhi) => '籤紙印第 ' + n + ' 籤，但讀到的干支「' + ganzhi + '」不是合法的干支',
-      // ganzhiAgrees：true＝干支與籤號一致；false＝干支也不合；null＝沒讀到干支。
-      poem: (n, ganzhiAgrees) => (ganzhiAgrees === true ? '籤號與干支一致，但詩句與第 ' + n + ' 籤差異很大'
-        : ganzhiAgrees === false ? '詩句也與第 ' + n + ' 籤差異很大'
-          : '籤紙印第 ' + n + ' 籤，但詩句與第 ' + n + ' 籤差異很大'),
-      poemCloser: m => '詩句較接近第 ' + m + ' 籤',
-      // 沒有籤號時，詩句與干支交叉檢查不合。
-      ganzhiPoem: (ganzhi, m, k) => '沒有讀到籤號；詩句與第 ' + m + ' 籤相符，但干支' + ganzhi + '對應的是第 ' + k + ' 籤',
-      ganzhiPoemInvalid: (ganzhi, m) => '沒有讀到籤號；詩句與第 ' + m + ' 籤相符，但讀到的干支「' + ganzhi + '」不是合法的干支',
-      nearest: m => '沒有讀到籤號；詩句與第 ' + m + ' 籤最接近，但差異不小，不能確定是哪一首'
+      palace: (n, palace, name, m) => '籤紙印第 ' + n + ' 籤，但宮位' + palace + '對應的是' + name + '第 ' + m + ' 籤',
+      palaceInvalid: (n, palace) => '籤紙印第 ' + n + ' 籤，但讀到的宮位「' + palace + '」對不上關帝一百籤任何一首',
+      // 讀到別套籤系的標記（例如標示關帝卻讀到干支）。
+      foreignMark: (markName, value, name) => '讀到' + markName + value + '，但' + name + '沒有' + markName,
+      bothMarks: (ganzhi, palace) => '同時讀到干支' + ganzhi + '與宮位' + palace + '，無法確認是哪一套籤系',
+      // markAgrees：true＝標記與籤號一致；false＝標記也不合；null＝沒讀到標記。markName 預設「干支」；name 省略時不寫籤系名稱。
+      poem: (n, markAgrees, markName, name) => {
+        const mark = markName || '干支', slip = (name || '') + '第 ' + n + ' 籤';
+        return markAgrees === true ? '籤號與' + mark + '一致，但詩句與' + slip + '差異很大'
+          : markAgrees === false ? '詩句也與' + slip + '差異很大'
+            : '籤紙印第 ' + n + ' 籤，但詩句與' + slip + '差異很大';
+      },
+      // 沒有籤系線索時，詩句與籤號所在各籤系的那一首都對不上。
+      poemNoTrad: (n, names) => '籤紙印第 ' + n + ' 籤，但詩句與' + names.join('、') + '的第 ' + n + ' 籤' + (names.length > 1 ? '都' : '') + '差異很大',
+      poemCloser: (name, m) => '詩句較接近' + name + '第 ' + m + ' 籤',
+      // 沒有籤號時，詩句與干支、宮位或籤系名稱交叉檢查不合。
+      ganzhiPoem: (ganzhi, name, m, k) => '沒有讀到籤號；詩句與' + name + '第 ' + m + ' 籤相符，但干支' + ganzhi + '對應的是六十甲子籤第 ' + k + ' 籤',
+      ganzhiPoemInvalid: (ganzhi, name, m) => '沒有讀到籤號；詩句與' + name + '第 ' + m + ' 籤相符，但讀到的干支「' + ganzhi + '」不是合法的干支',
+      palacePoem: (palace, name, m, k) => '沒有讀到籤號；詩句與' + name + '第 ' + m + ' 籤相符，但宮位' + palace + '對應的是關帝一百籤第 ' + k + ' 籤',
+      palacePoemInvalid: (palace, name, m) => '沒有讀到籤號；詩句與' + name + '第 ' + m + ' 籤相符，但讀到的宮位「' + palace + '」對不上關帝一百籤任何一首',
+      labelPoem: (label, labelName, name, m) => '沒有讀到籤號；籤紙寫的是「' + label + '」（' + labelName + '），但詩句與' + name + '第 ' + m + ' 籤相符',
+      nearest: (name, m) => '沒有讀到籤號；詩句與' + name + '第 ' + m + ' 籤最接近，但差異不小，不能確定是哪一首'
     }
   };
 

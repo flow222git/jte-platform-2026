@@ -1,7 +1,8 @@
 // 拍照辨籤：正規化、相似度、確定性比對（五種判定）、逐字對齊、文案
 T.suite('photo', async () => {
   const P = GG.photo, TX = GG.PHOTO_TEXT;
-  const slip = n => GG.qian.find(GG.qian.TRADITION, GG.qian.VERSION, n);
+  const slip = n => GG.qian.find('60jiazi', 'std-60', n);
+  const gslip = n => GG.qian.find('guandi100', 'std-100', n);
   const ocr = o => Object.assign({
     readable: true, slipNumber: null, ganzhi: null, lines: [], traditionLabel: null, temple: null, deity: null, unclear: []
   }, o);
@@ -35,10 +36,11 @@ T.suite('photo', async () => {
     T.eq(r.kind, 'consistent'); T.eq(r.slipId, 12); T.deepEq(r.candidates, []);
     T.ok(r.notes.length >= 1 && r.notes.every(x => typeof x === 'string' && x));
   });
-  await T.check('consistent 需要六十甲子線索：只讀到籤號判 conflict，不預填', () => {
+  await T.check('consistent 需要籤系線索：只讀到籤號判 conflict，不預填', () => {
     const r = P.match(ocr({ slipNumber: 33 }));
-    T.eq(r.kind, 'conflict'); T.eq(r.slipId, null); T.deepEq(r.candidates, []);
-    T.ok(hasNote(r, '只讀到籤號，無法確認是六十甲子籤，請對照籤紙填寫'), JSON.stringify(r.notes));
+    T.eq(r.kind, 'conflict'); T.eq(r.slipId, null); T.deepEq(r.candidates, []); T.eq(r.tradition, null);
+    // 3d：1–60 兩套籤系都有，說明寫出兩套
+    T.ok(hasNote(r, '只讀到籤號，無法確認是六十甲子籤或關帝一百籤，請對照籤紙填寫'), JSON.stringify(r.notes));
     T.ok(!r.notes.some(x => /干支|詩句/.test(x)), '不可提干支或詩句');
     // 籤系名稱不含「甲子」也不算線索
     T.eq(P.match(ocr({ slipNumber: 33, traditionLabel: '媽祖靈籤' })).kind, 'conflict');
@@ -88,13 +90,16 @@ T.suite('photo', async () => {
   await T.check('conflict：籤號與干支一致，但詩句是別首', () => {
     const r = P.match(ocr({ slipNumber: 12, ganzhi: '乙亥', lines: slip(10).lines.slice() }));
     T.eq(r.kind, 'conflict'); T.eq(r.slipId, null);
-    T.ok(hasNote(r, '籤號與干支一致，但詩句與第 12 籤差異很大'), JSON.stringify(r.notes));
+    T.ok(hasNote(r, '籤號與干支一致，但詩句與六十甲子籤第 12 籤差異很大'), JSON.stringify(r.notes));
+    T.eq(r.tradition, '60jiazi', '干支定出籤系');
     T.ok(hasNote(r, '第 10 籤'), '應提到詩句較接近第 10 籤');
   });
   await T.check('conflict：只有籤號與詩句，詩句不合', () => {
     const r = P.match(ocr({ slipNumber: 5, lines: slip(40).lines.slice() }));
-    T.eq(r.kind, 'conflict'); T.eq(r.slipId, null);
-    T.ok(hasNote(r, '詩句與第 5 籤差異很大'));
+    T.eq(r.kind, 'conflict'); T.eq(r.slipId, null); T.eq(r.tradition, null);
+    // 3d：沒有籤系線索時，兩套的第 5 籤都比過
+    T.ok(hasNote(r, '詩句與六十甲子籤、關帝一百籤的第 5 籤都差異很大'), JSON.stringify(r.notes));
+    T.ok(hasNote(r, '詩句較接近六十甲子籤第 40 籤'), JSON.stringify(r.notes));
   });
   await T.check('conflict：干支不是合法干支也當矛盾', () => {
     const r = P.match(ocr({ slipNumber: 12, ganzhi: '甲丑' }));
@@ -114,7 +119,7 @@ T.suite('photo', async () => {
   await T.check('poemMatch：沒籤號，整首相符（第 12 籤，分列不同、有標點）', () => {
     const r = P.match(ocr({ lines: ['長江風浪漸漸靜，于今得進可安寧。', '必有貴人相扶助，凶事脫出見太平。'] }));
     T.eq(r.kind, 'poemMatch'); T.eq(r.slipId, null);
-    T.deepEq(r.candidates, [{ slipId: 12, score: 1 }]);
+    T.deepEq(r.candidates, [{ tradition: '60jiazi', slipId: 12, score: 1 }]);
     T.ok(r.notes.includes(TX.fromPoem) || hasNote(r, TX.fromPoem));
   });
   await T.check('poemMatch：異體字與少數錯字仍 ≥ 0.8；候選依分數排序、最多 3 個', () => {
@@ -133,15 +138,20 @@ T.suite('photo', async () => {
     T.eq(r.kind, 'other'); T.eq(r.slipId, null); T.deepEq(r.candidates, []);
     T.ok(r.notes.includes(TX.notes.otherFillUser), '有詩句要說明會填入自貼原文');
   });
-  await T.check('other：其他籤系名稱各關鍵字', () => {
-    ['關帝靈籤', '關聖帝君籤', '雷雨師一百籤', '六十四首', '一百首', '百首籤詩'].forEach(l => {
+  await T.check('other：其他籤系名稱各關鍵字（3d：關帝、關聖、雷雨改為關帝一百籤線索，不判 other）', () => {
+    ['觀音靈籤', '六十四首', '一百首', '百首籤詩'].forEach(l => {
       T.eq(P.match(ocr({ slipNumber: 3, traditionLabel: l })).kind, 'other', l);
     });
+    ['關帝靈籤', '關聖帝君籤', '雷雨師一百籤', '關帝一百籤'].forEach(l => {
+      const r = P.match(ocr({ slipNumber: 3, traditionLabel: l }));
+      T.eq(r.kind, 'consistent', l); T.eq(r.tradition, 'guandi100', l); T.eq(r.slipId, 3, l);
+    });
   });
-  await T.check('other：籤號 61；沒有詩句時不提自貼原文', () => {
-    const r = P.match(ocr({ slipNumber: 61 }));
-    T.eq(r.kind, 'other'); T.eq(r.slipId, null);
+  await T.check('other：籤號超過 100；沒有詩句時不提自貼原文（3d：61–100 改判 conflict，見關帝一百籤段）', () => {
+    const r = P.match(ocr({ slipNumber: 101 }));
+    T.eq(r.kind, 'other'); T.eq(r.slipId, null); T.eq(r.tradition, null);
     T.ok(!r.notes.includes(TX.notes.otherFillUser));
+    T.ok(hasNote(r, '超出六十甲子籤的 60 首與關帝一百籤的 100 首'), JSON.stringify(r.notes));
     T.eq(P.match(ocr({ slipNumber: 200, lines: slip(1).lines.slice() })).kind, 'other');
   });
   await T.check('other：沒籤號且詩句與 60 首都不相符（< 0.5）', () => {
@@ -168,24 +178,24 @@ T.suite('photo', async () => {
     // 詩句是第 12 籤，干支乙未是第 10 籤
     const r = P.match(ocr({ ganzhi: '乙未', lines: slip(12).lines.slice() }));
     T.eq(r.kind, 'conflict'); T.eq(r.slipId, null);
-    T.ok(r.notes.includes(TX.conflictFields.ganzhiPoem('乙未', 12, 10)), JSON.stringify(r.notes));
+    T.ok(r.notes.includes(TX.conflictFields.ganzhiPoem('乙未', '六十甲子籤', 12, 10)), JSON.stringify(r.notes));
     const r2 = P.match(ocr({ ganzhi: '甲丑', lines: slip(12).lines.slice() }));
     T.eq(r2.kind, 'conflict'); T.eq(r2.slipId, null);
-    T.ok(r2.notes.includes(TX.conflictFields.ganzhiPoemInvalid('甲丑', 12)), JSON.stringify(r2.notes));
+    T.ok(r2.notes.includes(TX.conflictFields.ganzhiPoemInvalid('甲丑', '六十甲子籤', 12)), JSON.stringify(r2.notes));
   });
   await T.check('沒籤號時干支交叉檢查：干支相符仍為 poemMatch，候選只留干支相符者', () => {
     const r = P.match(ocr({ ganzhi: '乙亥', lines: slip(12).lines.slice() }));
     T.eq(r.kind, 'poemMatch');
-    T.deepEq(r.candidates, [{ slipId: 12, score: 1 }]);
+    T.deepEq(r.candidates, [{ tradition: '60jiazi', slipId: 12, score: 1 }]);
   });
   await T.check('只讀到干支（沒籤號、沒詩句）：conflict，候選列該首 score:null，不預填', () => {
     const r = P.match(ocr({ ganzhi: '乙亥', traditionLabel: '六十甲子籤' }));
     T.eq(r.kind, 'conflict'); T.eq(r.slipId, null);
-    T.deepEq(r.candidates, [{ slipId: 12, score: null }]);
+    T.deepEq(r.candidates, [{ tradition: '60jiazi', slipId: 12, score: null }]);
     T.ok(hasNote(r, '干支乙亥對應第 12 籤，僅供參考'), JSON.stringify(r.notes));
     // 詩句列全是讀不到記號，也算只讀到干支
     const r2 = P.match(ocr({ ganzhi: '乙亥', lines: ['□□□□□□□', '○○◎◎'] }));
-    T.eq(r2.kind, 'conflict'); T.deepEq(r2.candidates, [{ slipId: 12, score: null }]);
+    T.eq(r2.kind, 'conflict'); T.deepEq(r2.candidates, [{ tradition: '60jiazi', slipId: 12, score: null }]);
   });
   await T.check('有詩句的定義：全是 □、○、◎（加標點空白）的列不算詩句', () => {
     T.eq(P.match(ocr({ lines: ['□□□□□□□', '○ ○，◎。'] })).kind, 'unreadable');
@@ -198,7 +208,7 @@ T.suite('photo', async () => {
     T.eq(r2.kind, 'consistent'); T.ok(hasNote(r2, '沒有讀到詩句'), JSON.stringify(r2.notes));
     // 記號列不算詩句，也不拉低相似度
     const r3 = P.match(ocr({ lines: slip(12).lines.concat(['○○○○○○○']) }));
-    T.eq(r3.kind, 'poemMatch'); T.deepEq(r3.candidates, [{ slipId: 12, score: 1 }]);
+    T.eq(r3.kind, 'poemMatch'); T.deepEq(r3.candidates, [{ tradition: '60jiazi', slipId: 12, score: 1 }]);
   });
   await T.check('讀不到記號：○、◎ 與 □ 同樣當一個讀不到的字', () => {
     T.eq(P.normalize('第三○◎詩'), '第三□□詩');
@@ -216,7 +226,7 @@ T.suite('photo', async () => {
     const c = P.match(ocr({ slipNumber: 1, lines: [pad(7)] }));
     T.eq(c.kind, 'consistent'); T.eq(c.slipId, 1);
     const pm = P.match(ocr({ lines: [pad(7)] }));
-    T.eq(pm.kind, 'poemMatch'); T.deepEq(pm.candidates, [{ slipId: 1, score: 0.8 }]);
+    T.eq(pm.kind, 'poemMatch'); T.deepEq(pm.candidates, [{ tradition: '60jiazi', slipId: 1, score: 0.8 }]);
     // 剛好 0.5：conflict
     const cf = P.match(ocr({ lines: [pad(28)] }));
     T.eq(cf.kind, 'conflict'); T.eq(cf.candidates[0].slipId, 1); T.eq(cf.candidates[0].score, 0.5);
@@ -244,8 +254,153 @@ T.suite('photo', async () => {
       ocr({ slipNumber: 99 }), ocr({ readable: false })].forEach(o => {
       const r = P.match(o);
       T.ok(Array.isArray(r.notes) && r.notes.length > 0 && r.notes.every(x => typeof x === 'string' && x.length > 0), r.kind);
-      T.deepEq(Object.keys(r), ['kind', 'slipId', 'candidates', 'notes']);
+      T.deepEq(Object.keys(r), ['kind', 'tradition', 'slipId', 'candidates', 'notes']);
     });
+  });
+
+  // ── 3d：關帝一百籤（兩套籤系一起比）──
+  const G = '關帝一百籤', J60 = '六十甲子籤';
+  await T.check('關帝 consistent：籤號＋宮位＋詩句、籤號＋宮位、籤號＋詩句（61–100 與 1–60）、籤系名稱；說明只講核對到的欄位', () => {
+    const all = P.match(ocr({ slipNumber: 88, palace: '壬辛', lines: gslip(88).lines.slice(), traditionLabel: G }));
+    T.eq(all.kind, 'consistent'); T.eq(all.tradition, 'guandi100'); T.eq(all.slipId, 88); T.deepEq(all.candidates, []);
+    T.ok(hasNote(all, '標示為關帝一百籤') && hasNote(all, '籤號、宮位與詩句一致'), JSON.stringify(all.notes));
+    T.ok(!all.notes.some(x => x.indexOf('沒有讀到') >= 0));
+    const pal = P.match(ocr({ slipNumber: 88, palace: '壬辛' }));
+    T.eq(pal.kind, 'consistent'); T.eq(pal.tradition, 'guandi100'); T.eq(pal.slipId, 88);
+    T.ok(hasNote(pal, '籤號與宮位一致') && hasNote(pal, '沒有讀到詩句'), JSON.stringify(pal.notes));
+    T.ok(!pal.notes.some(x => /詩句[^；。]*一致/.test(x)), '沒核對詩句，不可說詩句一致');
+    const p75 = P.match(ocr({ slipNumber: 75, lines: gslip(75).lines.slice() }));
+    T.eq(p75.kind, 'consistent'); T.eq(p75.tradition, 'guandi100'); T.eq(p75.slipId, 75);
+    T.ok(hasNote(p75, '關帝一百籤版本：籤號與詩句一致') && hasNote(p75, '沒有讀到宮位'), JSON.stringify(p75.notes));
+    T.ok(!p75.notes.some(x => /宮位[^；。]*一致/.test(x)), '沒核對宮位，不可說宮位一致');
+    const p12 = P.match(ocr({ slipNumber: 12, lines: gslip(12).lines.slice() }));
+    T.eq(p12.kind, 'consistent'); T.eq(p12.tradition, 'guandi100', '1–60 由詩句決定籤系'); T.eq(p12.slipId, 12);
+    const j12 = P.match(ocr({ slipNumber: 12, lines: slip(12).lines.slice() }));
+    T.eq(j12.kind, 'consistent'); T.eq(j12.tradition, '60jiazi', '同號六十甲子詩句取六十甲子'); T.eq(j12.slipId, 12);
+    const lab = P.match(ocr({ slipNumber: 5, traditionLabel: '關聖帝君靈籤' }));
+    T.eq(lab.kind, 'consistent'); T.eq(lab.tradition, 'guandi100'); T.eq(lab.slipId, 5);
+    T.ok(hasNote(lab, '籤系名稱「關聖帝君靈籤」屬關帝一百籤') && hasNote(lab, '沒有讀到宮位與詩句'), JSON.stringify(lab.notes));
+    T.ok(!lab.notes.some(x => x.indexOf('一致') >= 0), '只有籤系線索時不說一致');
+    // 六十甲子的結果也帶 tradition
+    T.eq(P.match(ocr({ slipNumber: 33, ganzhi: '己巳' })).tradition, '60jiazi');
+  });
+  await T.check('label「關帝一百籤」不判 other（「一百」單獨不算其他籤系）；「觀音一百首」仍是 other', () => {
+    const r = P.match(ocr({ slipNumber: 1, traditionLabel: G }));
+    T.eq(r.kind, 'consistent'); T.eq(r.tradition, 'guandi100');
+    T.eq(P.match(ocr({ slipNumber: 1, traditionLabel: '觀音一百首' })).kind, 'other');
+    T.eq(P.match(ocr({ lines: gslip(3).lines.slice(), traditionLabel: G })).kind, 'poemMatch');
+    T.deepEq(P.LABEL_HINTS.map(h => h[1]), ['guandi100', '60jiazi', 'other']);
+  });
+  await T.check('籤號 61–100 沒有其他線索：conflict，候選列關帝該首（score:null），不預填', () => {
+    [77, 99, 61].forEach(n => {
+      const r = P.match(ocr({ slipNumber: n }));
+      T.eq(r.kind, 'conflict', String(n)); T.eq(r.slipId, null); T.eq(r.tradition, null);
+      T.deepEq(r.candidates, [{ tradition: 'guandi100', slipId: n, score: null }]);
+      T.deepEq(r.notes, [TX.notes.onlyNumber([G]), TX.notes.onlyNumberRef(G, n)]);
+      T.ok(hasNote(r, '只讀到籤號，無法確認是關帝一百籤'), JSON.stringify(r.notes));
+    });
+    // 有六十甲子線索（干支、籤系名稱）時 61–100 超出 60 首 → other
+    T.eq(P.match(ocr({ slipNumber: 77, ganzhi: '甲子' })).kind, 'other');
+    const o = P.match(ocr({ slipNumber: 77, traditionLabel: J60 }));
+    T.eq(o.kind, 'other'); T.ok(hasNote(o, '超出六十甲子籤的 60 首'), JSON.stringify(o.notes));
+  });
+  await T.check('宮位不合：籤號 88 讀到宮位甲甲（第 1 籤）判 conflict；宮位相符但詩句是別首也 conflict', () => {
+    const r = P.match(ocr({ slipNumber: 88, palace: '甲甲' }));
+    T.eq(r.kind, 'conflict'); T.eq(r.slipId, null); T.eq(r.tradition, 'guandi100');
+    T.ok(r.notes.includes(TX.conflictFields.palace(88, '甲甲', G, 1)), JSON.stringify(r.notes));
+    T.ok(hasNote(r, '籤紙印第 88 籤，但宮位甲甲對應的是關帝一百籤第 1 籤'));
+    const r2 = P.match(ocr({ slipNumber: 88, palace: '壬辛', lines: gslip(1).lines.slice(), traditionLabel: G }));
+    T.eq(r2.kind, 'conflict'); T.eq(r2.slipId, null);
+    T.ok(hasNote(r2, '籤號與宮位一致，但詩句與關帝一百籤第 88 籤差異很大') && hasNote(r2, '詩句較接近關帝一百籤第 1 籤'), JSON.stringify(r2.notes));
+    T.deepEq(r2.candidates[0], { tradition: 'guandi100', slipId: 1, score: 1 });
+    // 宮位與詩句都不合
+    const r3 = P.match(ocr({ slipNumber: 88, palace: '甲甲', lines: gslip(1).lines.slice() }));
+    T.eq(r3.kind, 'conflict'); T.ok(hasNote(r3, '詩句也與關帝一百籤第 88 籤差異很大'), JSON.stringify(r3.notes));
+  });
+  await T.check('關帝 conflict：標示關帝卻讀到干支、同時讀到干支與宮位、詩句兩套都對不上', () => {
+    const fm = P.match(ocr({ slipNumber: 3, traditionLabel: G, ganzhi: '甲子' }));
+    T.eq(fm.kind, 'conflict'); T.ok(hasNote(fm, '讀到干支甲子，但關帝一百籤沒有干支'), JSON.stringify(fm.notes));
+    const fm2 = P.match(ocr({ slipNumber: 3, traditionLabel: J60, palace: '甲甲' }));
+    T.eq(fm2.kind, 'conflict'); T.ok(hasNote(fm2, '讀到宮位甲甲，但六十甲子籤沒有宮位'), JSON.stringify(fm2.notes));
+    const both = P.match(ocr({ slipNumber: 3, ganzhi: '甲子', palace: '甲甲' }));
+    T.eq(both.kind, 'conflict'); T.eq(both.tradition, null);
+    T.ok(hasNote(both, '同時讀到干支甲子與宮位甲甲，無法確認是哪一套籤系'), JSON.stringify(both.notes));
+    const none = P.match(ocr({ slipNumber: 90, lines: slip(5).lines.slice() }));
+    T.eq(none.kind, 'conflict'); T.eq(none.tradition, null);
+    T.ok(hasNote(none, '籤紙印第 90 籤，但詩句與關帝一百籤的第 90 籤差異很大') && hasNote(none, '詩句較接近六十甲子籤第 5 籤'), JSON.stringify(none.notes));
+  });
+  await T.check('只讀到宮位（沒籤號、沒詩句）：conflict，候選列關帝該首 score:null，不預填', () => {
+    const r = P.match(ocr({ palace: '壬辛' }));
+    T.eq(r.kind, 'conflict'); T.eq(r.slipId, null);
+    T.deepEq(r.candidates, [{ tradition: 'guandi100', slipId: 88, score: null }]);
+    T.ok(hasNote(r, '宮位壬辛對應關帝一百籤第 88 籤，僅供參考'), JSON.stringify(r.notes));
+    const r2 = P.match(ocr({ palace: '甲甲', traditionLabel: G, lines: ['□□□'] }));
+    T.eq(r2.kind, 'conflict'); T.deepEq(r2.candidates, [{ tradition: 'guandi100', slipId: 1, score: null }]);
+  });
+  await T.check('關帝 poemMatch：沒籤號，詩句相符（含宮位相符、籤系名稱、少數錯字），候選帶 tradition', () => {
+    const r = P.match(ocr({ lines: gslip(88).lines.slice() }));
+    T.eq(r.kind, 'poemMatch'); T.eq(r.tradition, null); T.eq(r.slipId, null);
+    T.deepEq(r.candidates, [{ tradition: 'guandi100', slipId: 88, score: 1 }]);
+    T.ok(r.notes.includes(TX.notes.poemMatch(G, 88)), JSON.stringify(r.notes));
+    const ls = gslip(1).lines.slice(); ls[0] = '□' + Array.from(ls[0]).slice(1).join('');
+    const r2 = P.match(ocr({ lines: ls, palace: '甲甲', traditionLabel: '關帝靈籤' }));
+    T.eq(r2.kind, 'poemMatch'); T.eq(r2.candidates.length, 1);
+    T.eq(r2.candidates[0].tradition, 'guandi100'); T.eq(r2.candidates[0].slipId, 1); T.ok(r2.candidates[0].score >= 0.8);
+  });
+  await T.check('關帝 conflict（沒籤號）：詩句相符但宮位指向別首；籤系名稱與詩句的籤系不同', () => {
+    const r = P.match(ocr({ lines: gslip(88).lines.slice(), palace: '甲甲' }));
+    T.eq(r.kind, 'conflict'); T.eq(r.slipId, null);
+    T.ok(r.notes.includes(TX.conflictFields.palacePoem('甲甲', G, 88, 1)), JSON.stringify(r.notes));
+    T.deepEq(r.candidates, [{ tradition: 'guandi100', slipId: 88, score: 1 }]);
+    const r2 = P.match(ocr({ lines: slip(12).lines.slice(), traditionLabel: G }));
+    T.eq(r2.kind, 'conflict');
+    T.ok(r2.notes.includes(TX.conflictFields.labelPoem(G, G, J60, 12)), JSON.stringify(r2.notes));
+    // 干支讀到，但詩句是關帝的
+    const r3 = P.match(ocr({ lines: gslip(88).lines.slice(), ganzhi: '乙亥' }));
+    T.eq(r3.kind, 'conflict');
+    T.ok(r3.notes.includes(TX.conflictFields.ganzhiPoem('乙亥', G, 88, 12)), JSON.stringify(r3.notes));
+  });
+  await T.check('兩套詩句候選：一半六十甲子第 1 籤、一半關帝第 1 籤，候選兩套都列並標籤系', () => {
+    const half = Array.from(slip(1).lines.join('')).slice(0, 14).join('') + Array.from(gslip(1).lines.join('')).slice(14).join('');
+    const r = P.match(ocr({ lines: [half] }));
+    T.eq(r.kind, 'conflict');
+    const tags = r.candidates.map(c => c.tradition + ':' + c.slipId);
+    T.ok(tags.indexOf('60jiazi:1') >= 0 && tags.indexOf('guandi100:1') >= 0, JSON.stringify(r.candidates));
+    T.ok(r.candidates.every(c => c.score >= 0.5 && c.score < 0.8));
+    const top = r.candidates[0];
+    T.ok(r.notes.includes(TX.conflictFields.nearest(top.tradition === 'guandi100' ? G : J60, top.slipId)), JSON.stringify(r.notes));
+    // 排序：同分同號依籤系清單順序
+    T.deepEq(P.rank([{ tradition: 'guandi100', slipId: 3, score: 0.9 }, { tradition: '60jiazi', slipId: 3, score: 0.9 }]).map(c => c.tradition), ['60jiazi', 'guandi100']);
+  });
+  await T.check('關帝 other：籤號超過 100、詩句兩套都不相符、超出六十甲子 60 首', () => {
+    const r = P.match(ocr({ slipNumber: 101, traditionLabel: G }));
+    T.eq(r.kind, 'other'); T.ok(hasNote(r, '超出六十甲子籤的 60 首與關帝一百籤的 100 首'), JSON.stringify(r.notes));
+    const r2 = P.match(ocr({ traditionLabel: G, lines: ['床前明月光', '疑是地上霜', '舉頭望明月', '低頭思故鄉'] }));
+    T.eq(r2.kind, 'other'); T.ok(r2.notes.includes(TX.notes.otherPoem([J60, G])) && r2.notes.includes(TX.notes.otherFillUser), JSON.stringify(r2.notes));
+    T.eq(P.match(ocr({ slipNumber: 150, palace: '甲甲' })).kind, 'other');
+  });
+  await T.check('關帝 unreadable：readable:false 即使有宮位與籤系；只有籤系名稱或籤題', () => {
+    T.eq(P.match(ocr({ readable: false, palace: '甲甲', traditionLabel: G })).kind, 'unreadable');
+    T.eq(P.match(ocr({ traditionLabel: G, slipTitle: '漢高祖入關' })).kind, 'unreadable');
+  });
+  await T.check('辨識稿 8 鍵（舊紀錄）與 12 鍵都能比對；12 鍵的等第、判語、籤題不影響比對', () => {
+    const o8 = ocr({ slipNumber: 12, ganzhi: '乙亥' });
+    T.deepEq(Object.keys(o8).length, 8);
+    const o12 = Object.assign(ocr({ slipNumber: 12, ganzhi: '乙亥' }), { grade: '上上', matters: ['求財：可得'], palace: null, slipTitle: '某籤題' });
+    T.deepEq(P.match(o12), P.match(o8));
+  });
+  await T.check('createQian 的 slip.photo：舊 8 鍵 ocr 照收；12 鍵照收；只帶一部分 12 鍵或 12 鍵不合格丟錯', () => {
+    const NOW = '2026-12-02T03:00:00.000Z';
+    const base = { question: '測試：辨識稿形狀', askedAt: NOW, castAt: NOW, timezone: 'Asia/Taipei', now: NOW };
+    const mk = o => GG.reading.createQian(Object.assign({}, base, { qian: { mode: 'temple', tradition: '60jiazi', slipId: 12, matches: true,
+      photo: { recognizedAt: NOW, ocr: o, matchKind: 'consistent' } } }));
+    const o8 = ocr({ slipNumber: 12, ganzhi: '乙亥' });
+    T.deepEq(mk(o8).slip.photo.ocr, o8, '舊 8 鍵');
+    const o12 = Object.assign(ocr({ slipNumber: 12, ganzhi: '乙亥' }), { grade: '上上', matters: ['求財：可得'], palace: null, slipTitle: null });
+    T.deepEq(mk(o12).slip.photo.ocr, o12, '12 鍵');
+    T.throws(() => mk(Object.assign(ocr({ slipNumber: 12 }), { grade: '上上' })), '只帶 grade');
+    T.throws(() => mk(Object.assign({}, o12, { palace: '甲子' })), '宮位不合法');
+    T.throws(() => mk(Object.assign({}, o12, { matters: ['求財\t可得'] })), '判語有控制字元');
   });
 
   await T.check('diffChars：逐字標出與原文相同與否（LCS 對齊）', () => {

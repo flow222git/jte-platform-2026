@@ -1,6 +1,6 @@
-// 拍照辨籤：辨識稿與六十甲子籤資料檔的確定性比對。純函式，無 DOM。
+// 拍照辨籤：辨識稿與籤詩資料檔（六十甲子籤、關帝一百籤兩套一起比）的確定性比對。純函式，無 DOM。
 // AI 只照抄籤紙文字；籤號一律由這裡比對判定，結果只預填，使用者確認才建立紀錄。
-// 門檻、判定順序與異體字表照 3c 參考值（.superpowers/sdd/photo/constraints.md）。
+// 門檻、判定順序與異體字表照 3c 參考值（.superpowers/sdd/photo/constraints.md）；兩套籤系的規則照 3d 參考值「拍照比對」。
 (() => {
   const GG = window.GG = window.GG || {};
   // 異體字表（左換成右），只做常見字的小表，不做大型異體字庫。
@@ -8,8 +8,6 @@
     '台': '臺', '为': '為', '爲': '為', '裏': '裡', '着': '著', '衆': '眾', '囘': '回', '啓': '啟',
     '敎': '教', '峯': '峰', '綫': '線', '舘': '館', '凖': '準', '竒': '奇', '逺': '遠'
   };
-  // 其他籤系的名稱關鍵字。
-  const OTHER_LABELS = ['觀音', '關帝', '關聖', '雷雨', '六十四', '一百', '百首'];
   const HIGH = 0.8, LOW = 0.5, MAX_CANDIDATES = 3;
   // 標點、空白（含全形空白）不參與比對；讀不到的記號 □○◎ 一律換成 □，算一個不相符的字。
   const SKIP = /[\s\p{P}\p{Z}\p{Cc}]/u;
@@ -37,93 +35,167 @@
     if (m === 0) return 0;
     return 1 - levenshtein(x, y) / m;
   }
-  // 候選排序：分數高到低，同分籤號小者先。
-  const rank = list => list.slice().sort((p, q) => (q.score - p.score) || (p.slipId - q.slipId));
+  // 候選排序：分數高到低，同分籤號小者先；再同分同號（兩套籤系）依籤系清單順序。
+  const tradIndex = id => GG.qian.traditions().findIndex(t => t.id === id);
+  const rank = list => list.slice().sort((p, q) => (q.score - p.score) || (p.slipId - q.slipId)
+    || (tradIndex(p.tradition) - tradIndex(q.tradition)));
 
-  const slips = () => GG.QIAN.traditions.find(t => t.id === GG.qian.TRADITION)
-    .versions.find(v => v.id === GG.qian.VERSION).slips;
   const isStr = x => typeof x === 'string';
+  // 籤系清單（GG.qian.traditions()）各附該籤系的詩；比對時兩套一起比。
+  const book = () => GG.qian.traditions().map(t => Object.assign({}, t, {
+    slips: GG.QIAN.traditions.find(x => x.id === t.id).versions.find(v => v.id === t.versionId).slips
+  }));
+  // 籤系名稱線索（3d 參考值）：含「關帝」「關聖」「雷雨」→ guandi100；含「甲子」→ 60jiazi；
+  // 含「觀音」「六十四」「百首」→ other。「一百」單獨不算 other（「關帝一百籤」）。依序比，先中先算。
+  const LABEL_HINTS = [[['關帝', '關聖', '雷雨'], 'guandi100'], [['甲子'], '60jiazi'], [['觀音', '六十四', '百首'], 'other']];
+  function labelHint(label) {
+    const h = LABEL_HINTS.find(([ks]) => ks.some(k => label.indexOf(k) >= 0));
+    return h ? h[1] : null;
+  }
+  // 各籤系印在籤紙上的「標記」欄位：六十甲子籤印干支、關帝一百籤印宮位。標記與該籤相符＝該籤系的線索。
+  const MARK = { '60jiazi': 'ganzhi', guandi100: 'palace' };
 
+  // match(ocr) → { kind, tradition, slipId, candidates:[{ tradition, slipId, score }], notes }。
+  // 判定順序：unreadable → other → 有籤號（consistent／conflict）→ 沒籤號（poemMatch／conflict／other）。
+  // tradition：consistent 時為比對到的籤系；conflict 時依線索已定出籤系才有值（畫面並排用），其餘為 null。
+  // 舊的 8 鍵辨識稿（沒有 palace）照樣可比。
   function match(ocr) {
     const TX = GG.PHOTO_TEXT, N = TX.notes, F = TX.conflictFields;
     const o = ocr && typeof ocr === 'object' ? ocr : {};
+    const B = book();
+    const T = id => B.find(t => t.id === id);
+    const names = list => list.map(t => t.name);
     // 「有詩句」：去掉讀不到記號（□○◎）與標點空白後還有字的列才算；全是記號的列不算詩句。
     const lines = (Array.isArray(o.lines) ? o.lines.filter(isStr) : [])
       .filter(l => normalize(l).replace(/□/g, '').length > 0);
     const text = normalize(lines.join(''));
     const hasLines = lines.length > 0;
     const num = Number.isInteger(o.slipNumber) && o.slipNumber >= 1 ? o.slipNumber : null;
-    const ganzhi = isStr(o.ganzhi) && o.ganzhi ? o.ganzhi : null;
     const label = isStr(o.traditionLabel) ? o.traditionLabel : '';
-    const byGanzhi = ganzhi === null ? null : (slips().find(s => s.ganzhi === ganzhi) || null);
-    const out = (kind, slipId, candidates, notes) => ({ kind, slipId, candidates, notes });
-    const scored = () => rank(slips().map(s => ({ slipId: s.id, score: similarity(text, s.lines.join('')) })));
+    // 讀到的標記：干支、宮位（沒讀到為 null）。
+    const read = { ganzhi: isStr(o.ganzhi) && o.ganzhi ? o.ganzhi : null, palace: isStr(o.palace) && o.palace ? o.palace : null };
+    // 讀到的標記對應該籤系的哪一首（對不上任何一首為 null）。
+    const byMark = tid => {
+      const k = MARK[tid], v = read[k];
+      return v === null ? null : (T(tid).slips.find(s => s[k] === v) || null);
+    };
+    const byGanzhi = byMark('60jiazi'), byPalace = byMark('guandi100');
+    const out = (kind, tradition, slipId, candidates, notes) => ({ kind, tradition, slipId, candidates, notes });
+    const scored = () => rank([].concat(...B.map(t => t.slips.map(s => ({ tradition: t.id, slipId: s.id, score: similarity(text, s.lines.join('')) })))));
+    const near = all => all.filter(c => c.score >= LOW).slice(0, MAX_CANDIDATES);
+    const nameOf = c => T(c.tradition).name;
 
-    // 1. unreadable：沒詩句、沒籤號，也沒有合法干支
-    if (!ocr || typeof ocr !== 'object' || o.readable !== true || (!hasLines && num === null && !byGanzhi)) {
-      return out('unreadable', null, [], [N.unreadable]);
+    // 1. unreadable：沒詩句、沒籤號，也沒有對得上的干支或宮位
+    if (!ocr || typeof ocr !== 'object' || o.readable !== true || (!hasLines && num === null && !byGanzhi && !byPalace)) {
+      return out('unreadable', null, null, [], [N.unreadable]);
     }
-    // 2. other
-    const hit = OTHER_LABELS.find(k => label.indexOf(k) >= 0);
-    if (hit || (num !== null && num > GG.qian.COUNT)) {
-      const notes = [hit ? N.otherLabel(label) : N.otherNumber(num)];
+    // 2. other：籤系名稱屬其他籤系；或籤號超出所有收錄籤系的首數
+    const hint = labelHint(label);
+    if (hint === 'other' || (num !== null && num > Math.max(...B.map(t => t.count)))) {
+      const notes = [hint === 'other' ? N.otherLabel(label, names(B)) : N.otherNumber(num, B)];
       if (hasLines) notes.push(N.otherFillUser);
-      return out('other', null, [], notes);
+      return out('other', null, null, [], notes);
     }
-    // 3. 有籤號（1–60）：consistent／conflict
+    // 讀到的標記屬哪些籤系；籤系名稱優先，否則只讀到一種標記時取該標記的籤系。
+    const marks = Object.keys(MARK).filter(id => read[MARK[id]] !== null);
+    let tid = hint || (marks.length === 1 ? marks[0] : null);
+
+    // 3. 有籤號
     if (num !== null) {
-      const slip = GG.qian.find(GG.qian.TRADITION, GG.qian.VERSION, num);
-      const notes = [];
-      let ganzhiAgrees = null;
-      if (ganzhi !== null) {
-        ganzhiAgrees = ganzhi === slip.ganzhi;
-        if (!ganzhiAgrees) notes.push(byGanzhi ? F.ganzhi(num, ganzhi, byGanzhi.id) : F.ganzhiInvalid(num, ganzhi));
+      const all = hasLines ? scored() : [];
+      if (!tid && marks.length > 1) return out('conflict', null, null, near(all), [F.bothMarks(read.ganzhi, read.palace)]);
+      if (!tid) {
+        const fits = B.filter(t => num <= t.count);
+        if (!hasLines) {
+          // 只讀到籤號：無法確認籤系，不預填。籤號只落在一套籤系（例如 61–100 只有關帝一百籤）時列該首，僅供參考。
+          if (fits.length === 1) {
+            return out('conflict', null, null, [{ tradition: fits[0].id, slipId: num, score: null }],
+              [N.onlyNumber(names(fits)), N.onlyNumberRef(fits[0].name, num)]);
+          }
+          return out('conflict', null, null, [], [N.onlyNumber(names(fits))]);
+        }
+        // 沒有籤系名稱與標記：詩句與哪一套的這個籤號 ≥ 0.8，就是那一套。
+        const own = fits.map(t => all.find(c => c.tradition === t.id && c.slipId === num)).filter(c => c.score >= HIGH);
+        if (!own.length) {
+          const notes = [F.poemNoTrad(num, names(fits))];
+          if (all[0].score >= HIGH) notes.push(F.poemCloser(nameOf(all[0]), all[0].slipId));
+          return out('conflict', null, null, near(all), notes);
+        }
+        tid = own[0].tradition;
       }
-      let all = [], poemAgrees = false;
-      if (hasLines) {
-        all = scored();
-        const own = all.find(c => c.slipId === num);
-        poemAgrees = own.score >= HIGH;
-        if (!poemAgrees) {
-          notes.push(F.poem(num, ganzhiAgrees));
-          if (all[0].slipId !== num && all[0].score >= HIGH) notes.push(F.poemCloser(all[0].slipId));
+      const t = T(tid);
+      if (num > t.count) {
+        const notes = [N.otherNumber(num, [t])];
+        if (hasLines) notes.push(N.otherFillUser);
+        return out('other', null, null, [], notes);
+      }
+      const slip = t.slips.find(s => s.id === num);
+      const notes = [];
+      // 本籤系的標記與籤號核對；讀到別套籤系的標記也算矛盾。
+      const mk = MARK[tid];
+      let markAgrees = null;
+      if (read[mk] !== null) {
+        markAgrees = read[mk] === slip[mk];
+        if (!markAgrees) {
+          const at = byMark(tid);
+          notes.push(mk === 'ganzhi' ? (at ? F.ganzhi(num, read.ganzhi, at.id) : F.ganzhiInvalid(num, read.ganzhi))
+            : (at ? F.palace(num, read.palace, t.name, at.id) : F.palaceInvalid(num, read.palace)));
         }
       }
-      if (notes.length) {
-        // 矛盾時附上詩句最接近的候選（≥ 0.5）供參考，不預填。
-        return out('conflict', null, all.filter(c => c.score >= LOW).slice(0, MAX_CANDIDATES), notes);
+      marks.filter(id => id !== tid).forEach(id => notes.push(F.foreignMark(F.markName[MARK[id]], read[MARK[id]], t.name)));
+      let poemAgrees = false;
+      if (hasLines) {
+        poemAgrees = all.find(c => c.tradition === tid && c.slipId === num).score >= HIGH;
+        if (!poemAgrees) {
+          notes.push(F.poem(num, markAgrees, F.markName[mk], t.name));
+          const b = all[0];
+          if (!(b.tradition === tid && b.slipId === num) && b.score >= HIGH) notes.push(F.poemCloser(nameOf(b), b.slipId));
+        }
       }
-      // 沒有矛盾，還要至少一項六十甲子線索：干支相符、詩句 ≥ 0.8、籤系名稱含「甲子」。
-      const seen = { ganzhi: ganzhiAgrees === true, poem: poemAgrees, label: label.indexOf('甲子') >= 0 };
-      if (!seen.ganzhi && !seen.poem && !seen.label) return out('conflict', null, [], [N.onlyNumber]);
-      return out('consistent', num, [], [N.consistent(num, seen)]);
+      // 矛盾時附上詩句最接近的候選（≥ 0.5）供參考，不預填。
+      if (notes.length) return out('conflict', tid, null, near(all), notes);
+      // 沒有矛盾，還要至少一項該籤系線索：標記相符、詩句 ≥ 0.8、籤系名稱。
+      const seen = { mark: markAgrees === true, poem: poemAgrees, label: hint === tid ? label : '' };
+      if (!seen.mark && !seen.poem && !seen.label) return out('conflict', null, null, [], [N.onlyNumber(names(B.filter(x => num <= x.count)))]);
+      return out('consistent', tid, num, [], [N.consistent(num, seen, t.name, F.markName[mk])]);
     }
     // 4. 沒籤號
-    // 4a. 只有干支（合法）：對應的那一首僅供參考，不預填。
+    // 4a. 沒詩句、只有標記（對得上某一首）：對應的那一首僅供參考，不預填。
     if (!hasLines) {
-      return out('conflict', null, [{ slipId: byGanzhi.id, score: null }], [N.ganzhiOnly(ganzhi, byGanzhi.id)]);
+      const cands = [], notes = [];
+      if (byGanzhi) { cands.push({ tradition: '60jiazi', slipId: byGanzhi.id, score: null }); notes.push(N.ganzhiOnly(read.ganzhi, byGanzhi.id)); }
+      if (byPalace) { cands.push({ tradition: 'guandi100', slipId: byPalace.id, score: null }); notes.push(N.palaceOnly(read.palace, T('guandi100').name, byPalace.id)); }
+      if (cands.length > 1) notes.unshift(F.bothMarks(read.ganzhi, read.palace));
+      return out('conflict', null, null, cands, notes);
     }
-    // 4b. 有詩句：poemMatch／conflict／other；讀到干支時交叉檢查。
+    // 4b. 有詩句：兩套共比；讀到標記或籤系名稱時交叉檢查，候選只留與之相符者。
     const all = scored();
-    const best = all[0];
+    const best = all[0], bestName = nameOf(best);
     if (best.score >= HIGH) {
       const highs = all.filter(c => c.score >= HIGH);
-      if (ganzhi !== null) {
-        const bestSlip = GG.qian.find(GG.qian.TRADITION, GG.qian.VERSION, best.slipId);
-        if (bestSlip.ganzhi !== ganzhi) {
-          const note = byGanzhi ? F.ganzhiPoem(ganzhi, best.slipId, byGanzhi.id) : F.ganzhiPoemInvalid(ganzhi, best.slipId);
-          return out('conflict', null, highs.slice(0, MAX_CANDIDATES), [note]);
+      let kept = highs;
+      const notes = [];
+      if (read.ganzhi !== null) {
+        if (!(best.tradition === '60jiazi' && byGanzhi && byGanzhi.id === best.slipId)) {
+          notes.push(byGanzhi ? F.ganzhiPoem(read.ganzhi, bestName, best.slipId, byGanzhi.id) : F.ganzhiPoemInvalid(read.ganzhi, bestName, best.slipId));
         }
-        // 干支唯一對應一首：候選只留干支相符者。
-        const kept = highs.filter(c => c.slipId === byGanzhi.id);
-        return out('poemMatch', null, kept.slice(0, MAX_CANDIDATES), [N.poemMatch(best.slipId)]);
+        kept = kept.filter(c => c.tradition === '60jiazi' && byGanzhi && c.slipId === byGanzhi.id);
       }
-      return out('poemMatch', null, highs.slice(0, MAX_CANDIDATES), [N.poemMatch(best.slipId)]);
+      if (read.palace !== null) {
+        if (!(best.tradition === 'guandi100' && byPalace && byPalace.id === best.slipId)) {
+          notes.push(byPalace ? F.palacePoem(read.palace, bestName, best.slipId, byPalace.id) : F.palacePoemInvalid(read.palace, bestName, best.slipId));
+        }
+        kept = kept.filter(c => c.tradition === 'guandi100' && byPalace && c.slipId === byPalace.id);
+      }
+      if (hint) {
+        if (best.tradition !== hint) notes.push(F.labelPoem(label, T(hint).name, bestName, best.slipId));
+        kept = kept.filter(c => c.tradition === hint);
+      }
+      if (notes.length) return out('conflict', null, null, highs.slice(0, MAX_CANDIDATES), notes);
+      return out('poemMatch', null, null, kept.slice(0, MAX_CANDIDATES), [N.poemMatch(bestName, best.slipId)]);
     }
-    if (best.score >= LOW) {
-      return out('conflict', null, all.filter(c => c.score >= LOW).slice(0, MAX_CANDIDATES), [F.nearest(best.slipId)]);
-    }
-    return out('other', null, [], [N.otherPoem, N.otherFillUser]);
+    if (best.score >= LOW) return out('conflict', null, null, near(all), [F.nearest(bestName, best.slipId)]);
+    return out('other', null, null, [], [N.otherPoem(names(B)), N.otherFillUser]);
   }
 
   // 辨識稿與原文逐字對齊（LCS），標出辨識稿每個字是否與原文相同；給畫面並排檢查用，不改字。
@@ -342,6 +414,6 @@
     }
   }
 
-  GG.photo = { VARIANTS, OTHER_LABELS, normalize, similarity, rank, match, diffChars,
+  GG.photo = { VARIANTS, LABEL_HINTS, normalize, similarity, rank, match, diffChars,
     checkOcr, hasExif, prepare, MAX_SIDE, MAX_BYTES, QUALITY };
 })();

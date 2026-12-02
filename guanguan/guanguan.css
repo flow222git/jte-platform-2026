@@ -308,6 +308,8 @@ details.rules p{margin-top:6px}
 .qian-paper .tag{margin-left:0}
 .qian-paper ul{margin:0;padding-left:18px}
 .qian-paper .fine{margin:6px 0 0}
+/* 各來源等第：手機寬度時一個來源一行 */
+@media (max-width:520px){#qian-grades .qg-item{display:block}}
 .qt-version{border-left:2px solid var(--line);padding-left:12px}
 .qt-version .qian-line{font-size:16px}
 .times dt{flex:none;white-space:nowrap}

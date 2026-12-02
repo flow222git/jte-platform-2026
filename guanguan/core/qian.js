@@ -4,12 +4,10 @@
 // 流程物件不提供任何取得詩句的方法；揭曉後由呼叫端以 revealed 的籤號查 GG.qian.find。
 (() => {
   const GG = window.GG = window.GG || {};
-  // 預設籤系（六十甲子籤）。TRADITION／VERSION／COUNT 只為相容 3c 的畫面、拍照比對與一問一席
-  // （app.js、core/photo.js、core/session-store.js 仍直接讀）；新程式一律用 traditions() 依籤系取。
-  const TRADITION = '60jiazi', VERSION = 'std-60', COUNT = 60;
+  // 沒有寫死的預設籤系：抽籤、流程、快照一律帶籤系 id（3d 設計 §3）。
   // 使用者自貼原文送 AI 的上限：最多 8 句、每句 40 字（畫面說明見 GG.QIAN_TEXT.userTextAiNote）。
   const LINES_MAX = 8, LINE_LEN = 40;
-  // 快照欄位依籤系（存進紀錄的 textSnapshot）。沒列的籤系用六十甲子籤的欄位。
+  // 快照欄位依籤系（存進紀錄的 textSnapshot）。
   const SNAPSHOT_FIELDS = {
     '60jiazi': ['ganzhi', 'lines', 'wuxingNote', 'allusions', 'status', 'checkedAgainst'],
     guandi100: ['palace', 'title', 'lines', 'grades', 'allusions', 'status', 'checkedAgainst']
@@ -55,18 +53,16 @@
   // checkedAgainst（當時核對過的來源）一併存下，摘要的來源以快照為準。
   // 欄位依籤系：六十甲子籤 ganzhi、lines、wuxingNote、allusions、status、checkedAgainst；
   // 關帝一百籤 palace、title、lines、grades（各來源等第）、allusions、status、checkedAgainst。
-  // 用法 snapshot(traditionId, versionId, slipId)，查不到回 null；
-  // 舊用法 snapshot(slip)（傳資料檔的一首）保留相容，取六十甲子籤的欄位。
+  // 用法 snapshot(traditionId, versionId, slipId)，查不到（含沒列快照欄位的籤系）回 null。
   function pick(slip, fields) {
     const o = {};
     fields.forEach(k => { o[k] = slip[k]; });
     return JSON.parse(JSON.stringify(o));
   }
   function snapshot(traditionId, versionId, slipId) {
-    if (traditionId && typeof traditionId === 'object') return pick(traditionId, SNAPSHOT_FIELDS[TRADITION]);
-    const s = find(traditionId, versionId, slipId);
-    if (!s) return null;
-    return pick(s, SNAPSHOT_FIELDS[traditionId] || SNAPSHOT_FIELDS[TRADITION]);
+    const s = typeof traditionId === 'string' ? find(traditionId, versionId, slipId) : null;
+    const fields = s && SNAPSHOT_FIELDS[traditionId];
+    return fields ? pick(s, fields) : null;
   }
   // 使用者自貼原文的清理與切句（建紀錄時判斷是否空白、AI 事實、摘要共用這一份）：
   // 依換行（\r\n、\r、\n、U+0085、U+2028、U+2029）切分；行內其餘控制字元（C0、DEL、C1）與 bidi 控制字元
@@ -82,9 +78,8 @@
   }
   // 1–count 均勻（count＝該籤系首數）：crypto 拒絕取樣。rand(n) 回傳 n 個位元組（寫法比照 GG.jiaobei.toss）。
   // 一個位元組 0–255；只收 count 整數倍以內（60 首收 0–239、100 首收 0–199）避免偏差，其餘丟掉重取。
-  // 舊用法 drawNumber(rand) 或 drawNumber()（第一個參數不是字串）為六十甲子籤。
+  // 一定要帶籤系 id；不認得（含沒帶）就丟錯。
   function drawNumber(traditionId, rand) {
-    if (typeof traditionId === 'function' || traditionId === undefined) { rand = traditionId; traditionId = TRADITION; }
     const count = traditionOf(traditionId).count;
     const limit = Math.floor(256 / count) * count;
     const r = rand || defaultRandom;
@@ -95,9 +90,9 @@
     }
   }
   const isoNow = now => now === undefined ? new Date().toISOString() : now;
-  // process(traditionId)：不給為六十甲子籤；不認得的籤系建立時就丟錯。
+  // process(traditionId)：一定要帶籤系 id；不認得（含沒帶）的籤系建立時就丟錯。
   function process(traditionId) {
-    const tid = traditionId === undefined ? TRADITION : traditionOf(traditionId).id;
+    const tid = traditionOf(traditionId).id;
     const draws = [];
     let revealed = null;
     const last = () => draws[draws.length - 1];
@@ -123,5 +118,5 @@
     };
     return Object.freeze(api);
   }
-  GG.qian = { COUNT, TRADITION, VERSION, LINES_MAX, LINE_LEN, traditions, find, snapshot, userLines, drawNumber, process };
+  GG.qian = { LINES_MAX, LINE_LEN, traditions, find, snapshot, userLines, drawNumber, process };
 })();

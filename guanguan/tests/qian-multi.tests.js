@@ -28,7 +28,7 @@ T.suite('qianMulti', async () => {
     T.eq(GG.qian.find('60jiazi', 'std-100', 1), null);
   });
 
-  await T.check('drawNumber(traditionId, rand)：關帝 0–199 取 (b mod 100)+1，200–255 重取；六十甲子照舊；未知籤系丟錯', () => {
+  await T.check('drawNumber(traditionId, rand)：關帝 0–199 取 (b mod 100)+1，200–255 重取；六十甲子照舊；未知或沒帶籤系丟錯', () => {
     T.eq(GG.qian.drawNumber('guandi100', fixed([0])), 1);
     T.eq(GG.qian.drawNumber('guandi100', fixed([99])), 100);
     T.eq(GG.qian.drawNumber('guandi100', fixed([100])), 1);
@@ -38,6 +38,10 @@ T.suite('qianMulti', async () => {
     T.eq(GG.qian.drawNumber('60jiazi', seq([240, 61])), 2);
     T.throws(() => GG.qian.drawNumber('guanyin100', fixed([0])), '未知籤系');
     T.throws(() => GG.qian.drawNumber(null, fixed([0])), 'null 籤系');
+    // 3d Task 7：無籤系的舊呼叫法已移除（drawNumber(rand)、drawNumber()）
+    T.throws(() => GG.qian.drawNumber(fixed([0])), '沒帶籤系（舊寫法 drawNumber(rand)）');
+    T.throws(() => GG.qian.drawNumber(), '沒帶籤系');
+    ['COUNT', 'TRADITION', 'VERSION'].forEach(k => T.ok(!(k in GG.qian), '相容常數 GG.qian.' + k + ' 已移除'));
   });
 
   await T.check('drawNumber 關帝預設用 crypto，10 萬次：每號 1000±150，範圍 1–100', () => {
@@ -50,7 +54,7 @@ T.suite('qianMulti', async () => {
     for (let n = 1; n <= 100; n++) T.ok(Math.abs(cnt[n] - 1000) <= 150, '第 ' + n + ' 號 ' + cnt[n] + ' 次');
   });
 
-  await T.check('snapshot(traditionId, versionId, slipId)：關帝七個欄位、深拷貝、不帶 variants；六十甲子同舊快照；查不到回 null', () => {
+  await T.check('snapshot(traditionId, versionId, slipId)：關帝七個欄位、深拷貝、不帶 variants；六十甲子六個欄位；查不到或舊寫法 snapshot(slip) 回 null', () => {
     GG.QIAN.traditions[1].versions[0].slips.forEach(s => {
       const p = GG.qian.snapshot('guandi100', 'std-100', s.id);
       T.deepEq(Object.keys(p), G_KEYS, '第 ' + s.id + ' 首欄位');
@@ -60,23 +64,42 @@ T.suite('qianMulti', async () => {
     T.ok(GG.QIAN.traditions[1].versions[0].slips.some(s => s.variants), '資料檔應有帶 variants 的關帝籤');
     const j = GG.qian.snapshot('60jiazi', 'std-60', 33);
     T.deepEq(Object.keys(j), J_KEYS);
-    T.deepEq(j, GG.qian.snapshot(GG.qian.find('60jiazi', 'std-60', 33)), '與舊寫法 snapshot(slip) 相同');
+    T.eq(GG.qian.snapshot(GG.qian.find('60jiazi', 'std-60', 33)), null, '舊寫法 snapshot(slip) 已移除');
     T.eq(GG.qian.snapshot('guandi100', 'std-100', 101), null);
     T.eq(GG.qian.snapshot('guandi100', 'std-60', 1), null);
     T.eq(GG.qian.snapshot('nope', 'std-100', 1), null);
   });
 
-  await T.check('process(traditionId)：關帝抽 1–100；不給籤系為六十甲子；未知籤系丟錯；物件鍵不變', () => {
+  await T.check('process(traditionId)：關帝抽 1–100；六十甲子抽 1–60；未知或沒帶籤系丟錯；物件鍵不變', () => {
     const p = GG.qian.process('guandi100');
     T.deepEq(p.draw(fixed([99]), NOW), { number: 100 });
     p.confirm(fr('sheng'), NOW);
     T.eq(p.revealed, 100);
     T.deepEq(Object.keys(p).sort(), ['confirm', 'draw', 'draws', 'revealed']);
-    const d = GG.qian.process();
-    T.deepEq(d.draw(fixed([60]), NOW), { number: 1 }, '預設六十甲子');
+    const d = GG.qian.process('60jiazi');
+    T.deepEq(d.draw(fixed([60]), NOW), { number: 1 }, '六十甲子 60 → 1');
+    T.throws(() => GG.qian.process(), '沒帶籤系（舊寫法 process()）');
     T.deepEq(GG.qian.process('60jiazi').draw(fixed([59]), NOW), { number: 60 });
     T.throws(() => GG.qian.process('guanyin100'), '未知籤系');
     T.throws(() => GG.qian.process(null), 'null 籤系');
+  });
+
+  await T.check('3d Task 7：關帝三來源等第（第 14、46、50 籤）各附出處名，k366 有簡稱；籤紙上限常數由 GG.reading 匯出並與文案一致', () => {
+    const Q = GG.QIAN_TEXT;
+    T.eq(Q.gradeSource['k366-guandi100'], 'k366');
+    const want = { 14: '台灣好廟網：下吉；流年知否：下下；k366：下下', 46: '台灣好廟網：中平；流年知否：中平；k366：中平', 50: '台灣好廟網：上吉；流年知否：上吉；k366：上吉' };
+    [14, 46, 50].forEach(n => {
+      const g = GG.qian.find('guandi100', 'std-100', n).grades;
+      T.eq(g.length, 3, '第 ' + n + ' 籤三個來源');
+      T.ok(g.every(x => typeof Q.gradeSource[x.sourceId] === 'string'), '第 ' + n + ' 籤每個來源都有簡稱');
+      T.eq(g.map(x => Q.gradeItem(Q.gradeSource[x.sourceId], x.text)).join(Q.gradeSep), want[n]);
+    });
+    const R = GG.reading;
+    T.eq(R.GRADE_MAX, 8); T.eq(R.MATTERS_MAX, 15); T.eq(R.MATTER_LEN, 40);
+    T.ok(Q.paperGradeInvalid.indexOf(String(R.GRADE_MAX)) >= 0 && Q.paperGradeField.indexOf(String(R.GRADE_MAX)) >= 0);
+    T.ok(Q.paperMattersInvalid.indexOf(String(R.MATTERS_MAX)) >= 0 && Q.paperMattersInvalid.indexOf(String(R.MATTER_LEN)) >= 0);
+    T.ok(R.PAPER_CTRL.test('\u202E') && R.PAPER_CTRL.test('\t') && !R.PAPER_CTRL.test('上 上'));
+    T.ok(typeof Q.paperGradeBadChar === 'string' && Q.paperGradeBadChar && typeof Q.paperMattersBadChar === 'string' && Q.paperMattersBadChar);
   });
 
   // ---- createQian ----
@@ -102,22 +125,20 @@ T.suite('qianMulti', async () => {
     try { s.lines[0] = '改過'; T.eq(r.slip.textSnapshot.lines[0], keep, '快照與資料檔脫鉤'); } finally { s.lines[0] = keep; }
   });
 
-  await T.check('createQian 線上：不給 tradition 視為六十甲子；籤號超出該籤系、籤系 null 或未知、帶 paper 都丟錯', () => {
-    const r = make({ mode: 'online', draws: drawsOf('60jiazi', [32]) });
+  await T.check('createQian 線上：tradition 必填（不給丟錯）；籤號超出該籤系、籤系 null 或未知、帶 paper 都丟錯', () => {
+    const r = make({ mode: 'online', tradition: '60jiazi', draws: drawsOf('60jiazi', [32]) });
     T.eq(r.slip.tradition, '60jiazi'); T.eq(r.slip.version, 'std-60'); T.eq(r.slip.slipId, 33);
     T.deepEq(Object.keys(r.slip.textSnapshot), J_KEYS);
-    const e = make({ mode: 'online', tradition: '60jiazi', draws: drawsOf('60jiazi', [32]) });
-    T.deepEq(e.slip, r.slip, '明寫 60jiazi 與不給相同');
+    T.throws(() => make({ mode: 'online', draws: drawsOf('60jiazi', [32]) }), '不給籤系（舊寫法）');
     const g = drawsOf('guandi100', [99]);
     T.throws(() => make({ mode: 'online', tradition: '60jiazi', draws: g }), '六十甲子籤號 100');
-    T.throws(() => make({ mode: 'online', draws: g }), '預設六十甲子籤號 100');
     const g101 = clone(g); g101[0].number = 101;
     T.throws(() => make({ mode: 'online', tradition: 'guandi100', draws: g101 }), '關帝籤號 101');
     T.throws(() => make({ mode: 'online', tradition: null, draws: drawsOf('60jiazi', [0]) }), '線上沒有其他籤系');
     T.throws(() => make({ mode: 'online', tradition: 'guanyin100', draws: drawsOf('60jiazi', [0]) }), '未知籤系');
     T.throws(() => make({ mode: 'online', tradition: 'guandi100', draws: drawsOf('guandi100', [0]), paper: { grade: '上上', matters: [] } }), '線上帶 paper');
-    T.throws(() => make({ mode: 'online', draws: drawsOf('60jiazi', [0]), paper: { grade: null, matters: [] } }), '線上帶空 paper 也丟錯');
-    T.eq(make({ mode: 'online', draws: drawsOf('60jiazi', [0]), paper: null }).slip.slipId, 1, 'paper 為 null 視同沒給（同 photo）');
+    T.throws(() => make({ mode: 'online', tradition: '60jiazi', draws: drawsOf('60jiazi', [0]), paper: { grade: null, matters: [] } }), '線上帶空 paper 也丟錯');
+    T.eq(make({ mode: 'online', tradition: '60jiazi', draws: drawsOf('60jiazi', [0]), paper: null }).slip.slipId, 1, 'paper 為 null 視同沒給（同 photo）');
   });
 
   await T.check('createQian 實體關帝：一致存快照、不一致存自貼原文；籤號 1–100；要表明是否一致', () => {
@@ -184,7 +205,7 @@ T.suite('qianMulti', async () => {
     const r = make({ mode: 'temple', tradition: '60jiazi', slipId: 60, matches: true, photo, paper: { grade: '上上', matters: [] } });
     T.deepEq(r.slip.photo, photo); T.deepEq(r.slip.paper, { grade: '上上', matters: [] });
     const old = make({ mode: 'temple', tradition: '60jiazi', slipId: 60, matches: true, temple: '龍山寺' });
-    T.deepEq(old.slip, { tradition: '60jiazi', version: 'std-60', slipId: 60, textSource: 'canonical', textSnapshot: GG.qian.snapshot(GG.qian.find('60jiazi', 'std-60', 60)), temple: '龍山寺' });
+    T.deepEq(old.slip, { tradition: '60jiazi', version: 'std-60', slipId: 60, textSource: 'canonical', textSnapshot: GG.qian.snapshot('60jiazi', 'std-60', 60), temple: '龍山寺' });
   });
 
   await T.check('summary 關帝：標題括號放宮位（沒有干支）、四句全形標點、sources 為快照 checkedAgainst；不出現 undefined', () => {

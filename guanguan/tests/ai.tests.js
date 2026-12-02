@@ -936,7 +936,7 @@ T.suite('ai', async () => {
     toss: { result: 'sheng', pieces: ['flat', 'round'] }, id: 'gg-test', now: NOW
   }, over || {}));
   const qianDraws = () => {
-    const p = GG.qian.process(), fr = GG.jiaobei.fromResult;
+    const p = GG.qian.process('60jiazi'), fr = GG.jiaobei.fromResult;
     p.draw(() => Uint8Array.from([6]), NOW); p.confirm(fr('xiao'), NOW);
     p.draw(() => Uint8Array.from([32]), NOW); p.confirm(fr('sheng'), NOW);
     return p.draws;
@@ -944,7 +944,7 @@ T.suite('ai', async () => {
   const qianRec = (q, question) => GG.reading.createQian({
     question: question || '換工作的事該怎麼看？', askedAt: NOW, castAt: NOW, timezone: 'Asia/Taipei', id: 'gg-test', now: NOW, qian: q
   });
-  const qOnline = () => qianRec({ mode: 'online', draws: qianDraws() });
+  const qOnline = () => qianRec({ mode: 'online', tradition: '60jiazi', draws: qianDraws() });
   const qTemple = n => qianRec({ mode: 'temple', tradition: '60jiazi', slipId: n || 60, matches: true, temple: '某宮' });
   const qTempleUser = () => qianRec({ mode: 'temple', tradition: '60jiazi', slipId: 5, matches: false, userText: '第一句詩\n第二句詩' });
   const qOther = t => qianRec({ mode: 'temple', tradition: null, userText: t || '別的籤系一\n別的籤系二' });
@@ -1372,14 +1372,14 @@ T.suite('ai', async () => {
     const blob = await new Promise(res => c.toBlob(res, 'image/png'));
     return GG.photo.prepare(blob, 0);
   };
-  await T.check('buildSlipPhotoRequest：輸出通過 ggValidateSlipPhoto（假資料與真的 prepare 結果）', async () => {
+  await T.check('buildSlipPhotoRequest：輸出通過 ggValidateSlipPhoto（假資料與真的 prepare 結果）；3d 起帶 ocrSchema:2', async () => {
     const p = clone(GG.ai.buildSlipPhotoRequest(prepFake()));
-    T.deepEq(p, { mode: 'slipPhoto', image: { mediaType: 'image/jpeg', data: JPEG_B64 } });
+    T.deepEq(p, { mode: 'slipPhoto', image: { mediaType: 'image/jpeg', data: JPEG_B64 }, ocrSchema: 2 });
     T.eq(ggValidateSlipPhoto(p), null);
     const real = await realPrepared();
     T.eq(real.ok, true, String(real.error));
     const q = clone(GG.ai.buildSlipPhotoRequest(real));
-    T.deepEq(Object.keys(q).sort(), ['image', 'mode']); T.deepEq(Object.keys(q.image).sort(), ['data', 'mediaType']);
+    T.deepEq(Object.keys(q).sort(), ['image', 'mode', 'ocrSchema']); T.deepEq(Object.keys(q.image).sort(), ['data', 'mediaType']);
     T.eq(ggValidateSlipPhoto(q), null, String(ggValidateSlipPhoto(q)));
   });
 
@@ -1390,7 +1390,7 @@ T.suite('ai', async () => {
 
   await T.check('recognizeSlip：旗標關閉不送；照片沒處理好不送', async () => {
     let n = 0;
-    const f = () => { n += 1; return resp(200, { ocr: ocrOk(), model: 'm' }); };
+    const f = () => { n += 1; return resp(200, { ocr: ocr12(), model: 'm' }); };
     let res = await withFlag('aiSlipPhoto', false, () => GG.ai.recognizeSlip(prepFake(), f));
     T.deepEq(res, { ok: false, error: '這項 AI 功能尚未開放' }); T.eq(n, 0);
     await withFlag('aiSlipPhoto', true, async () => {
@@ -1418,7 +1418,7 @@ T.suite('ai', async () => {
     ];
     await withFlag('aiSlipPhoto', true, async () => {
       let n = 0;
-      const f = () => { n += 1; return resp(200, { ocr: ocrOk(), model: 'm' }); };
+      const f = () => { n += 1; return resp(200, { ocr: ocr12(), model: 'm' }); };
       for (const [name, data, err] of cases) {
         const res = await GG.ai.recognizeSlip({ ok: true, data, width: 1, height: 1, bytes: 1 }, f);
         T.deepEq(res, { ok: false, error: err }, name);
@@ -1429,15 +1429,19 @@ T.suite('ai', async () => {
     });
   });
 
-  await T.check('recognizeSlip 成功：回 ocr 與 model；送出的是 slipPhoto 契約 JSON', async () => {
+  await T.check('recognizeSlip 成功：回 12 鍵 ocr 與 model；送出的是 slipPhoto 契約 JSON（ocrSchema:2）；回 8 鍵當不合格', async () => {
     await withFlag('aiSlipPhoto', true, async () => {
       let sent = null;
-      const res = await GG.ai.recognizeSlip(prepFake(), (url, init) => { sent = { url, init }; return resp(200, { ocr: ocrOk(), model: 'claude-x' }); });
-      T.deepEq(res, { ok: true, ocr: ocrOk(), model: 'claude-x' });
+      const res = await GG.ai.recognizeSlip(prepFake(), (url, init) => { sent = { url, init }; return resp(200, { ocr: ocr12(), model: 'claude-x' }); });
+      T.deepEq(res, { ok: true, ocr: ocr12(), model: 'claude-x' });
       T.eq(sent.url, GG.CONFIG.aiEndpoint); T.eq(sent.init.method, 'POST');
       T.eq(ggValidateSlipPhoto(JSON.parse(sent.init.body)), null);
-      const none = await GG.ai.recognizeSlip(prepFake(), () => resp(200, { ocr: ocrNone() }));
-      T.deepEq(none, { ok: true, ocr: ocrNone(), model: '' });
+      T.eq(JSON.parse(sent.init.body).ocrSchema, 2, '請求帶 ocrSchema:2');
+      const none = await GG.ai.recognizeSlip(prepFake(), () => resp(200, { ocr: ocr12None() }));
+      T.deepEq(none, { ok: true, ocr: ocr12None(), model: '' });
+      // 請求要 12 鍵，回 8 鍵（例如舊版 Worker）不收
+      const old = await GG.ai.recognizeSlip(prepFake(), () => resp(200, { ocr: ocrOk(), model: 'm' }));
+      T.deepEq(old, { ok: false, status: 200, error: GG.PHOTO_TEXT.errors.invalid });
     });
   });
 
@@ -1470,8 +1474,10 @@ T.suite('ai', async () => {
   await T.check('recognizeSlip：200 但 ocr 不合格（checkOcr 不過）或 JSON 壞掉，回錯誤不回 ocr', async () => {
     await withFlag('aiSlipPhoto', true, async () => {
       const E = GG.PHOTO_TEXT.errors;
-      const badOcr = [Object.assign(ocrOk(), { extra: 1 }), Object.assign(ocrOk(), { slipNumber: 0 }),
-        Object.assign(ocrNone(), { lines: ['詩'] }), Object.assign(ocrOk(), { ganzhi: '甲丑' }), null, [], 'x'];
+      const badOcr = [Object.assign(ocr12(), { extra: 1 }), Object.assign(ocr12(), { slipNumber: 0 }),
+        Object.assign(ocr12None(), { lines: ['詩'] }), Object.assign(ocr12(), { ganzhi: '甲丑' }),
+        Object.assign(ocr12(), { palace: '甲子' }), Object.assign(ocr12(), { grade: '一二三四五六七八九' }),
+        Object.assign(ocr12None(), { matters: ['求財'] }), ocrOk(), null, [], 'x'];
       for (const o of badOcr) {
         const res = await GG.ai.recognizeSlip(prepFake(), () => resp(200, { ocr: o, model: 'm' }));
         T.eq(res.ok, false, JSON.stringify(o)); T.eq(res.error, E.invalid); T.eq(res.ocr, undefined);

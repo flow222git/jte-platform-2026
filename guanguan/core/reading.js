@@ -174,7 +174,7 @@
     return r;
   }
   // 求籤紀錄。欄位同擲筊紀錄（不含 jiaobei），另加 slip。籤系由 GG.qian.traditions() 提供（60jiazi、guandi100）。
-  // 線上：qian = { mode:'online', tradition?, draws }，tradition 為籤系 id（不給＝60jiazi，相容 3c 畫面；不可為 null）；
+  // 線上：qian = { mode:'online', tradition, draws }，tradition 為籤系 id（必填，不可為 null）；
   //   draws 來自 GG.qian.process(tradition).draws，最後一筆必為聖筊、之前每筆都不是聖筊，籤號在該籤系 1–首數。
   //   線上求籤沒有拍照辨識與籤紙（photo、paper 不可帶）。
   // 實體：qian = { mode:'temple', tradition:'60jiazi'|'guandi100'|null, slipId?, matches, userText?, temple?, photo?, paper? }。
@@ -205,8 +205,8 @@
     return s;
   }
   function onlineSlip(q) {
-    if (q.tradition === null) throw new Error('線上求籤要選本工具收錄的籤系');
-    const t = traditionOf(q.tradition === undefined ? GG.qian.TRADITION : q.tradition);
+    if (q.tradition == null) throw new Error('線上求籤要選本工具收錄的籤系');
+    const t = traditionOf(q.tradition);
     if (!Array.isArray(q.draws) || !q.draws.length) throw new Error('線上求籤缺少抽籤紀錄');
     const draws = q.draws.map((d, i) => {
       if (!d || typeof d !== 'object') throw new Error('抽籤紀錄格式錯誤');
@@ -246,14 +246,18 @@
     return grade === null && !matters.length ? null : { grade, matters };
   }
   // 辨識稿：鍵剛好三個；recognizedAt 與 castAt 同一套 ISO 檢查；ocr 過 GG.photo.checkOcr；matchKind 五選一。深拷貝後存。
+  // ocr 兩種形狀都收：3d 起存 12 鍵（含 grade、matters、palace、slipTitle，checkOcr schema 2）；3c 舊紀錄為原 8 鍵。
+  // 帶了任何一個 12 鍵才有的鍵就照 12 鍵驗（不可只帶一部分）。
   const MATCH_KINDS = ['consistent', 'conflict', 'poemMatch', 'other', 'unreadable'];
   const PHOTO_KEYS = ['recognizedAt', 'ocr', 'matchKind'];
+  const OCR_V2_ONLY = ['grade', 'matters', 'palace', 'slipTitle'];
   function photoOf(p) {
     if (!p || typeof p !== 'object' || Array.isArray(p)) throw new Error('辨識紀錄格式不對');
     const keys = Object.keys(p);
     if (keys.length !== PHOTO_KEYS.length || !PHOTO_KEYS.every(k => keys.indexOf(k) >= 0)) throw new Error('辨識紀錄格式不對');
     if (!isIsoTime(p.recognizedAt)) throw new Error('辨識時間必須是可解析的 ISO 時間字串');
-    const err = GG.photo.checkOcr(p.ocr);
+    const v2 = !!p.ocr && typeof p.ocr === 'object' && OCR_V2_ONLY.some(k => Object.prototype.hasOwnProperty.call(p.ocr, k));
+    const err = v2 ? GG.photo.checkOcr(p.ocr, 2) : GG.photo.checkOcr(p.ocr);
     if (err !== null) throw new Error(err);
     if (MATCH_KINDS.indexOf(p.matchKind) < 0) throw new Error('比對結果只能是 ' + MATCH_KINDS.join('、'));
     return { recognizedAt: p.recognizedAt, ocr: JSON.parse(JSON.stringify(p.ocr)), matchKind: p.matchKind };
@@ -333,5 +337,7 @@
     };
   }
   // najiaSnapshot 也供畫面的「補排盤」使用（舊紀錄沒有 najia 時），算法與起卦當下同一份。
-  GG.reading = { create, createMeihua, createJiaobei, createQian, checkTime, anchor, najiaSnapshot };
+  // GRADE_MAX、MATTERS_MAX、MATTER_LEN、PAPER_CTRL 給畫面（實體籤表單）用，與 paperOf 同一份。
+  GG.reading = { create, createMeihua, createJiaobei, createQian, checkTime, anchor, najiaSnapshot,
+    GRADE_MAX, MATTERS_MAX, MATTER_LEN, PAPER_CTRL: CTRL };
 })();

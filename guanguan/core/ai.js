@@ -259,10 +259,11 @@
   }
 
   // ── 3c 拍照辨籤（mode:'slipPhoto'；Worker 契約見 ai.tests.js 標準版 ggValidateSlipPhoto／ggValidateOcr）──
-  // 請求 { mode:'slipPhoto', image:{ mediaType:'image/jpeg', data:<base64> } }；回應 { ocr, model }。
+  // 請求 { mode:'slipPhoto', image:{ mediaType:'image/jpeg', data:<base64> }, ocrSchema:2 }；回應 { ocr, model }。
+  // 3d 起帶 ocrSchema:2，Worker 回 12 鍵辨識稿（原 8 鍵＋grade、matters、palace、slipTitle），前端照 12 鍵驗。
   // prepared 是 GG.photo.prepare 的成功結果（已縮圖、重新編碼、無 EXIF）。只送照片，不送問題、紀錄或廟名。
   function buildSlipPhotoRequest(prepared) {
-    return { mode: 'slipPhoto', image: { mediaType: 'image/jpeg', data: prepared.data } };
+    return { mode: 'slipPhoto', image: { mediaType: 'image/jpeg', data: prepared.data }, ocrSchema: 2 };
   }
 
   // 送出前再驗一次 data（不只信 prepare 的結果）：base64 格式、解碼後 1 到 MAX_BYTES、FF D8 開頭、沒有 EXIF。
@@ -297,7 +298,7 @@
     const o = Object.assign({ timeoutMs: TIMEOUT_MS, endpoint: GG.CONFIG.aiEndpoint }, opts);
     const res = await send(f, o, body, data => {
       const ocr = data && typeof data === 'object' ? data.ocr : undefined;
-      if (GG.photo.checkOcr(ocr) !== null) return { ok: false, status: 200, error: E.invalid };
+      if (GG.photo.checkOcr(ocr, 2) !== null) return { ok: false, status: 200, error: E.invalid };
       return { ok: true, ocr, model: typeof data.model === 'string' ? data.model : '' };
     });
     if (res.ok) return res;

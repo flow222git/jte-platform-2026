@@ -926,7 +926,9 @@ T.suite('page', async () => {
 
   // ───── 3c：拍照辨籤（實體籤表單）─────
   // 旗標只在 iframe 的記憶體裡打開（GG.CONFIG.aiSlipPhoto = true），資料檔預設維持 false；辨識服務一律用假的 fetch，不送出任何請求。
-  const ocrOf = x => Object.assign({ readable: true, slipNumber: null, ganzhi: null, lines: [], traditionLabel: null, temple: null, deity: null, unclear: [] }, x);
+  // 3d 起請求帶 ocrSchema:2，Worker 回 12 鍵（原 8 鍵＋grade、matters、palace、slipTitle）。
+  const ocrOf = x => Object.assign({ readable: true, slipNumber: null, ganzhi: null, lines: [], traditionLabel: null, temple: null, deity: null, unclear: [],
+    grade: null, matters: [], palace: null, slipTitle: null }, x);
   // 假的辨識服務：記下每次請求的 body，回傳指定的狀態碼與內容。
   const fakeFetch = (W, status, body) => {
     const calls = [];
@@ -1596,5 +1598,133 @@ T.suite('page', async () => {
       q(f, '#seat-next').click();
       T.ok(q(f, '.hs-card h3').textContent.indexOf('求籤・實體籤（手動輸入）・關帝一百籤') >= 0, '總結卡：' + q(f, '.hs-card h3').textContent);
     } finally { cleanup(GG, before); cleanupS(GG, sBefore); f.remove(); }
+  });
+  // ───── 3d Task 7：拍照辨識兩套籤系與籤紙吉凶 ─────
+  await T.check('拍照辨識關帝一百籤 consistent：請求帶 ocrSchema:2；預填籤系、籤號、籤紙吉凶與判語；紀錄存 12 鍵 ocr 與 paper；各來源等第手機一個來源一行', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, PT = GG.PHOTO_TEXT;
+    const before = idsOf(GG);
+    const s88 = GG.qian.find('guandi100', 'std-100', 88);
+    try {
+      GG.CONFIG.aiSlipPhoto = true;
+      T.ok(!('TRADITION' in GG.uiQian) && !('VERSION' in GG.uiQian), 'GG.uiQian 不再帶相容常數');
+      const ocr = ocrOf({ slipNumber: 88, palace: s88.palace, lines: s88.lines.slice(), traditionLabel: '關帝一百籤', slipTitle: s88.title,
+        grade: '上吉', matters: ['求財：可得', '<b id="xg">婚姻</b>：可成'] });
+      const calls = fakeFetch(W, 200, { ocr, model: 'test' });
+      q(f, '#enter').click();
+      ask(f, '測試：拍照辨識關帝一致', 'qian', 'temple');
+      T.ok(q(f, 'input[name="trad"][value="60jiazi"]').checked, '起始籤系為六十甲子');
+      await recognize(f);
+      T.eq(JSON.parse(calls[0].body).ocrSchema, 2, '請求帶 ocrSchema:2');
+      const m = GG.photo.match(ocr);
+      T.eq(m.kind, 'consistent'); T.eq(m.tradition, 'guandi100');
+      T.deepEq(noteTexts(f), m.notes, 'notes 逐條顯示');
+      T.ok(q(f, 'input[name="trad"][value="guandi100"]').checked, '籤系預填關帝一百籤');
+      T.eq(q(f, '#qt-num').value, '88', '籤號預填');
+      T.eq(q(f, '#qt-num').max, '100', '籤號範圍隨籤系');
+      T.eq(q(f, '#qt-grade').value, '上吉', '吉凶預填');
+      T.eq(q(f, '#qt-matters').value, '求財：可得\n<b id="xg">婚姻</b>：可成', '判語預填，一行一則');
+      T.ok(!W.document.getElementById('xg'), '判語不得成為 HTML');
+      T.eq(q(f, '#qp-paper-filled').textContent, PT.paperFilled, '說明預填了籤紙兩欄、本工具沒有比對');
+      T.ok(resultBox(f).textContent.indexOf('宮位' + s88.palace) >= 0 && resultBox(f).textContent.indexOf(s88.title) >= 0, '讀到的欄位列宮位與籤題');
+      const side = q(f, '.qp-side[data-trad="guandi100"][data-slip="88"]');
+      T.ok(side, '並排關帝第 88 籤');
+      T.ok(side.textContent.indexOf(PT.sideTitle('關帝一百籤', 88)) >= 0 && side.textContent.indexOf(s88.lines[0]) >= 0, '並排標題寫籤系、有本工具原文');
+      T.ok(q(f, '#qt-version').textContent.indexOf(s88.title) >= 0, '本工具版本列關帝第 88 籤');
+      noHScroll(f, '辨識結果（關帝 consistent）');
+      pick(f, 'match', 'yes');
+      q(f, '#save').click();
+      await waitFor(f, '#qian-poem');
+      const made = newIds(GG, before);
+      T.eq(made.length, 1, '確認後建立一筆');
+      const r = GG.store.create().get(made[0]);
+      T.eq(r.slip.tradition, 'guandi100'); T.eq(r.slip.slipId, 88); T.eq(r.slip.textSource, 'canonical');
+      T.deepEq(r.slip.photo.ocr, ocr, 'ocr 存 12 鍵');
+      T.eq(Object.keys(r.slip.photo.ocr).length, 12);
+      T.deepEq(r.slip.paper, { grade: '上吉', matters: ['求財：可得', '<b id="xg">婚姻</b>：可成'] }, '預填的籤紙兩欄存進 paper');
+      const items = [...q(f, '#qian-grades').querySelectorAll('.qg-item')];
+      T.eq(items.length, s88.grades.length, '一個來源一個 span');
+      T.ok(items.every(x => W.getComputedStyle(x).display === 'block'), '手機寬度一個來源一行');
+      T.eq(q(f, '#qian-grades').textContent, '台灣好廟網：上吉；流年知否：上吉', '文字照舊以「；」相連');
+      noHScroll(f, '關帝判讀頁（拍照）');
+    } finally { cleanup(GG, before); f.remove(); }
+  });
+
+  await T.check('拍照辨識重新辨識（3d）：預填的籤系、籤號、吉凶、判語沒改過就清掉並還原；使用者改過的不動；61–100、1–60 只讀到籤號、關帝 poemMatch 的畫面', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, PT = GG.PHOTO_TEXT;
+    const before = idsOf(GG);
+    const g12 = GG.qian.find('guandi100', 'std-100', 12), g5 = GG.qian.find('guandi100', 'std-100', 5);
+    try {
+      GG.CONFIG.aiSlipPhoto = true;
+      fakeFetch(W, 200, { ocr: ocrOf({ slipNumber: 12, palace: g12.palace, grade: '中平', matters: ['求財：守舊'] }), model: 'test' });
+      q(f, '#enter').click();
+      ask(f, '測試：拍照重新辨識兩套籤系', 'qian', 'temple');
+      await recognize(f);
+      T.ok(q(f, 'input[name="trad"][value="guandi100"]').checked, '預填關帝');
+      T.eq(q(f, '#qt-num').value, '12'); T.eq(q(f, '#qt-grade').value, '中平'); T.eq(q(f, '#qt-matters').value, '求財：守舊');
+      setVal(f, '#qt-grade', '中吉'); // 使用者改過
+      fakeFetch(W, 200, { ocr: ocrOf({ readable: false }), model: 'test' });
+      await recognize(f, true);
+      T.ok(q(f, 'input[name="trad"][value="60jiazi"]').checked, '預填的籤系還原為原本的六十甲子');
+      T.eq(q(f, '#qt-num').value, '', '預填的籤號清掉');
+      T.eq(q(f, '#qt-grade').value, '中吉', '使用者改過的吉凶不動');
+      T.eq(q(f, '#qt-matters').value, '', '預填的判語清掉');
+      T.ok(!q(f, '#qp-paper-filled'), '這次沒有預填籤紙');
+      // 61–100 只讀到籤號：conflict，並排關帝該首僅供參考，籤號不填
+      const o77 = ocrOf({ slipNumber: 77 });
+      fakeFetch(W, 200, { ocr: o77, model: 'test' });
+      await recognize(f, true);
+      T.deepEq(noteTexts(f), GG.photo.match(o77).notes);
+      T.ok(q(f, '.qp-side[data-trad="guandi100"][data-slip="77"]'), '列關帝第 77 籤');
+      T.eq(W.document.querySelectorAll('.qp-side').length, 1);
+      T.eq(q(f, '#qt-num').value, ''); T.ok(!q(f, '.qp-pick'), 'conflict 沒有採用按鈕');
+      T.ok(q(f, 'input[name="trad"][value="60jiazi"]').checked, 'conflict 不動籤系');
+      // 1–60 只讀到籤號：兩套的同號都並排供參考
+      fakeFetch(W, 200, { ocr: ocrOf({ slipNumber: 12 }), model: 'test' });
+      await recognize(f, true);
+      T.ok(q(f, '.qp-side[data-trad="60jiazi"][data-slip="12"]') && q(f, '.qp-side[data-trad="guandi100"][data-slip="12"]'), '兩套第 12 籤都並排');
+      // 關帝 poemMatch：候選按鈕帶籤系，點了才填籤系與籤號
+      const og = ocrOf({ lines: g5.lines.slice() });
+      fakeFetch(W, 200, { ocr: og, model: 'test' });
+      await recognize(f, true);
+      T.eq(q(f, '#qt-num').value, '', '點選前不填');
+      const b = q(f, '.qp-pick[data-trad="guandi100"][data-n="5"]');
+      T.ok(b && b.textContent === PT.pick('關帝一百籤', 5), '候選按鈕寫籤系');
+      b.click();
+      T.ok(q(f, 'input[name="trad"][value="guandi100"]').checked, '點了才填籤系');
+      T.eq(q(f, '#qt-num').value, '5');
+      T.eq(q(f, '#qp-picked').textContent, PT.picked('關帝一百籤', 5));
+      T.ok(q(f, '#qt-version').textContent.indexOf(g5.lines[0]) >= 0, '顯示關帝第 5 籤');
+      T.eq(newIds(GG, before).length, 0, '辨識不該自動建立紀錄');
+    } finally { cleanup(GG, before); f.remove(); }
+  });
+
+  await T.check('籤紙兩欄送出：tab 換成空白；其他控制字元給專屬訊息並聚焦該欄；#qt-grade maxlength 取 GG.reading.GRADE_MAX', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, QT = GG.QIAN_TEXT, R = GG.reading;
+    const before = idsOf(GG);
+    try {
+      q(f, '#enter').click();
+      askQian(f, '測試：籤紙特殊字元', 'temple', 'guandi100');
+      T.eq(q(f, '#qt-grade').getAttribute('maxlength'), String(R.GRADE_MAX));
+      setVal(f, '#qt-num', '5');
+      pick(f, 'match', 'yes');
+      setVal(f, '#qt-grade', '上\u0001上');
+      q(f, '#save').click();
+      T.eq(q(f, '#qt-msg').textContent, QT.paperGradeBadChar, '吉凶有控制字元');
+      T.eq(W.document.activeElement, q(f, '#qt-grade'), '聚焦吉凶欄');
+      setVal(f, '#qt-grade', '上\t上');
+      setVal(f, '#qt-matters', '求財\t秋冬可得\n婚姻\u202E可成');
+      q(f, '#save').click();
+      T.eq(q(f, '#qt-msg').textContent, QT.paperMattersBadChar, '判語有 bidi 控制字元');
+      T.eq(W.document.activeElement, q(f, '#qt-matters'), '聚焦判語欄');
+      T.eq(newIds(GG, before).length, 0, '擋下時不存檔');
+      setVal(f, '#qt-matters', '求財\t秋冬可得\n\t\n婚姻：可成');
+      q(f, '#save').click();
+      await waitFor(f, '#qian-poem');
+      const r = GG.store.create().get(newIds(GG, before)[0]);
+      T.deepEq(r.slip.paper, { grade: '上 上', matters: ['求財 秋冬可得', '婚姻：可成'] }, 'tab 換成空白、只有 tab 的行濾掉');
+    } finally { cleanup(GG, before); f.remove(); }
   });
 });
