@@ -184,8 +184,9 @@
     status: { processing: '處理照片中', recognizing: '辨識中，請稍候' },
     // 五種比對結果的說明（畫面標題下的一段話）。
     results: {
-      consistent: '籤號、干支與詩句一致，已預填籤號。請對照籤紙確認後再建立紀錄。',
-      conflict: '籤紙上的籤號、干支與詩句有對不上的地方，籤號欄先留空，請對照籤紙自己填。',
+      // 不列舉欄位：實際核對了哪些，由 notes 依情況說明。
+      consistent: '讀到的內容與本工具版本對得上，已預填籤號；核對了哪些地方見下方說明。請對照籤紙確認後再建立紀錄。',
+      conflict: '這次讀到的內容無法確定是哪一首，籤號欄先留空，請對照籤紙自己填。原因見下方說明。',
       poemMatch: '沒有讀到籤號，以下是由詩句比對找到的候選，點選與籤紙相符的一首才會採用。',
       other: '這張籤看起來不是本工具收錄的六十甲子籤 60 首版本，會以「其他籤系」記錄，詩句標為未確認。',
       unreadable: '這張照片讀不出籤號或詩句。可以重拍一張，或直接手動填寫。'
@@ -198,10 +199,23 @@
       unreadable: '辨識服務讀不出這張照片的內容，請重拍或手動填寫。',
       network: '連不上辨識服務，請稍後再試，或直接手動填寫。'
     },
-    // GG.photo.match 的 notes：每種結果的固定說明句。
+    // GG.photo.match 的 notes：每種結果的說明句。
+    // 「籤號欄先留空」只放在 results.conflict，notes 不重複，免得畫面出現兩次。
     notes: {
-      consistent: n => '籤紙印第 ' + n + ' 籤，與本工具版本的籤號、干支與詩句一致。',
-      conflictBlank: '籤號欄先留空，請對照籤紙自己填。',
+      // seen：{ganzhi, poem, label} 實際核對到的線索（干支相符、詩句 ≥ 0.8、籤系名稱含「甲子」）。
+      // 只講核對到的欄位，沒讀到的照實說沒讀到。
+      consistent: (n, seen) => {
+        const s = seen || {};
+        const agreed = ['籤號'].concat(s.ganzhi ? ['干支'] : [], s.poem ? ['詩句'] : []);
+        const missing = [].concat(s.ganzhi ? [] : ['干支'], s.poem ? [] : ['詩句']);
+        let t = '籤紙印第 ' + n + ' 籤';
+        if (s.label) t += '，標示為六十甲子籤';
+        if (agreed.length > 1) t += '，對照本工具版本：' + agreed.slice(0, -1).join('、') + '與' + agreed[agreed.length - 1] + '一致';
+        if (missing.length) t += '；沒有讀到' + missing.join('與');
+        return t + '。';
+      },
+      onlyNumber: '只讀到籤號，無法確認是六十甲子籤，請對照籤紙填寫。',
+      ganzhiOnly: (ganzhi, n) => '沒有讀到籤號與詩句；干支' + ganzhi + '對應第 ' + n + ' 籤，僅供參考。',
       poemMatch: n => '沒有讀到籤號；詩句與第 ' + n + ' 籤相符，' + GG.PHOTO_TEXT.fromPoem + '，點選後才採用。',
       otherLabel: label => '籤紙寫的是「' + label + '」，不是本工具收錄的六十甲子籤。',
       otherNumber: n => '籤紙印第 ' + n + ' 籤，超出六十甲子籤的 60 首。',
@@ -218,6 +232,9 @@
         : ganzhiAgrees === false ? '詩句也與第 ' + n + ' 籤差異很大'
           : '籤紙印第 ' + n + ' 籤，但詩句與第 ' + n + ' 籤差異很大'),
       poemCloser: m => '詩句較接近第 ' + m + ' 籤',
+      // 沒有籤號時，詩句與干支交叉檢查不合。
+      ganzhiPoem: (ganzhi, m, k) => '沒有讀到籤號；詩句與第 ' + m + ' 籤相符，但干支' + ganzhi + '對應的是第 ' + k + ' 籤',
+      ganzhiPoemInvalid: (ganzhi, m) => '沒有讀到籤號；詩句與第 ' + m + ' 籤相符，但讀到的干支「' + ganzhi + '」不是合法的干支',
       nearest: m => '沒有讀到籤號；詩句與第 ' + m + ' 籤最接近，但差異不小，不能確定是哪一首'
     }
   };
