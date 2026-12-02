@@ -53,6 +53,14 @@
   window.addEventListener('beforeunload', e => { if (midCast()) { e.preventDefault(); e.returnValue = ''; } });
   by('logo').addEventListener('click', () => { if (leave()) showHome(); });
 
+  // 席內六爻：第一爻顯示時記一筆起卦開始（追加、不刪）；之後中途離開再重起，總結頁就看得到次數。
+  function logCastStart() {
+    if (!draft || !draft.seat || draft.startLogged || draft.seat.methodId !== 'liuyao' || !sessions) return;
+    draft.startLogged = true;
+    try { sessions.addCastStart(draft.seat.sessionId, { methodId: 'liuyao', at: new Date().toISOString() }); } catch (e) { /* 存不了也不擋起卦 */ }
+  }
+  const startsOf = (s, id) => (Array.isArray(s.castStarts) ? s.castStarts : []).filter(x => x && x.methodId === id).length;
+
   // 換畫面：內文進 #app，主按鈕進固定在底部的 #bar（沒有就收起）。
   function render(html, barHTML) {
     view++;
@@ -292,6 +300,7 @@
     }
     btn.onclick = () => {
       draft.yarrow.push(GG.yarrow.line());
+      logCastStart();
       if (draft.yarrow.length === 6) save();
       showYarrow(true);
     };
@@ -353,6 +362,7 @@
       }
       by('result').textContent = UI.resultText(n + 1, GG.cast.lineValue(line));
       draft.coins.push(line);
+      logCastStart();
       if (draft.coins.length === 6) save(); // 第六爻擲完就存檔，之後停在擲錢頁等「看卦象」
       const v = view;
       setTimeout(() => { if (v === view && draft) showCast(); }, PAUSE_MS);
@@ -1006,6 +1016,7 @@
     render(`${backLink()}${seatHTML()}${head('多法合參 · 靜心', '先靜下來，想著你的問題', T.turnHint)}
       <div class="buyi-q">你問：${esc(s.question)}</div>
       ${done ? `<p class="fine">這一席已占：${esc(done)}。</p>` : ''}
+      ${startsOf(s, nx.id) ? `<p class="fine">${esc(T.restartTurn(startsOf(s, nx.id)))}</p>` : ''}
       ${extra}
       <div id="castmsg"></div>`,
     `<button type="button" class="btn btn-primary" id="start">${label}</button>`);
@@ -1041,6 +1052,7 @@
       try { sm = GG.methods.summary(r); } catch (e) { return `<article class="hs-card">${title}<p class="fine">這筆紀錄的格式無法辨識。</p></article>`; }
       return `<article class="hs-card">${title}
         <p class="when">起卦 ${esc(fmt(sm.castAt))}</p>
+        ${startsOf(s, p.id) > 1 ? `<p class="fine">${esc(T.restartCard(startsOf(s, p.id) - 1))}</p>` : ''}
         <p class="hs-title">${esc(sm.anchor.title)}</p>
         <p class="fine">${esc(sm.anchor.label)}</p><p class="orig">${esc(sm.anchor.original)}</p>
         <p class="hs-core">${esc(sm.core)}</p>
@@ -1096,7 +1108,7 @@
       box.appendChild(el('p', 'fine', T.synthesisNote));
       box.appendChild(el('p', 'fine', GG.CONFIG.aiSynthesisConsent || GG.CONFIG.aiConsent));
       const actions = el('div', 'actions');
-      const label = state === 'loading' ? '合參中…' : state === 'error' ? '重試' : items.length ? '再合參一次' : '請 AI 合參';
+      const label = state === 'loading' ? '合參中…' : state === 'error' ? '重試' : items.length ? T.synthesisRedo : '請 AI 合參';
       const b = el('button', 'primary', label);
       b.type = 'button'; b.id = 'syn-go';
       if (state === 'loading') { b.disabled = true; b.setAttribute('aria-busy', 'true'); }
@@ -1187,13 +1199,11 @@
       .sort((a, b) => b.t.localeCompare(a.t));
     const any = list.length || ss.length;
     render(`${backLink()}${head('卜易 · 紀錄', '我的問事紀錄')}
-      ${resumeHTML()}
       ${entries.length ? '<ul class="hist">' + entries.map(x => x.html).join('') + '</ul>' : '<p class="fine">還沒有紀錄。</p>'}
       <div class="actions"><button type="button" id="export" ${any ? '' : 'disabled'}>匯出 JSON</button>
         <button type="button" class="danger" id="clear" ${any ? '' : 'disabled'}>全部刪除</button></div>
       <p class="fine">紀錄只存在這台裝置的瀏覽器裡，不會上傳。清除瀏覽器資料就會消失，建議定期匯出。</p>`);
     by('back').onclick = showHome;
-    bindResume();
     $app.querySelectorAll('.row[data-id]').forEach(b => { b.onclick = () => showReading(b.dataset.id); });
     $app.querySelectorAll('.row[data-sid]').forEach(b => { b.onclick = () => showSession(b.dataset.sid); });
     by('export').onclick = () => {

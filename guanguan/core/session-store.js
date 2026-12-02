@@ -35,6 +35,20 @@
         if (!GG.session.next(s)) s.status = 'complete';
         return save(l);
       },
+      // 起卦開始紀錄：六爻第一爻顯示時追加一筆，只增不減；只接受 next() 指定的方法，席完成後不再接受。
+      addCastStart(sessionId, entry) {
+        const e = entry || {};
+        const l = load();
+        if (b.isBlocked()) return b.blockedResult();
+        const s = find(l, sessionId);
+        if (!s) return { ok: false, error: 'not found' };
+        const nx = GG.session.next(s);
+        if (!nx || s.status === 'complete') return { ok: false, error: 'complete' };
+        if (nx.id !== e.methodId) return { ok: false, error: 'wrong method' };
+        const item = { methodId: nx.id, at: e.at || new Date().toISOString() };
+        s.castStarts = (Array.isArray(s.castStarts) ? s.castStarts : []).concat([item]);
+        return save(l);
+      },
       // 合參只能追加，且席要完整（每個計畫方法都已占位）才行。
       addSynthesis(sessionId, entry) {
         const e = entry || {};

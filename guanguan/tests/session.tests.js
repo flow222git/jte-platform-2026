@@ -86,6 +86,23 @@ T.suite('session', async () => {
     st.attachReading(s.id, 'gg-1', 'liuyao'); st.attachReading(s.id, 'gg-2', 'meihua');
     T.eq(JSON.stringify(st.get(s.id).plannedMethods), before);
   });
+  await T.check('addCastStart 只增不減、只收 next() 的方法、席完成後拒絕、舊席沒有欄位也能讀', () => {
+    const { s, st } = mk(); const a = mkSession();
+    const old = JSON.parse(JSON.stringify(a)); delete old.castStarts; // 舊席沒有 castStarts
+    T.ok(st.add(old).ok);
+    T.eq(st.get(a.id).castStarts, undefined, '舊席可讀');
+    T.eq(st.addCastStart(a.id, { methodId: 'meihua', at: 't' }).error, 'wrong method', '不是輪到的方法');
+    T.eq(st.addCastStart('nope', { methodId: 'liuyao' }).error, 'not found');
+    T.ok(st.addCastStart(a.id, { methodId: 'liuyao', at: '2026-12-02T02:00:00.000Z' }).ok);
+    T.ok(st.addCastStart(a.id, { methodId: 'liuyao', at: '2026-12-02T02:05:00.000Z' }).ok);
+    T.deepEq(st.get(a.id).castStarts.map(x => x.at), ['2026-12-02T02:00:00.000Z', '2026-12-02T02:05:00.000Z']);
+    T.ok(st.attachReading(a.id, 'r1', 'liuyao').ok);
+    T.eq(st.get(a.id).castStarts.length, 2, '占位後紀錄仍在');
+    T.eq(st.addCastStart(a.id, { methodId: 'liuyao' }).error, 'wrong method', '六爻已占，next 是梅花');
+    T.ok(st.attachReading(a.id, 'r2', 'meihua').ok);
+    T.eq(st.addCastStart(a.id, { methodId: 'meihua' }).error, 'complete', '席完成');
+    T.eq(st.get(a.id).castStarts.length, 2, '完成後沒有新增');
+  });
   await T.check('addSynthesis 不完整時拒絕、完整後只追加', () => {
     const { s: raw, st } = mk(); const s = mkSession(); st.add(s);
     st.attachReading(s.id, 'gg-1', 'liuyao');
