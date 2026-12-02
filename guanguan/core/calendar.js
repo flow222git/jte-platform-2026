@@ -73,6 +73,16 @@
     return null;
   }
 
+  // 子時換日:ziRule '23' 時當地 23:00 起算隔天(日柱與農曆日共用),回傳換日後的當地日期。
+  function rolledDay(lp, ziRule) {
+    if (ziRule === '23' && lp.hh >= 23) {
+      const n = new Date(Date.UTC(lp.y, lp.m - 1, lp.d + 1));
+      return { y: n.getUTCFullYear(), m: n.getUTCMonth() + 1, d: n.getUTCDate() };
+    }
+    return { y: lp.y, m: lp.m, d: lp.d };
+  }
+  const hourBranchIdx = hh => Math.floor((hh + 1) / 2) % 12;
+
   function pillars(utcMs, timeZone, ziRule) {
     const J = GG.JIEQI;
     if (ziRule === undefined) ziRule = '23';
@@ -98,13 +108,13 @@
 
     // 日柱:當地日期,ziRule '23' 時 23:00 起算隔天
     const lp = localParts(utcMs, timeZone);
-    let dIdx = dayPillar(lp.y, lp.m, lp.d).index;
-    if (ziRule === '23' && lp.hh >= 23) dIdx = mod(dIdx + 1, 60);
+    const ld = rolledDay(lp, ziRule);
+    let dIdx = dayPillar(ld.y, ld.m, ld.d).index;
     const day = pillar(dIdx);
 
     // 時柱:子時 23:00 起;五鼠遁依日干。23 點的子時一律屬於隔日的時辰循環:
     // ziRule '23' 時 dIdx 已是隔日;ziRule '00'(夜子時)時日柱不換,但時干仍用隔日日干起。
-    const hBranch = Math.floor((lp.hh + 1) / 2) % 12;
+    const hBranch = hourBranchIdx(lp.hh);
     const hDayIdx = (ziRule === '00' && lp.hh >= 23) ? mod(dIdx + 1, 60) : dIdx;
     const hStem = mod((hDayIdx % 10 % 5) * 2 + hBranch, 10);
     const hour = { stem: STEMS[hStem], branch: BRANCHES[hBranch] };
@@ -125,8 +135,35 @@
     };
   }
 
+  // 農曆日期(梅花易數時間起卦用)。依當地日期(子時換日後)查 GG.LUNAR.months 的初一日期。
+  // 注意:表內 start 以 UTC+8 日曆日為準;其他時區仍以「當地日曆日」直接比對,不另做換算。
+  // yearBranch 取農曆年支(正月初一換年),與 pillars().year(立春換年)不同。
+  // 超出表範圍(1900-01-31 起至 2100 臘月最後一日)丟 RangeError。
+  function lunarDate(utcMs, timeZone, ziRule) {
+    if (ziRule === undefined) ziRule = '23';
+    if (ziRule !== '23' && ziRule !== '00') throw new RangeError("calendar: ziRule 只能是 '23' 或 '00'");
+    const lp = localParts(utcMs, timeZone);
+    const ld = rolledDay(lp, ziRule);
+    const pad = n => (n < 10 ? '0' : '') + n;
+    const key = ld.y + '-' + pad(ld.m) + '-' + pad(ld.d);
+    const M = GG.LUNAR.months;
+    let lo = 0, hi = M.length - 1, i = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (M[mid].start <= key) { i = mid; lo = mid + 1; } else hi = mid - 1;
+    }
+    if (i < 0) throw new RangeError('calendar: 早於農曆表範圍(' + M[0].start + ' 起)');
+    const mo = M[i];
+    const day = Math.round((Date.UTC(ld.y, ld.m - 1, ld.d) - Date.parse(mo.start + 'T00:00:00Z')) / DAY) + 1;
+    if (day > mo.days) throw new RangeError('calendar: 晚於農曆表範圍');
+    return {
+      year: mo.year, yearBranch: BRANCHES[mod(mo.year - 4, 12)], month: mo.month, leap: mo.leap,
+      day, hourBranch: BRANCHES[hourBranchIdx(lp.hh)]
+    };
+  }
+
   GG.cal = Object.freeze({
     STEMS: Object.freeze(STEMS.slice()), BRANCHES: Object.freeze(BRANCHES.slice()),
-    localParts, dayPillar, voidBranches, pillars, supportedRange
+    localParts, dayPillar, voidBranches, pillars, supportedRange, lunarDate
   });
 })();

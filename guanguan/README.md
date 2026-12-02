@@ -5,7 +5,8 @@
 - 上位規格：`guanguan/guanguan-spec.html`
 - 子專案一設計：`docs/superpowers/specs/2026-12-01-guanguan-phase1-design.md`
 - 子專案二 2a 設計（六爻納甲排盤）：`docs/superpowers/specs/2026-12-01-guanguan-najia-2a-design.md`
-- 原典查證：`guanguan/docs/`（`text-verification.md`、`zhuxi-v1-verification.md`、`jieqi-verification.md`、`najia-verification.md`）
+- 子專案三 3a 設計（多法合參）：`docs/superpowers/specs/2026-12-02-guanguan-heshen-3a-design.md`
+- 原典查證：`guanguan/docs/`（`text-verification.md`、`zhuxi-v1-verification.md`、`jieqi-verification.md`、`najia-verification.md`、`lunar-verification.md`、`meihua-verification.md`）
 - 需求檢查清單與審查結果：`guanguan/docs/requirements-checklist.md`
 
 ## 現況
@@ -31,7 +32,16 @@
     - 排盤表在 `data/najia-tables.js`，每張表附來源與查證狀態；與京房一卦引擎及《增刪卜易》10 個占例交叉比對，全部一致（`docs/najia-verification.md`）。
     - AI 讀排盤：Worker PR #168（najia 驗證與守則）部署後，`data/config.js` 的 `aiSendNajia` 打開（`true`），按下 AI 解讀時會把排盤事實組成 `najia` 欄位一併送出；AI 只描述排盤事實，不推論旺衰、用神、應期。若 Worker 以 400 擋下排盤，會拿掉排盤重送一次，畫面註明「這次 AI 沒有讀到六爻排盤（資料未通過檢查）」。
     - 門派約定：子時預設 23:00 換日、伏神只在缺六親時列出、六神順序青龍朱雀勾陳螣蛇白虎玄武，已由使用者定案（2026-12-01，理由見 `docs/najia-verification.md`）；夜子時時干、變爻六親依本卦宮、游魂世四爻仍待查證。
-- 沒有：納甲判讀（用神、旺衰、應期，2b）、籤詩（已預留 `slip` 欄位）、登入、雲端。
+  - 3a 多法合參（現在就能用的部分）：
+    - 首頁有「多法合參」入口（原「卜易」入口改名「單一卜卦」）：一個問題開一席，勾選方法（六爻、梅花），照順序一法一法占，每法各占自己的起卦時間；中途離開可回來繼續，全部占完才進總結頁。
+    - 梅花易數：時間起卦與數字起卦，出本卦、互卦、變卦、體用與五種關係，附原典引文、卦辭與動爻爻辭、規則代號（`meihua-v1`，待查證）。字數起卦、應期、外應、萬物類象、卦氣不做。查證結果見 `docs/meihua-verification.md`（verified 6、pending 8、disputed 0）。
+    - 農曆：`data/lunar.js` 對香港天文台 64 年比對，純計算 3 筆（皆 1929 年前）以有出處的覆寫採天文台值，見 `docs/lunar-verification.md`。
+    - 蓍草（大衍筮法）：每爻按一次分二、顯示三變策數，作為六爻的另一種起卦工具；分堆點採餘數均勻假設，畫面與程式都寫明。
+    - 合參總結頁：上半是各方法的規則並列卡（可回到完整判讀），不捏因果；席紀錄存 `guanguan_sessions_v1`，匯出多一個 `sessions` 鍵。
+  - 3a 要等 Worker 部署才有的部分：
+    - 「請 AI 建議方法」與「請 AI 合參」，前端旗標 `aiSuggest`、`aiSynthesis` 現為 false；Worker 分支 `feat/guanguan-worker-heshen` 尚未 push、未部署，上線前不送任何新模式請求。部署後把旗標改 true，並以真模型實測（含 token 預算）。
+    - 兩項 AI 的同意說明會註明送出問題、各方法的卦象、經文、排盤事實與每一占的起卦時間。梅花在 3a 沒有單獨 AI 解讀，只經合參送 AI。
+- 沒有：納甲判讀（用神、旺衰、應期，2b）、籤詩與擲筊（3b，已預留 `slip` 欄位）、梅花字數起卦、登入、雲端。
 - 查證狀態：
   - 經文原文：對照 ctext 與維基文庫兩個來源，23 卦 `verified`、41 卦 `disputed`。`disputed` 畫面上顯示為「來源有異文」，多半是異體字，詳見查證報告。
   - 勘誤：隨卦上爻爻題依兩個來源改為「上六」，寫在 `data/corrections.json`，產生資料時套用並記在該卦 `corrections`。`ven-i/` 沒改，原站仍顯示「上九」，另案處理。

@@ -173,4 +173,47 @@ T.suite('calendar', async () => {
     T.throws(() => C.pillars(Date.UTC(2150, 0, 1), TPE));
     T.throws(() => C.pillars(NaN, TPE));
   });
+  // ---- lunarDate ----
+  const ld = (y, m, d, hh, mm, rule) => C.lunarDate(tpe(y, m, d, hh, mm), TPE, rule);
+  await T.check('lunarDate:2024 正月初一前後(癸卯→甲辰,農曆年支)', () => {
+    const a = ld(2024, 2, 9, 12, 0);
+    T.eq(a.year, 2023); T.eq(a.yearBranch, '卯'); T.eq(a.month, 12); T.eq(a.day, 30); T.eq(a.leap, false);
+    const b = ld(2024, 2, 10, 12, 0);
+    T.eq(b.year, 2024); T.eq(b.yearBranch, '辰'); T.eq(b.month, 1); T.eq(b.day, 1);
+  });
+  await T.check('lunarDate:農曆年換年不是立春(2024-02-04 立春後仍屬農曆 2023 癸卯)', () => {
+    const p = ld(2024, 2, 5, 12, 0);
+    T.eq(p.year, 2023); T.eq(p.yearBranch, '卯');
+    T.eq(gz(C.pillars(tpe(2024, 2, 5, 12, 0), TPE).year), '甲辰');
+  });
+  await T.check('lunarDate:2023 閏二月 leap:true,前後月 leap:false', () => {
+    const a = ld(2023, 3, 22, 12, 0); T.eq(a.month, 2); T.eq(a.leap, true); T.eq(a.day, 1);
+    const b = ld(2023, 4, 19, 12, 0); T.eq(b.month, 2); T.eq(b.leap, true); T.eq(b.day, 29);
+    const c = ld(2023, 3, 21, 12, 0); T.eq(c.month, 2); T.eq(c.leap, false); T.eq(c.day, 30);
+    const d = ld(2023, 4, 20, 12, 0); T.eq(d.month, 3); T.eq(d.leap, false); T.eq(d.day, 1);
+  });
+  await T.check('lunarDate:子時換日(Asia/Taipei 22:59 與 23:00,兩種 ziRule)', () => {
+    // 2024-02-09 = 農曆 2023 臘月三十;隔天 2024-02-10 = 正月初一
+    const a = ld(2024, 2, 9, 22, 59, '23'); T.eq(a.day, 30); T.eq(a.month, 12); T.eq(a.hourBranch, '亥');
+    const b = ld(2024, 2, 9, 23, 0, '23'); T.eq(b.year, 2024); T.eq(b.month, 1); T.eq(b.day, 1); T.eq(b.hourBranch, '子');
+    const c = ld(2024, 2, 9, 23, 0, '00'); T.eq(c.year, 2023); T.eq(c.month, 12); T.eq(c.day, 30); T.eq(c.hourBranch, '子');
+    const d = ld(2024, 2, 9, 22, 59, '00'); T.eq(d.day, 30);
+    T.eq(ld(2024, 2, 9, 23, 0).month, 1, '預設 ziRule 為 23');
+  });
+  await T.check('lunarDate:hourBranch 與 pillars().hour.branch 一致', () => {
+    for (let h = 0; h < 24; h++) {
+      const t = tpe(2024, 6, 15, h, 10);
+      T.eq(C.lunarDate(t, TPE).hourBranch, C.pillars(t, TPE).hour.branch, 'h=' + h);
+    }
+  });
+  await T.check('lunarDate:1900、2100 端點與超出範圍', () => {
+    const a = ld(1900, 1, 31, 12, 0); T.eq(a.year, 1900); T.eq(a.yearBranch, '子'); T.eq(a.month, 1); T.eq(a.day, 1);
+    T.throws(() => ld(1900, 1, 30, 12, 0));
+    T.throws(() => ld(1900, 1, 30, 23, 30, '00'));
+    const b = ld(2100, 12, 31, 12, 0); T.eq(b.year, 2100); T.eq(b.yearBranch, '申'); T.eq(b.month, 12); T.eq(b.day, 1);
+    const e = ld(2101, 1, 28, 12, 0); T.eq(e.month, 12); T.eq(e.day, 29);
+    T.throws(() => ld(2101, 1, 29, 12, 0));
+    T.throws(() => C.lunarDate(NaN, TPE));
+    T.throws(() => C.lunarDate(tpe(2024, 2, 10, 12, 0), TPE, 'x'));
+  });
 });

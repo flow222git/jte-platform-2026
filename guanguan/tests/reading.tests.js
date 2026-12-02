@@ -117,4 +117,52 @@ T.suite('reading', async () => {
     const a = GG.reading.anchor(r);
     T.eq(a.title, GG.hex.byNumber(5).fullName + '（六爻不變）');
   });
+  const yl = value => ({ value, changes: [] });
+  const YAR = () => [7, 7, 9, 8, 6, 8].map(v => yl(v));
+  await T.check('create:不帶 castTool 時為 coins/liuyao,無 yarrow 欄位', () => {
+    const r = GG.reading.create(base());
+    T.eq(r.method, 'liuyao'); T.eq(r.castTool, 'coins'); T.ok(!('yarrow' in r) || r.yarrow === undefined);
+    T.ok(!('sessionId' in r));
+  });
+  await T.check('create:蓍草 lines 與 yarrow 一致、coins 為 null', () => {
+    const i = base(); i.castTool = 'yarrow'; i.yarrow = YAR(); delete i.coins; i.sessionId = 'ss-1';
+    const r = GG.reading.create(i);
+    T.eq(r.castTool, 'yarrow'); T.eq(r.method, 'liuyao'); T.eq(r.castMethod, 'crypto'); T.eq(r.coins, null);
+    T.deepEq(r.lines, [7, 7, 9, 8, 6, 8]); T.deepEq(r.yarrow.map(x => x.value), r.lines); T.eq(r.sessionId, 'ss-1');
+    T.deepEq(r.movingLines, [3, 5]); T.ok(r.najia && r.najia.lines, '蓍草仍排納甲盤');
+  });
+  await T.check('create:蓍草輸入不合法會被拒絕', () => {
+    const i = base(); i.castTool = 'yarrow'; i.yarrow = YAR().slice(0, 5); T.throws(() => GG.reading.create(i));
+    const j = base(); j.castTool = 'yarrow'; j.yarrow = YAR(); j.yarrow[0].value = 5; T.throws(() => GG.reading.create(j));
+    const k = base(); k.castTool = 'dice'; T.throws(() => GG.reading.create(k));
+  });
+  const mbase = () => ({ question: ' 這件事如何 ', askedAt: '2026-12-01T03:00:00.000Z', castAt: '2026-12-01T03:05:00.000Z', timezone: 'Asia/Taipei', meihuaInput: { method: 'time' }, id: 'gg-m', now: '2026-12-01T03:05:01.000Z' });
+  await T.check('createMeihua:時間起卦與 GG.meihua.fromTime 一致', () => {
+    const r = GG.reading.createMeihua(mbase());
+    const c = GG.meihua.fromTime(Date.parse('2026-12-01T03:05:00.000Z'), 'Asia/Taipei', GG.CONFIG.ziRuleDefault);
+    T.deepEq(r.meihua, c); T.eq(r.method, 'meihua'); T.eq(r.id, 'gg-m'); T.eq(r.schema, 1); T.eq(r.question, '這件事如何');
+    T.eq(r.primaryHex, c.primaryHex); T.deepEq(r.movingLines, [c.moving]); T.eq(r.changedHex, c.changedHex);
+    T.deepEq(r.riskFlags, []); T.deepEq(r.watch, {}); T.deepEq(r.followups, []); T.eq(r.createdAt, '2026-12-01T03:05:01.000Z');
+    T.eq(r.ziRule, GG.CONFIG.ziRuleDefault); T.ok(!('sessionId' in r));
+  });
+  await T.check('createMeihua:數字起卦用起卦當下時支;sessionId 與風險旗標', () => {
+    const i = mbase(); i.meihuaInput = { method: 'numbers', numbers: [12, 34] }; i.sessionId = 'ss-2'; i.question = '這個手術要不要做';
+    const r = GG.reading.createMeihua(i);
+    const hb = GG.cal.lunarDate(Date.parse(i.castAt), 'Asia/Taipei', GG.CONFIG.ziRuleDefault).hourBranch;
+    T.deepEq(r.meihua, GG.meihua.fromNumbers(12, 34, hb)); T.eq(r.sessionId, 'ss-2'); T.deepEq(r.riskFlags, ['手術']);
+  });
+  await T.check('createMeihua:時間精度與起心動念照六爻紀錄的寫法記下（只記錄，不參與排盤）', () => {
+    const a = GG.reading.createMeihua(mbase());
+    T.eq(a.timePrecision, 'exact'); T.ok(!('intentAt' in a));
+    const i = mbase(); i.timePrecision = 'approx'; i.intentAt = '2026-11-30T01:00:00.000Z'; i.intentPrecision = 'weird';
+    const r = GG.reading.createMeihua(i);
+    T.eq(r.timePrecision, 'approx'); T.eq(r.intentAt, '2026-11-30T01:00:00.000Z'); T.eq(r.intentPrecision, 'approx');
+    T.deepEq(r.meihua, a.meihua);
+  });
+  await T.check('createMeihua:空問題、壞時區、超出曆法範圍會被拒絕', () => {
+    const a = mbase(); a.question = ' '; T.throws(() => GG.reading.createMeihua(a));
+    const b = mbase(); b.timezone = 'Nowhere/Land'; T.throws(() => GG.reading.createMeihua(b));
+    const c = mbase(); c.castAt = '1800-01-01T00:00:00.000Z'; T.throws(() => GG.reading.createMeihua(c));
+    const d = mbase(); d.meihuaInput = { method: 'x' }; T.throws(() => GG.reading.createMeihua(d));
+  });
 });
