@@ -1,12 +1,14 @@
 // 觀觀畫面：唯一碰 DOM 的檔案（古錢與爻條的 HTML 字串在 ui-coins.js）。所有使用者文字都經過 esc() 才進 innerHTML。
 // 動線照 ven-i 卜易：首頁 → 問事 → 靜心 → 擲錢或分蓍（n/6）→ 六爻已成、按「看卦象」→ 判讀。
 // 梅花易數：問事 → 靜心 → 按下起卦（時間或兩個數字）→ 判讀。紀錄依 GG.methods.methodOf 分流顯示。
+// 多法合參（一問一席）：問題與方法 → 確認開席 → 逐一占（沿用上面的起卦畫面）→ 合參總結。席存在 guanguan_sessions_v1。
 (() => {
   const GG = window.GG;
   const UI = GG.ui;
   const $app = document.getElementById('app');
   const $bar = document.getElementById('bar');
   const store = GG.store.create();
+  const sessions = GG.sessionStore ? GG.sessionStore.create() : null;
   const OUTCOME = { hit: '應驗', miss: '未應驗', unclear: '無法判定' };
   const STATUS = { pending: '待查證', verified: '已查證', disputed: '來源有異文', draft: '練息場自譯草稿' };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -73,15 +75,21 @@
     else fallback();
   }
 
+  const ET = GG.ENTRY_TEXT || { single: { title: '單一卜卦', sub: '', desc: '' }, multi: { title: '多法合參', sub: '', desc: '' } };
+  const entryHTML = (id, t) => `<button type="button" class="entry" id="${id}"><div class="entry-title">${esc(t.title)}</div><div class="entry-sub">${esc(t.sub)}</div>
+        <p class="entry-desc">${esc(t.desc)}</p><span class="entry-go">進入 →</span></button>`;
   function showHome() {
     render(`<p class="intro-motto">觀己，觀勢，觀其變</p>
       <div class="intro-block"><p>心裡有一關過不去的時候，<br>先停下來，靜心擲一卦，<br>借古人的框架看看自己站在哪裡。</p></div>
       <div class="intro-block"><p>卦象<b>不是預言</b>，是一面鏡子：<br>照見<b>此刻的處境</b>與<b>情勢的走向</b>，<br>再決定你要怎麼走。</p></div>
-      <button type="button" class="entry" id="enter"><div class="entry-title">卜易</div><div class="entry-sub">以古錢占問，求一卦參考</div>
-        <p class="entry-desc">寫下想問的事，靜心後擲六次古錢，由下往上得出本卦與之卦，再對照經文。</p><span class="entry-go">進入 →</span></button>
+      ${resumeHTML()}
+      ${entryHTML('enter', ET.single)}
+      ${entryHTML('enter-multi', ET.multi)}
       <button type="button" class="hist-entry-link" id="hist">我的問事紀錄 →</button>`);
     by('enter').onclick = () => showAsk();
+    by('enter-multi').onclick = () => showHeshenAsk();
     by('hist').onclick = showHistory;
+    bindResume();
   }
 
   // 問事：問題、擲錢方式；時間精度與觀察登記收在次要展開區。prev 用於從靜心頁返回修改。
@@ -116,10 +124,7 @@
         <fieldset class="method"><legend>起卦方式</legend>
           ${optionsOf('meihua').map(o => `<label><input type="radio" name="mhm" value="${esc(o.id)}" ${mhm === o.id ? 'checked' : ''}> ${esc(o.name)}</label>`).join('')}</fieldset>
         <p class="fine" id="mhhint"></p>
-        <div class="nums" id="nums">
-          <label class="field"><span>第一個數（上卦）</span><input id="n1" type="number" inputmode="numeric" min="1" max="9999" step="1" value="${esc(nums[0] || '')}"></label>
-          <label class="field"><span>第二個數（下卦）</span><input id="n2" type="number" inputmode="numeric" min="1" max="9999" step="1" value="${esc(nums[1] || '')}"></label>
-        </div>
+        ${numsHTML(nums)}
         <p class="fine warn-text" id="nummsg" role="status"></p>
       </div>
       <details class="watch" ${p.timeEdited || p.intentAtInput || w.until || w.criteria ? 'open' : ''}><summary>起卦時間與預先登記觀察（選填）</summary>
@@ -160,13 +165,6 @@
     };
     $app.querySelectorAll('input[name="pm"],input[name="tool"],input[name="mhm"]').forEach(x => x.addEventListener('change', sync));
     sync();
-    // 兩個數字：1 到 9999 的整數，否則回傳 null。
-    const readNumbers = () => {
-      const v = [by('n1').value.trim(), by('n2').value.trim()];
-      if (!v.every(x => /^\d{1,4}$/.test(x))) return null;
-      const out = v.map(Number);
-      return out.every(x => x >= 1 && x <= 9999) ? out : null;
-    };
     let timeEdited = !!p.timeEdited;
     // 起心動念晚於起卦時間時只提醒，不擋。
     const checkIntent = () => {
@@ -214,6 +212,18 @@
     by('next').onclick = () => next(false);
   }
 
+  // 梅花數字起卦的兩個數字（#n1、#n2）：1 到 9999 的整數，否則回傳 null。
+  function readNumbers() {
+    const v = [by('n1').value.trim(), by('n2').value.trim()];
+    if (!v.every(x => /^\d{1,4}$/.test(x))) return null;
+    const out = v.map(Number);
+    return out.every(x => x >= 1 && x <= 9999) ? out : null;
+  }
+  const numsHTML = nums => `<div class="nums" id="nums">
+          <label class="field"><span>第一個數（上卦）</span><input id="n1" type="number" inputmode="numeric" min="1" max="9999" step="1" value="${esc(nums[0] || '')}"></label>
+          <label class="field"><span>第二個數（下卦）</span><input id="n2" type="number" inputmode="numeric" min="1" max="9999" step="1" value="${esc(nums[1] || '')}"></label>
+        </div>`;
+
   // 靜心（ven-i buyiQuestion：「卜易 · 靜心」與「靜好了，開始擲錢」）
   function showCalm() {
     const manual = draft.method === 'manual';
@@ -253,8 +263,9 @@
       return;
     }
     const res = store.add(r);
+    const seatError = attachSeat(r, res);
     draft = null;
-    renderReading(r, !res.ok ? res.error : store.persistent ? null : '這個瀏覽器無法保存紀錄');
+    renderReading(r, !res.ok ? res.error : store.persistent ? null : '這個瀏覽器無法保存紀錄', seatError);
   }
 
   // 蓍草（大衍筮法）：每按一次「分二」得一爻，顯示這一爻三變各剩幾策。第六爻完成就存檔，停在這頁等「看卦象」。
@@ -265,7 +276,7 @@
     const last = draft.yarrow[n - 1];
     const hint = done ? '這就是這次的卦。看清楚了，再進入判讀。' : '由下而上，一爻一爻分。每按一次「分二」，就照大衍筮法走完三變，得出一爻。';
     const result = last ? UI.yarrowResultText(n, last) : '按下方按鈕，分開四十九策';
-    render(`${backLink()}${head(`卜易 · 分蓍（${n}/6）`, done ? '六爻已成' : `分第 ${n + 1} 爻`, hint)}
+    render(`${backLink()}${seatHTML()}${head(`卜易 · 分蓍（${n}/6）`, done ? '六爻已成' : `分第 ${n + 1} 爻`, hint)}
       ${UI.stackHTML(values, { slots: true })}
       <div class="ys-wrap">${n ? `<p class="ys-cap">第 ${n} 爻的三變</p>` : ''}${UI.yarrowHTML(last, !!fresh)}<div class="coin-result" id="result" role="status">${esc(result)}</div></div>
       <p class="fine">${esc(GG.YARROW_ODDS_LINE)}</p>
@@ -275,7 +286,7 @@
     by('back').onclick = () => { if (leave()) showHome(); };
     const btn = by('toss');
     if (done) {
-      btn.onclick = () => { const s = draft.saved; draft = null; renderReading(s.r, s.error); };
+      btn.onclick = () => { const s = draft.saved; draft = null; renderReading(s.r, s.error, s.seatError); };
       refocus(btn);
       return;
     }
@@ -306,7 +317,7 @@
       : manual ? '擲實體銅錢後，點錢幣標出正反面（點一下切換），再按確定。'
         : '由下而上，一爻一爻擲。每擲一次＝三枚古錢，按下方按鈕擲出。';
     const result = done ? UI.resultText(6, values[5]) : manual ? '正面記 3、反面記 2' : '按下方按鈕，擲出三枚古錢';
-    render(`${backLink()}${head(`卜易 · 擲錢（${n}/6）`, done ? '六爻已成' : `擲出第 ${n + 1} 爻`, hint)}
+    render(`${backLink()}${seatHTML()}${head(`卜易 · 擲錢（${n}/6）`, done ? '六爻已成' : `擲出第 ${n + 1} 爻`, hint)}
       ${UI.stackHTML(values, { slots: true })}
       <div class="coin-wrap">${coins}<div class="coin-result" id="result" role="status">${esc(result)}</div></div>
       <details class="rules"><summary>擲錢規則</summary><p class="fine">正面=3、反面=2；三枚相加 6 老陰（變）、7 少陽、8 少陰、9 老陽（變）。擲出的結果不重擲。</p></details>`,
@@ -315,7 +326,7 @@
     by('back').onclick = () => { if (leave()) showHome(); };
     const btn = by('toss');
     if (done) {
-      btn.onclick = () => { const s = draft.saved; draft = null; renderReading(s.r, s.error); };
+      btn.onclick = () => { const s = draft.saved; draft = null; renderReading(s.r, s.error, s.seatError); };
       refocus(btn);
       return;
     }
@@ -357,16 +368,28 @@
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       timePrecision: draft.timePrecision, watch: draft.watch,
       intentAt: draft.intentAtInput && !isNaN(new Date(draft.intentAtInput)) ? new Date(draft.intentAtInput).toISOString() : undefined,
-      intentPrecision: draft.intentPrecision, ziRule: draft.ziRule || loadSettings().ziRule
+      intentPrecision: draft.intentPrecision, ziRule: draft.ziRule || loadSettings().ziRule,
+      sessionId: draft.seat ? draft.seat.sessionId : undefined
     };
   }
+  // 席中的一占：問事紀錄存好之後才記進席；回傳要提醒使用者的話（沒有問題就回 null）。
+  const SEAT_ERR = { complete: '這一席已經占完', 'wrong method': '這一席現在輪到的不是這種方法', 'not found': '找不到這一席', 'duplicate reading': '這一占已經記在席裡' };
+  function attachSeat(r, res) {
+    if (!draft || !draft.seat) return null;
+    if (!res.ok) return '這一占沒有存下來，所以沒有記進席；回到這一席可以再占這種方法。';
+    const a = sessions.attachReading(draft.seat.sessionId, r.id, draft.seat.methodId);
+    return a.ok ? null : '這一占已存成問事紀錄，但沒有記進席（' + (SEAT_ERR[a.error] || storeErrText(a.error)) + '）。';
+  }
+  // 起卦畫面頂部的席進度：「第 1／2 種：六爻・蓍草（大衍筮法）」。
+  const seatHTML = () => (draft && draft.seat
+    ? `<p class="seat">多法合參・第 ${draft.seat.n}／${draft.seat.total} 種：${esc(draft.seat.label)}</p>` : '');
   function save() {
     const castAt = draft.timeEdited && draft.castAtInput ? new Date(draft.castAtInput).toISOString() : new Date().toISOString();
     const r = GG.reading.create(Object.assign(recordBase(castAt), draft.tool === 'yarrow'
       ? { castMethod: 'crypto', castTool: 'yarrow', yarrow: draft.yarrow }
       : { castMethod: draft.method, castTool: 'coins', coins: draft.coins }));
     const res = store.add(r);
-    draft.saved = { r, error: !res.ok ? res.error : store.persistent ? null : '這個瀏覽器無法保存紀錄' };
+    draft.saved = { r, error: !res.ok ? res.error : store.persistent ? null : '這個瀏覽器無法保存紀錄', seatError: attachSeat(r, res) };
   }
 
   // 經文查證狀態，有勘誤就附註處數。
@@ -538,9 +561,32 @@
       by('hist').onclick = showHistory;
     }
   }
-  function renderReading(r, saveError) {
-    if (GG.methods.methodOf(r) === 'meihua') renderMeihua(r, saveError);
-    else renderLiuyao(r, saveError);
+  function renderReading(r, saveError, seatError) {
+    if (GG.methods.methodOf(r) === 'meihua') renderMeihua(r, saveError, seatError);
+    else renderLiuyao(r, saveError, seatError);
+  }
+  // 判讀頁上的席資訊：屬於哪一席的第幾種，底部主按鈕帶到下一種方法或合參總結。
+  function seatOf(r) {
+    if (!r.sessionId || !sessions) return null;
+    const s = sessions.get(r.sessionId);
+    const k = s ? s.readingIds.indexOf(r.id) : -1;
+    return k < 0 ? null : { s, k, next: GG.session.next(s) };
+  }
+  function seatStrip(r, seatError) {
+    const x = seatOf(r);
+    const warn = seatError ? `<div class="notice warn">${esc(seatError)}</div>` : '';
+    if (!x) return { html: warn, bar: '' };
+    const nm = x.next ? GG.methods.get(x.next.id).name : '';
+    return {
+      html: warn + `<p class="seat">多法合參・這一席的第 ${x.k + 1}／${x.s.plannedMethods.length} 種 <button type="button" class="link" id="seat-sum">看這一席</button></p>`,
+      bar: `<button type="button" class="btn btn-primary" id="seat-next">${x.next ? '下一種：' + esc(nm) : '看合參總結'}</button>`
+    };
+  }
+  function bindSeat(r) {
+    const x = seatOf(r);
+    if (!x) return;
+    by('seat-sum').onclick = () => showSession(x.s.id);
+    by('seat-next').onclick = () => (x.next ? showTurn(x.s.id) : showSession(x.s.id));
   }
   const saveErrorHTML = e => (e ? `<div class="notice warn">這次沒有存下來（${esc(e)}）。<button type="button" class="link" id="copy">複製這筆紀錄</button></div>` : '');
   const riskHTML = r => (GG.risk.flags(r.question).length || (r.riskFlags && r.riskFlags.length) ? `<div class="notice warn">${esc(GG.CONFIG.riskNotice)}</div>` : '');
@@ -549,14 +595,15 @@
   // 蓍草紀錄每爻三變後剩下的策數（由初爻起），例：「44・40・36 → 9」。
   const yarrowTrail = y => (Array.isArray(y) ? y : []).map(l => (l.changes || []).map(c => c.after).join('・') + ' → ' + l.value).join(' / ');
 
-  function renderLiuyao(r, saveError) {
+  function renderLiuyao(r, saveError, seatError) {
+    const st = seatStrip(r, seatError);
     const a = GG.reading.anchor(r);
     const P = GG.hex.byNumber(r.primaryHex), C = r.changedHex ? GG.hex.byNumber(r.changedHex) : null;
     const meta = GG.rules.ZHUXI_V1_META.find(m => m.id === r.ruleTrace.ruleId);
     const changedValues = r.lines.map(v => (v === 6 ? 7 : v === 9 ? 8 : v));
     const yarrow = r.castTool === 'yarrow';
     render(`${backLink()}<p class="q-eyebrow">卜易 · 卦象</p>
-      ${saveErrorHTML(saveError)}
+      ${st.html}${saveErrorHTML(saveError)}
       <div class="buyi-q">你問：${esc(r.question)}</div>
       ${timesHTML(r)}
       <div class="pair">${fig(r.lines, '本卦・' + esc(P.name))}${C ? `<span class="arrow" aria-hidden="true">→</span>${fig(changedValues, '之卦・' + esc(C.name))}` : ''}</div>
@@ -578,7 +625,7 @@
         <p>經文原文：本卦 ${esc(originalStatus(P))}${C ? `・之卦 ${esc(originalStatus(C))}` : ''}・白話：${esc(STATUS[P.provenance.literal.status])}・資料版本 ${esc(r.dataVersion)}</p>
       </details>
       ${saveError ? '' : followupHTML(r)}
-      ${ACTIONS_HTML}`);
+      ${ACTIONS_HTML}`, st.bar);
     if (by('nj-fill')) by('nj-fill').onclick = () => {
       const msg = by('nj-msg');
       const out = najiaBackfillFor(r);
@@ -632,7 +679,8 @@
       return rule ? `<li>${esc(rule.text)}${statusTag(rule.status)}</li>` : '';
     }).join('')}</ul>`;
   }
-  function renderMeihua(r, saveError) {
+  function renderMeihua(r, saveError, seatError) {
+    const st = seatStrip(r, seatError);
     const c = r.meihua;
     const P = GG.hex.byNumber(c.primaryHex), M = GG.hex.byNumber(c.mutualHex), C = GG.hex.byNumber(c.changedHex);
     const rel = GG.MEIHUA.relations.find(x => x.id === c.relation);
@@ -640,7 +688,7 @@
     const q = rel && rel.quote;
     const N = GG.MEIHUA_NOTES;
     render(`${backLink()}<p class="q-eyebrow">梅花易數 · 卦象</p>
-      ${saveErrorHTML(saveError)}
+      ${st.html}${saveErrorHTML(saveError)}
       <div class="buyi-q">你問：${esc(r.question)}</div>
       ${timesHTML(r)}
       <div class="trio">${fig(c.lines, '本卦・' + esc(P.name))}${fig(binValues(M.binary), '互卦・' + esc(M.name))}${fig(binValues(C.binary), '變卦・' + esc(C.name))}</div>
@@ -672,13 +720,14 @@
         <p class="fine">${esc(N.scope)}</p>
       </details>
       ${saveError ? '' : followupHTML(r)}
-      ${ACTIONS_HTML}`);
+      ${ACTIONS_HTML}`, st.bar);
     bindRecord(r);
   }
 
   // 判讀頁共用的按鈕：返回、複製、再問、看紀錄、追記、回顧、刪除。追記與回顧只追加，不改原判讀。
   function bindRecord(r) {
     by('back').onclick = showHome;
+    bindSeat(r);
     if (by('copy')) by('copy').onclick = () => copyText(JSON.stringify(r, null, 2), by('copy'));
     by('new').onclick = () => showAsk();
     by('hist').onclick = showHistory;
@@ -696,7 +745,8 @@
       else by('rvmsg').textContent = res.error === 'not found' ? '找不到這筆紀錄。' : '沒有存下來：' + res.error;
     };
     if (by('del')) by('del').onclick = () => {
-      if (confirm('確定刪除這筆紀錄？刪除後無法復原。')) {
+      const inSeat = !!seatOf(r) && GG.HESHEN_TEXT;
+      if (confirm(inSeat ? GG.HESHEN_TEXT.deleteReadingInSession : '確定刪除這筆紀錄？刪除後無法復原。')) {
         const res = store.remove(r.id);
         if (res.ok) showHistory(); else alert('沒有刪除成功：' + res.error);
       }
@@ -777,9 +827,328 @@
     draw();
   }
 
+  // ───── 多法合參（一問一席）─────
+  const heshenReady = () => castReady() && !!(sessions && GG.session && GG.HESHEN_TEXT && GG.ENTRY_TEXT && GG.ai && GG.ai.synthesize);
+  const H = () => GG.HESHEN_TEXT;
+  const methodName = id => (GG.methods.get(id) || {}).name || id;
+  const planLabel = p => methodName(p.id) + '・' + optionName(p.id, p.castOption);
+  const notReady = eyebrow => {
+    render(`${backLink()}${head(eyebrow, '多法合參', '')}<div class="notice warn">頁面檔案版本不一致，請重新整理後再開席。</div>`, '');
+    by('back').onclick = showHome;
+  };
+
+  // 未完成的席（首頁與紀錄頁共用）：每列按下去就回到該席，繼續占下一種方法。
+  function resumeHTML() {
+    if (!sessions || !GG.HESHEN_TEXT || !GG.session) return '';
+    const open = sessions.list().filter(s => s.status !== 'complete' && Array.isArray(s.plannedMethods) && GG.session.next(s));
+    if (!open.length) return '';
+    const rows = open.map(s => {
+      const nx = GG.session.next(s);
+      return `<li><button type="button" class="row resume-row" data-resume="${esc(s.id)}">
+        <span class="when">${esc(fmt(s.createdAt))}・多法合參・已占 ${s.readingIds.length}／${s.plannedMethods.length}</span>
+        <span class="hq">${esc(s.question)}</span><span class="gua">繼續：${esc(methodName(nx.id))} →</span></button></li>`;
+    }).join('');
+    return `<section class="resume" aria-labelledby="rs-h"><h3 id="rs-h">${esc(H().resumeTitle)}</h3>
+      <p class="fine">${esc(H().resumeNote)}</p><ul class="hist">${rows}</ul></section>`;
+  }
+  function bindResume() {
+    $app.querySelectorAll('[data-resume]').forEach(b => { b.onclick = () => showTurn(b.dataset.resume); });
+  }
+
+  // 問題與方法：勾選本席要用的方法、各自的起卦方式與先後順序。「請 AI 建議」只在設定開啟時出現，按下才送出問題。
+  function showHeshenAsk(prev) {
+    if (!heshenReady()) { notReady('多法合參 · 問事'); return; }
+    const p = prev || {};
+    const T = H();
+    const live = GG.METHODS.filter(m => m.status === 'live');
+    const known = live.map(m => m.id);
+    const order = (p.order || []).filter(id => known.indexOf(id) >= 0);
+    known.forEach(id => { if (order.indexOf(id) < 0) order.push(id); });
+    const checked = p.checked || {}, opt = p.opt || {}, reasons = p.reasons || {};
+    let suggestion = p.suggestion || null;
+    const rowHTML = (id, i) => {
+      const m = GG.methods.get(id);
+      const cur = m.castOptions.some(o => o.id === opt[id]) ? opt[id] : m.castOptions[0].id;
+      return `<li class="hs-method" data-m="${esc(id)}">
+        <div class="hs-top"><label class="hs-pick"><input type="checkbox" value="${esc(id)}" ${checked[id] ? 'checked' : ''}> <span class="hs-name">${esc(m.name)}</span></label>
+          <button type="button" class="link hs-up" ${i === 0 ? 'disabled' : ''} aria-label="把${esc(m.name)}往上移">往上移</button></div>
+        <ul class="hs-good">${m.goodFor.map(g => `<li>${esc(g)}</li>`).join('')}</ul>
+        <fieldset class="method"><legend>起卦方式</legend>
+          ${m.castOptions.map(o => `<label><input type="radio" name="opt-${esc(id)}" value="${esc(o.id)}" ${cur === o.id ? 'checked' : ''}> ${esc(o.name)}</label>`).join('')}</fieldset>
+        <p class="fine hs-reason" ${reasons[id] ? '' : 'hidden'}>${esc(reasons[id] ? T.suggestBy + reasons[id] : '')}</p></li>`;
+    };
+    const aiHTML = GG.CONFIG.aiSuggest === true ? `<div class="hs-ai"><p class="fine">${esc(GG.CONFIG.aiSuggestConsent)}</p>
+        <div class="actions"><button type="button" id="ai-suggest">請 AI 建議</button></div><p class="fine" id="ai-msg" role="status"></p></div>` : '';
+    render(`${backLink()}${head('多法合參 · 問事', '想問什麼事？', T.askHint)}
+      <textarea id="q" rows="4" maxlength="300" aria-label="想問的事" placeholder="例如：我該不該在年底前接下這個合作？">${esc(p.question)}</textarea>
+      ${aiHTML}
+      <div class="hs-set" role="group" aria-labelledby="hs-l"><p class="hs-legend" id="hs-l">${esc(T.pickLegend)}</p>
+        <ol class="hs-list" id="hs-list">${order.map(rowHTML).join('')}</ol></div>
+      <p class="fine">${esc(T.orderNote)}</p>
+      <p class="fine">${esc(GG.METHODS_NOTE)}</p>
+      <p class="fine warn-text" id="pickmsg" role="status"></p>`,
+    '<button type="button" class="btn btn-primary" id="next">下一步</button>');
+    by('back').onclick = showHome;
+    const list = by('hs-list');
+    const rows = () => [...list.querySelectorAll('.hs-method')];
+    const syncUp = () => rows().forEach((li, i) => { li.querySelector('.hs-up').disabled = i === 0; });
+    list.addEventListener('click', e => {
+      const b = e.target.closest('.hs-up');
+      if (!b || b.disabled) return;
+      const li = b.closest('.hs-method');
+      list.insertBefore(li, li.previousElementSibling);
+      syncUp();
+      refocus(li.querySelector('.hs-up').disabled ? li.querySelector('input[type="checkbox"]') : li.querySelector('.hs-up'));
+    });
+    const collect = () => {
+      const st = { question: by('q').value.trim(), order: [], checked: {}, opt: {}, reasons, suggestion };
+      rows().forEach(li => {
+        const id = li.dataset.m;
+        st.order.push(id);
+        st.checked[id] = li.querySelector('input[type="checkbox"]').checked;
+        const o = li.querySelector('input[type="radio"]:checked');
+        st.opt[id] = o ? o.value : GG.methods.get(id).castOptions[0].id;
+      });
+      return st;
+    };
+    if (by('ai-suggest')) by('ai-suggest').onclick = async () => {
+      const b = by('ai-suggest'), msg = by('ai-msg');
+      const q = by('q').value.trim();
+      if (!q) { refocus(by('q')); msg.textContent = '請先寫下要問的事。'; return; }
+      b.disabled = true; b.textContent = '建議中…'; msg.textContent = '';
+      const v = view;
+      const res = await GG.ai.suggest(q);
+      if (v !== view) return;
+      b.disabled = false; b.textContent = '請 AI 建議';
+      if (!res.ok) { msg.textContent = T.suggestFail + res.error + '。' + T.suggestFallback; return; }
+      suggestion = { by: 'ai', items: res.items };
+      // 建議的方法勾起來並排到前面（照 AI 給的順序）；理由一律以 textContent 顯示。
+      Object.keys(reasons).forEach(k => delete reasons[k]);
+      res.items.slice().reverse().forEach(it => {
+        const li = rows().find(x => x.dataset.m === it.id);
+        if (!li) return;
+        reasons[it.id] = it.reason;
+        li.querySelector('input[type="checkbox"]').checked = true;
+        list.insertBefore(li, list.firstElementChild);
+      });
+      rows().forEach(li => {
+        const r = li.querySelector('.hs-reason'), why = reasons[li.dataset.m];
+        r.textContent = why ? T.suggestBy + why : '';
+        r.hidden = !why;
+      });
+      syncUp();
+      msg.textContent = '已依建議勾選，仍可自行調整。';
+    };
+    by('next').onclick = () => {
+      const st = collect();
+      if (!st.question) { refocus(by('q')); return; }
+      if (!st.order.some(id => st.checked[id])) { by('pickmsg').textContent = T.pickNone; return; }
+      showHeshenConfirm(st);
+    };
+  }
+
+  // 確認開席：列出計畫與規則（不能追加、不能重占）。按下確定才建立席。
+  function showHeshenConfirm(st) {
+    const T = H();
+    const plan = st.order.filter(id => st.checked[id]).map(id => ({ id, castOption: st.opt[id] }));
+    render(`${backLink('← 返回修改')}${head('多法合參 · 開席', T.confirmTitle, '')}
+      <div class="buyi-q">你問：${esc(st.question)}</div>
+      <ol class="hs-plan">${plan.map((p, i) => `<li><span class="hs-n">第 ${i + 1} 種</span>${esc(planLabel(p))}</li>`).join('')}</ol>
+      <ul class="hs-rules">${T.confirmRules.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+      <div id="openmsg"></div>`,
+    '<button type="button" class="btn btn-primary" id="open">確定開席</button>');
+    by('back').onclick = () => showHeshenAsk(st);
+    by('open').onclick = () => {
+      let s;
+      try {
+        s = GG.session.create({
+          question: st.question, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          plannedMethods: plan, suggestion: st.suggestion || { by: 'none', items: [] }
+        });
+      } catch (e) {
+        by('openmsg').innerHTML = `<div class="notice warn">沒有開席：${esc(e && e.message)}</div>`;
+        return;
+      }
+      const res = sessions.add(s);
+      if (!res.ok) { by('openmsg').innerHTML = `<div class="notice warn">沒有開席：${esc(storeErrText(res.error))}。</div>`; return; }
+      showTurn(s.id);
+    };
+  }
+
+  // 席中的一占：輪到哪種方法就準備那種方法的起卦，之後沿用單一卜卦的擲錢、分蓍與梅花畫面。
+  function showTurn(id) {
+    if (!heshenReady()) { notReady('多法合參 · 靜心'); return; }
+    const s = sessions.get(id);
+    if (!s) { showHistory(); return; }
+    const nx = GG.session.next(s);
+    if (!nx) { showSession(id); return; }
+    const T = H();
+    const n = s.readingIds.length + 1, total = s.plannedMethods.length;
+    draft = {
+      question: s.question, askedAt: new Date().toISOString(), timeEdited: false, castAtInput: '',
+      timePrecision: 'exact', intentAtInput: '', intentPrecision: 'approx', ziRule: loadSettings().ziRule,
+      watch: {}, method: 'crypto', coins: [], yarrow: [],
+      pm: nx.id, tool: nx.id === 'liuyao' && nx.castOption === 'yarrow' ? 'yarrow' : 'coins',
+      mhMethod: nx.id === 'meihua' && nx.castOption === 'numbers' ? 'numbers' : 'time', numbers: null,
+      seat: { sessionId: s.id, methodId: nx.id, n, total, label: planLabel(nx) }
+    };
+    const meihua = nx.id === 'meihua', yarrow = !meihua && draft.tool === 'yarrow', numbers = meihua && draft.mhMethod === 'numbers';
+    const extra = meihua
+      ? (numbers ? `<p class="fine">${esc(GG.MEIHUA_NOTES.numbers)}</p>${numsHTML([])}<p class="fine warn-text" id="nummsg" role="status"></p>`
+        : `<p class="fine">${esc(GG.MEIHUA_NOTES.time)}</p>`)
+      : yarrow ? `<p class="fine">接下來分六次蓍草，每一爻按一次「分二」，三變得一爻，由下往上排成一卦。分出的結果不重分。</p><p class="fine">${esc(GG.YARROW_ODDS_LINE)}</p>`
+        : `<fieldset class="method" id="mset"><legend>擲錢方式</legend>
+          <label><input type="radio" name="m" value="crypto" checked> 線上擲古錢</label>
+          <label><input type="radio" name="m" value="manual"> 用實體銅錢自己擲</label></fieldset>
+          <p class="fine">接下來擲六次，每次三枚，由下往上排成一卦。擲出的結果不重擲。</p>`;
+    const done = s.readingIds.map((rid, i) => planLabel(s.plannedMethods[i])).join('、');
+    const label = meihua ? (numbers ? '靜好了，起卦' : '靜好了，以此刻起卦') : yarrow ? '靜好了，開始分蓍' : '靜好了，開始擲錢';
+    render(`${backLink()}${seatHTML()}${head('多法合參 · 靜心', '先靜下來，想著你的問題', T.turnHint)}
+      <div class="buyi-q">你問：${esc(s.question)}</div>
+      ${done ? `<p class="fine">這一席已占：${esc(done)}。</p>` : ''}
+      ${extra}
+      <div id="castmsg"></div>`,
+    `<button type="button" class="btn btn-primary" id="start">${label}</button>`);
+    by('back').onclick = () => { draft = null; showHome(); };
+    by('start').onclick = () => {
+      if (numbers) {
+        const v = readNumbers();
+        by('nummsg').textContent = v ? '' : GG.MEIHUA_NOTES.numbersInvalid;
+        if (!v) { refocus(by('n1')); return; }
+        draft.numbers = v;
+      }
+      if (meihua) { castMeihua(); return; }
+      if (!yarrow) { const m = $app.querySelector('input[name="m"]:checked'); draft.method = m && m.value === 'manual' ? 'manual' : 'crypto'; }
+      if (yarrow) showYarrow(false); else showCast();
+    };
+    refocus(numbers ? by('n1') : by('start'));
+  }
+
+  // 合參總結：上半照規則並列各方法的摘要卡（可回到完整判讀），下半是 AI 合參（標明 AI 詮釋，只追加）。
+  function showSession(id) {
+    const s = sessions && sessions.get(id);
+    if (!s || !GG.HESHEN_TEXT) { showHistory(); return; }
+    draft = null;
+    const T = H();
+    const recs = s.readingIds.map(rid => store.get(rid));
+    const complete = s.status === 'complete';
+    const cards = s.plannedMethods.map((p, i) => {
+      const title = `<h3><span class="hs-n">第 ${i + 1} 種</span>${esc(planLabel(p))}</h3>`;
+      const rid = s.readingIds[i], r = recs[i];
+      if (!rid) return `<article class="hs-card pending">${title}<p class="fine">還沒占。</p></article>`;
+      if (!r) return `<article class="hs-card">${title}<p class="fine">${esc(T.missingReading)}</p></article>`;
+      let sm;
+      try { sm = GG.methods.summary(r); } catch (e) { return `<article class="hs-card">${title}<p class="fine">這筆紀錄的格式無法辨識。</p></article>`; }
+      return `<article class="hs-card">${title}
+        <p class="when">起卦 ${esc(fmt(sm.castAt))}</p>
+        <p class="hs-title">${esc(sm.anchor.title)}</p>
+        <p class="fine">${esc(sm.anchor.label)}</p><p class="orig">${esc(sm.anchor.original)}</p>
+        <p class="hs-core">${esc(sm.core)}</p>
+        <p class="fine">來源：${esc(sm.sources.map(sourceTitle).join('、'))}</p>
+        <div class="actions"><button type="button" data-open="${esc(rid)}">看這一占的完整判讀</button></div></article>`;
+    }).join('');
+    const nx = GG.session.next(s);
+    render(`${backLink()}${head('多法合參 · 總結', complete ? '這一席的合參' : '這一席還沒占完', '')}
+      <div class="buyi-q">你問：${esc(s.question)}</div>
+      <p class="fine">開席 ${esc(fmt(s.createdAt))}・${s.plannedMethods.length} 種方法・已占 ${s.readingIds.length}</p>
+      ${complete ? `<p class="frame-note">${esc(T.summaryFrame)}</p>` : `<div class="notice">${esc(T.summaryIncomplete)}</div>`}
+      <div class="hs-cards">${cards}</div>
+      ${riskHTML({ question: s.question })}
+      <section class="ai" id="syn" aria-labelledby="syn-h"></section>
+      <div class="actions"><button type="button" id="hist">看紀錄</button><button type="button" class="danger" id="sdel">刪除這一席</button></div>`,
+    nx ? `<button type="button" class="btn btn-primary" id="cont">繼續占：${esc(methodName(nx.id))}</button>` : '');
+    by('back').onclick = showHome;
+    by('hist').onclick = showHistory;
+    if (by('cont')) by('cont').onclick = () => showTurn(s.id);
+    $app.querySelectorAll('[data-open]').forEach(b => { b.onclick = () => showReading(b.dataset.open); });
+    by('sdel').onclick = () => deleteSession(s, showHistory);
+    synthesisSection(s, recs, by('syn'));
+  }
+
+  // AI 合參區：設定未開啟時不出現按鈕（已有的合參紀錄照樣顯示）；只在按下時送出，結果以 addSynthesis 追加。
+  function synthesisSection(s, recs, box) {
+    const T = H();
+    const items = (Array.isArray(s.synthesis) ? s.synthesis : []).filter(x => x && typeof x.text === 'string' && x.text.trim())
+      .map(x => ({ at: x.at, model: x.model, text: x.text }));
+    const canAsk = GG.CONFIG.aiSynthesis === true && s.status === 'complete' && recs.length === s.plannedMethods.length && recs.every(Boolean);
+    if (!canAsk && !items.length) { box.remove(); return; }
+    let state = 'idle', error = '', errorChartDropped = false;
+    const v = view;
+    function draw() {
+      box.textContent = '';
+      const h = box.appendChild(el('h3', null, T.synthesisTitle));
+      h.id = 'syn-h';
+      h.appendChild(el('span', 'tag warn', T.synthesisTag));
+      items.slice().reverse().forEach(x => {
+        const item = el('article', 'ai-item');
+        item.appendChild(el('p', 'when', (x.at ? fmt(x.at) : '') + (x.model ? '・' + x.model : '')));
+        item.appendChild(el('p', 'ai-label', GG.CONFIG.aiLabel));
+        aiTextNodes(x.text).forEach(n => item.appendChild(n));
+        if (x.chartDropped) item.appendChild(el('p', 'fine', CHART_DROPPED));
+        if (x.unsaved) item.appendChild(el('p', 'notice warn', '這則合參沒有存進紀錄（' + x.unsaved + '）。離開這一頁就會消失，需要的話請先自行複製。'));
+        box.appendChild(item);
+      });
+      if (!canAsk) return;
+      if (state === 'error') {
+        box.appendChild(el('div', 'notice warn', '這次沒有取得 AI 合參：' + error));
+        if (errorChartDropped) box.appendChild(el('p', 'fine', CHART_DROPPED));
+      }
+      box.appendChild(el('p', 'fine', T.synthesisNote));
+      box.appendChild(el('p', 'fine', GG.CONFIG.aiSynthesisConsent || GG.CONFIG.aiConsent));
+      const actions = el('div', 'actions');
+      const label = state === 'loading' ? '合參中…' : state === 'error' ? '重試' : items.length ? '再合參一次' : '請 AI 合參';
+      const b = el('button', 'primary', label);
+      b.type = 'button'; b.id = 'syn-go';
+      if (state === 'loading') { b.disabled = true; b.setAttribute('aria-busy', 'true'); }
+      b.onclick = ask;
+      actions.appendChild(b);
+      box.appendChild(actions);
+      const live = el('p', 'sr-only', state === 'loading' ? '合參中' : state === 'error' ? '這次沒有取得 AI 合參' : '');
+      live.setAttribute('role', 'status');
+      box.appendChild(live);
+    }
+    async function ask() {
+      if (state === 'loading') return;
+      state = 'loading'; draw();
+      const res = await GG.ai.synthesize(s, recs);
+      if (res.ok) {
+        const entry = { at: new Date().toISOString(), model: res.model, text: res.text };
+        const saved = sessions.addSynthesis(s.id, entry);
+        if (!saved.ok) entry.unsaved = saved.error === 'not found' ? '這一席沒有存在這台裝置' : saved.error;
+        if (res.chartDropped) entry.chartDropped = true; // 只在這次畫面顯示，不存進紀錄
+        items.push(entry);
+        state = 'idle';
+      } else {
+        state = 'error'; error = res.error; errorChartDropped = !!res.chartDropped;
+      }
+      if (v === view) draw();
+    }
+    draw();
+  }
+
+  // 刪除席：先確認刪席，再問要不要一併刪除其中各占（只刪 sessionId 指向這一席的紀錄）。
+  function deleteSession(s, after) {
+    const T = H();
+    if (!confirm(T.deleteSession)) return;
+    const own = s.readingIds.filter(rid => { const r = store.get(rid); return r && r.sessionId === s.id; });
+    const alsoReadings = own.length ? confirm(T.deleteSessionReadings(own.length)) : false;
+    const res = sessions.remove(s.id);
+    if (!res.ok) { alert('沒有刪除成功：' + storeErrText(res.error)); return; }
+    if (alsoReadings) {
+      const bad = own.filter(rid => !store.remove(rid).ok).length;
+      if (bad) alert('席已刪除，但有 ' + bad + ' 筆問事紀錄沒有刪除成功。');
+    }
+    after();
+  }
+
+  // 紀錄頁：單一卜卦與席並列（依時間新到舊）；席內各占不另列，從席的總結頁進入。同一問題文字的席相連顯示。
   function showHistory() {
     const list = store.list();
-    const rows = list.map(r => {
+    const ss = sessions ? sessions.list() : [];
+    const inSeat = new Set();
+    ss.forEach(s => (Array.isArray(s.readingIds) ? s.readingIds : []).forEach(id => inSeat.add(id)));
+    const loose = list.filter(r => !inSeat.has(r.id));
+    const readingRow = r => {
       let gua;
       try {
         const P = GG.hex.byNumber(r.primaryHex), C = r.changedHex ? GG.hex.byNumber(r.changedHex) : null;
@@ -793,16 +1162,45 @@
       try { how = '・' + methodLabel(r); } catch (e) { how = ''; }
       return `<li><button type="button" class="row" data-id="${esc(r.id)}"><span class="when">${esc(fmt(r.castAt) + how)}</span>
         <span class="hq">${esc(r.question)}</span><span class="gua">${gua}${last ? `<span class="tag">${esc(OUTCOME[last.outcome])}</span>` : ''}</span></button></li>`;
-    }).join('');
+    };
+    const sessionRow = s => {
+      const pm = Array.isArray(s.plannedMethods) ? s.plannedMethods : [];
+      const n = (s.readingIds || []).length;
+      const tag = s.status === 'complete' ? '<span class="tag">已占完</span>' : `<span class="tag warn">未完成 ${n}／${pm.length}</span>`;
+      return `<li><button type="button" class="row srow" data-sid="${esc(s.id)}"><span class="when">${esc(fmt(s.createdAt))}・多法合參</span>
+        <span class="hq">${esc(s.question)}</span><span class="gua">${esc(pm.map(p => methodName(p.id)).join('＋'))}${tag}</span></button></li>`;
+    };
+    // 同一問題文字的席歸成一組，排在該組最新一席的位置。
+    const groups = [];
+    ss.forEach(s => {
+      const key = String(s.question || '').trim();
+      const g = groups.find(x => x.key === key);
+      if (g) g.items.push(s); else groups.push({ key, items: [s], t: String(s.createdAt) });
+    });
+    const entries = loose.map(r => ({ t: String(r.castAt), html: readingRow(r) }))
+      .concat(groups.map(g => ({
+        t: g.t,
+        html: g.items.length > 1 && GG.HESHEN_TEXT
+          ? `<li class="hgroup"><p class="fine hgroup-cap">${esc(H().sameQuestion(g.items.length))}</p><ul class="hist">${g.items.map(sessionRow).join('')}</ul></li>`
+          : g.items.map(sessionRow).join('')
+      })))
+      .sort((a, b) => b.t.localeCompare(a.t));
+    const any = list.length || ss.length;
     render(`${backLink()}${head('卜易 · 紀錄', '我的問事紀錄')}
-      ${list.length ? '<ul class="hist">' + rows + '</ul>' : '<p class="fine">還沒有紀錄。</p>'}
-      <div class="actions"><button type="button" id="export" ${list.length ? '' : 'disabled'}>匯出 JSON</button>
-        <button type="button" class="danger" id="clear" ${list.length ? '' : 'disabled'}>全部刪除</button></div>
+      ${resumeHTML()}
+      ${entries.length ? '<ul class="hist">' + entries.map(x => x.html).join('') + '</ul>' : '<p class="fine">還沒有紀錄。</p>'}
+      <div class="actions"><button type="button" id="export" ${any ? '' : 'disabled'}>匯出 JSON</button>
+        <button type="button" class="danger" id="clear" ${any ? '' : 'disabled'}>全部刪除</button></div>
       <p class="fine">紀錄只存在這台裝置的瀏覽器裡，不會上傳。清除瀏覽器資料就會消失，建議定期匯出。</p>`);
     by('back').onclick = showHome;
-    $app.querySelectorAll('.row').forEach(b => b.onclick = () => showReading(b.dataset.id));
+    bindResume();
+    $app.querySelectorAll('.row[data-id]').forEach(b => { b.onclick = () => showReading(b.dataset.id); });
+    $app.querySelectorAll('.row[data-sid]').forEach(b => { b.onclick = () => showSession(b.dataset.sid); });
     by('export').onclick = () => {
-      const blob = new Blob([store.exportJSON()], { type: 'application/json' });
+      // 沿用問事的匯出格式（readings 不變），再加上 sessions。
+      const out = JSON.parse(store.exportJSON());
+      out.sessions = sessions ? JSON.parse(sessions.exportJSON()).sessions : [];
+      const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = 'guanguan-' + new Date().toISOString().slice(0, 10) + '.json';
@@ -810,9 +1208,10 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     };
     by('clear').onclick = () => {
-      if (confirm('確定刪除全部 ' + list.length + ' 筆紀錄？刪除後無法復原。')) {
+      if (confirm('確定刪除全部 ' + list.length + ' 筆問事紀錄' + (ss.length ? '與 ' + ss.length + ' 個席' : '') + '？刪除後無法復原。')) {
         const res = store.clear();
-        if (res.ok) showHistory(); else alert('沒有刪除成功：' + res.error);
+        const bad = ss.filter(s => !sessions.remove(s.id).ok).length;
+        if (res.ok && !bad) showHistory(); else alert('沒有全部刪除成功：' + (res.ok ? bad + ' 個席沒有刪除' : res.error));
       }
     };
   }
