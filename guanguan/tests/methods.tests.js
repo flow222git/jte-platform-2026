@@ -157,6 +157,10 @@ T.suite('methods', async () => {
     T.eq(Q.matchQuestion, '與你手上的籤詩一致嗎？');
     T.eq(Q.unconfirmed, '未確認');
     T.eq(Q.beforeSession, '求籤時間早於開席');
+    T.eq(Q.drawCount(1), '抽 1 次即得聖筊', '一次就聖筊');
+    T.eq(Q.drawCount(3), '抽了 3 次才得聖筊');
+    T.eq(Q.cardUnconfirmed, '使用者提供原文・未確認');
+    T.eq(Q.synthesisPending, '這一席含擲筊或籤詩，AI 合參待服務更新後開放。');
     ['verified', 'disputed', 'pending'].forEach(k => T.ok(typeof Q.status[k] === 'string' && Q.status[k].length > 0, k));
   });
 

@@ -35,7 +35,8 @@
         if (!GG.session.next(s)) s.status = 'complete';
         return save(l);
       },
-      // 起卦開始紀錄：六爻第一爻顯示時追加一筆，只增不減；只接受 next() 指定的方法，席完成後不再接受。
+      // 起卦開始紀錄：六爻第一爻顯示時、席內每次求籤時追加一筆，只增不減；只接受 next() 指定的方法，席完成後不再接受。
+      // 選填 number（求籤抽到的籤號）：1–60 的整數才存；其他值丟棄，但這一筆照記（次數不能因格式問題少算）。
       addCastStart(sessionId, entry) {
         const e = entry || {};
         const l = load();
@@ -46,6 +47,7 @@
         if (!nx || s.status === 'complete') return { ok: false, error: 'complete' };
         if (nx.id !== e.methodId) return { ok: false, error: 'wrong method' };
         const item = { methodId: nx.id, at: e.at || new Date().toISOString() };
+        if (Number.isInteger(e.number) && e.number >= 1 && e.number <= 60) item.number = e.number;
         s.castStarts = (Array.isArray(s.castStarts) ? s.castStarts : []).concat([item]);
         return save(l);
       },

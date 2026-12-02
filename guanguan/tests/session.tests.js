@@ -113,6 +113,22 @@ T.suite('session', async () => {
     T.eq(st.addCastStart(a.id, { methodId: 'meihua' }).error, 'complete', '席完成');
     T.eq(st.get(a.id).castStarts.length, 2, '完成後沒有新增');
   });
+  await T.check('addCastStart 選填 number：1–60 整數照存；不帶照舊只存 methodId 與 at；其他值丟棄、仍記這一筆', () => {
+    const { st } = mk();
+    const q = GG.session.create({ question: '測試：席內求籤', timezone: 'Asia/Taipei', plannedMethods: [{ id: 'qian', castOption: 'online' }] });
+    T.ok(st.add(q).ok);
+    T.ok(st.addCastStart(q.id, { methodId: 'qian', at: '2026-12-02T03:00:00.000Z', number: 33 }).ok);
+    T.ok(st.addCastStart(q.id, { methodId: 'qian', at: '2026-12-02T03:01:00.000Z' }).ok);
+    T.ok(st.addCastStart(q.id, { methodId: 'qian', at: '2026-12-02T03:02:00.000Z', number: 60 }).ok);
+    T.ok(st.addCastStart(q.id, { methodId: 'qian', at: '2026-12-02T03:03:00.000Z', number: 1 }).ok);
+    [0, 61, 1.5, '7', null, NaN, -3].forEach(n => T.ok(st.addCastStart(q.id, { methodId: 'qian', at: 'x', number: n }).ok, '無效 number 仍記一筆：' + n));
+    const cs = st.get(q.id).castStarts;
+    T.deepEq(cs[0], { methodId: 'qian', at: '2026-12-02T03:00:00.000Z', number: 33 });
+    T.deepEq(cs[1], { methodId: 'qian', at: '2026-12-02T03:01:00.000Z' }, '不帶 number 照舊');
+    T.eq(cs[2].number, 60); T.eq(cs[3].number, 1);
+    T.eq(cs.length, 11);
+    cs.slice(4).forEach(x => T.ok(!('number' in x), '無效 number 要丟棄：' + JSON.stringify(x)));
+  });
   await T.check('addSynthesis 不完整時拒絕、完整後只追加', () => {
     const { s: raw, st } = mk(); const s = mkSession(); st.add(s);
     st.attachReading(s.id, 'gg-1', 'liuyao');

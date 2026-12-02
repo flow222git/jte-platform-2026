@@ -61,7 +61,7 @@
       disputed: '詩文有異文，各本寫法不同',
       pending: '詩文只見底本，尚未對校'
     },
-    drawCount: n => '抽了 ' + n + ' 次才得聖筊',
+    drawCount: n => (n === 1 ? '抽 1 次即得聖筊' : '抽了 ' + n + ' 次才得聖筊'),
     // 席中含擲筊或籤、但 AI 服務尚未支援（CONFIG.aiNewMethods 不為 true）時，AI 合參的說明。
     synthesisPending: '這一席含擲筊或籤詩，AI 合參待服務更新後開放。',
     // ---- 以下為畫面一（單一卜卦）的求籤與實體籤畫面文案 ----
@@ -100,7 +100,19 @@
     userNote: '這段原文由你提供，本工具沒有比對，所以標為「未確認」；日後也不會被資料檔更正改寫。',
     aiTitle: 'AI 解籤',
     aiButton: '請 AI 解籤',
-    aiRedo: '再解一次'
+    aiRedo: '再解一次',
+    slipEyebrow: '籤詩',
+    drawNth: n => '第 ' + n + ' 次抽籤',
+    drawItem: (i, number, ganzhi, result) => '第 ' + i + ' 次：第 ' + number + ' 籤（' + ganzhi + '）・' + result,
+    precision: { exact: '精確', approx: '大約' },
+    // 揭曉前只用 typeof 確認籤詩資料檔在不在（不讀內容）；實體籤查版本時資料缺漏也要說清楚。
+    dataMissing: '籤詩資料沒有載入，現在不能求籤；請重新整理頁面後再試。',
+    dataMissingTemple: '籤詩資料沒有載入，無法顯示本工具的版本；請重新整理頁面後再試。',
+    // ---- 以下為畫面二（多法合參）的求籤文案 ----
+    seatDrawNote: '在多法合參裡，每次求籤抽到的籤號都會記進這一席；中途離開再回來，離開前抽過的次數也會計入總結。',
+    seatDrawsBefore: n => '這一種之前已抽過 ' + n + ' 次籤後中途離開；這次接著求籤，次數會一併計入總結。',
+    seatDrawTotal: (total, before) => '這一席共抽籤 ' + total + ' 次' + (before ? '（含中途離開前的 ' + before + ' 次）' : '') + '。',
+    cardUnconfirmed: '使用者提供原文・未確認'
   };
 
   // 擲筊畫面（畫面一）的文案。結果名稱、筊面、意義與機率說明在 GG.JIAOBEI（data/jiaobei.js）。
@@ -118,8 +130,19 @@
     pickLegend: '你擲出的結果',
     faceName: { flat: '平面', round: '凸面', blank: '未擲' },
     frame: '以下照錄傳統對這個結果的說法，是一個參考角度，不是必然結果。',
-    noRetoss: '一問一筊，結果照實記下，不重擲。'
+    noRetoss: '一問一筊，結果照實記下，不重擲。',
+    resultEyebrow: '結果'
   };
+
+  // 擲筊與求籤共用的畫面文案（靜心頁、存檔失敗），兩邊各掛一份同值的鍵，畫面照各自的物件取。
+  const JQ_SHARED = {
+    calmEyebrow: '靜心',
+    calmTitle: '先靜下來，想著你的問題',
+    calmHint: '把心定下，將想問的事在心裡想清楚。占問貴在誠，問題越具體，越能對照。',
+    saveFail: '這次沒有存下來：'
+  };
+  Object.assign(GG.QIAN_TEXT, JQ_SHARED);
+  Object.assign(GG.JIAOBEI_TEXT, JQ_SHARED);
 
   GG.CAST_ODDS_NOTE = '銅錢與蓍草的機率不同：銅錢法老陰、老陽各 1/8，少陽、少陰各 3/8；大衍筮法傳統的機率則是老陰 1/16、少陽 5/16、少陰 7/16、老陽 3/16。' +
     '兩者出現動爻的總比例同為 1/4，但銅錢的陰陽對稱，蓍草的老陽多於老陰、少陰多於少陽，所以同一個問題換工具，各爻的分布本來就不同。這是起卦工具的差異，不是哪一種比較靈。';
