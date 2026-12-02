@@ -625,6 +625,18 @@ T.suite('ai', async () => {
     return ggValidateQianFacts(p.facts);
   }
 
+  // 梅花易數單卦解讀請求 { mode:'meihua', question, facts, riskFlags }；facts 與合參的梅花事實相同；回傳錯誤字串或 null。
+  function ggValidateMeihua(p) {
+    const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+    const onlyKeys = (o, keys) => Object.keys(o).every((k) => keys.includes(k));
+    if (!isObj(p) || !onlyKeys(p, ['mode', 'question', 'facts', 'riskFlags'])) return '請求格式不對。';
+    if (p.mode !== 'meihua') return '模式不對。';
+    if (typeof p.question !== 'string' || !p.question.trim() || p.question.trim().length > 300) return '問題請寫 1 到 300 字。';
+    const fl = p.riskFlags;
+    if (!Array.isArray(fl) || fl.length > 20 || !fl.every((s) => ggIsStr(s, 1, 10))) return '風險標記不對。';
+    return ggValidateMeihuaFacts(p.facts);
+  }
+
   // 拍照辨籤請求 { mode:'slipPhoto', image:{ mediaType:'image/jpeg', data:<base64> }, ocrSchema?:2 }；回傳錯誤字串或 null。
   // ocrSchema 選填、只能是 2（回 12 鍵辨識稿）；省略時回原 8 鍵（線上 v=3c1 前端）。
   // base64 只含 A–Z a–z 0–9 + / 與結尾最多兩個 =、長度是 4 的倍數；解碼後大小用公式算（長度÷4×3−結尾 = 個數），不實際解碼。
@@ -1008,6 +1020,18 @@ T.suite('ai', async () => {
     T.eq(f.ganzhi, '己巳'); T.eq(ggValidateQianFacts(f), null);
   });
 
+  await T.check('ggValidateMeihua：梅花單卦解讀請求（facts 即 aiFacts）通過；壞請求擋下', () => {
+    const base = { mode: 'meihua', question: '這件事怎麼看', facts: GG.methods.aiFacts(mkMeihua({ method: 'numbers', numbers: [3, 5] })), riskFlags: [] };
+    T.eq(ggValidateMeihua(clone(base)), null, String(ggValidateMeihua(clone(base))));
+    const t = clone(base); t.facts = GG.methods.aiFacts(mkMeihua({ method: 'time' }));
+    T.eq(ggValidateMeihua(t), null, '時間起卦也通過');
+    const bad = [
+      p => { p.extra = 1; }, p => { p.mode = 'qian'; }, p => { p.question = ' '; }, p => { p.question = '問'.repeat(301); },
+      p => { p.riskFlags = [''] ; }, p => { delete p.facts; }, p => { p.facts.method = 'liuyao'; }, p => { p.facts.movingLine = 0; },
+      p => { p.facts.relation = p.facts.relation === '比和' ? '用生體' : '比和'; }
+    ];
+    bad.forEach((f, i) => { const p = clone(base); f(p); T.ok(ggValidateMeihua(p) !== null, '第 ' + i + ' 種應被擋'); });
+  });
   await T.check('ggValidateQian／ggValidateQianFacts 擋下壞請求', () => {
     const base = JSON.stringify(GG.ai.buildQianRequest(qOnline()));
     const userBase = JSON.stringify(GG.ai.buildQianRequest(qTempleUser()));
