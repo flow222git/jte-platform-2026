@@ -23,8 +23,8 @@
     aiSendNajia: true,
     aiConsent: '按下後，會把你的問題、這一卦的卦象、經文與六爻排盤送到練息場的 AI 服務（經 Cloudflare 轉給 Anthropic 的 Claude）產生解讀。紀錄本身仍只存在這台裝置。',
     // 多法合參的 AI 功能（3a）：Worker 新增 suggest／synthesis 模式並部署前一律不送。
-    aiSuggest: false,
-    aiSynthesis: false,
+    aiSuggest: true,
+    aiSynthesis: true,
     aiSuggestConsent: '按下「請 AI 建議」後，會在起卦前把你寫下的問題送到練息場的 AI 服務（經 Cloudflare 轉給 Anthropic 的 Claude），只送問題與方法清單，不按就不送。紀錄本身仍只存在這台裝置。',
     aiSynthesisConsent: '按下「請 AI 合參」後，會把這一席的問題、各方法的卦象、經文、排盤事實與每一占的起卦時間送到練息場的 AI 服務（經 Cloudflare 轉給 Anthropic 的 Claude）產生合參詮釋。紀錄本身仍只存在這台裝置。',
     aiLabel: 'AI 詮釋，非經文、非預言；以傳統框架提供參考'

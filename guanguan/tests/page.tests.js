@@ -1,7 +1,7 @@
 // 首頁 index.html 的發版檢查：本機 script 與樣式表都要帶同一個 ?v= 版本號，避免瀏覽器快取到新舊混搭的檔案。
 // 注意：這個測試檔用的是真實同源 localStorage（會建立並清掉測試資料），請在乾淨的瀏覽器設定檔（無個人資料）下執行。
 T.suite('page', async () => {
-  const VERSION = '3a1';
+  const VERSION = '3a2';
   const localRefs = async () => {
     const html = await (await fetch('../index.html', { cache: 'no-store' })).text();
     const refs = [];
@@ -61,11 +61,12 @@ T.suite('page', async () => {
       T.ok(q(f, '#enter-multi') && /多法合參/.test(q(f, '#enter-multi').textContent), '沒有多法合參入口');
     } finally { f.remove(); }
   });
-  await T.check('多法合參問題頁：列出方法；aiSuggest 為 false 時不顯示「請 AI 建議」', async () => {
+  await T.check('多法合參問題頁：列出方法；設定檔 aiSuggest 已開；關閉時不顯示「請 AI 建議」', async () => {
     const f = await openApp();
     try {
       const W = f.contentWindow;
-      T.eq(W.GG.CONFIG.aiSuggest, false, '設定檔的 aiSuggest 應為 false');
+      T.eq(W.GG.CONFIG.aiSuggest, true, '設定檔的 aiSuggest 應為 true（Worker 已上線）');
+      W.GG.CONFIG.aiSuggest = false; // 只改 iframe 內的記憶體，檢查關閉時的畫面
       q(f, '#enter-multi').click();
       const rows = W.document.querySelectorAll('.hs-method');
       T.eq(rows.length, W.GG.METHODS.filter(m => m.status === 'live').length, '方法清單筆數');
@@ -76,7 +77,7 @@ T.suite('page', async () => {
       T.ok(q(f, '#ai-suggest'), 'aiSuggest 為 true 時應出現建議按鈕');
     } finally { f.remove(); }
   });
-  await T.check('合參總結頁：aiSynthesis 為 false 時不顯示 AI 合參按鈕；未完成的席出現在首頁', async () => {
+  await T.check('合參總結頁：設定檔 aiSynthesis 已開；關閉時不顯示 AI 合參按鈕；未完成的席出現在首頁', async () => {
     const f = await openApp();
     const W = f.contentWindow, GG = W.GG;
     const rs = GG.store.create(), ss = GG.sessionStore.create();
@@ -90,7 +91,8 @@ T.suite('page', async () => {
       ids.r = r.id;
       T.ok(rs.add(r).ok && ss.add(done).ok && ss.add(open).ok, '測試資料沒有存入');
       T.ok(ss.attachReading(done.id, r.id, 'meihua').ok, 'attachReading 失敗');
-      T.eq(GG.CONFIG.aiSynthesis, false, '設定檔的 aiSynthesis 應為 false');
+      T.eq(GG.CONFIG.aiSynthesis, true, '設定檔的 aiSynthesis 應為 true（Worker 已上線）');
+      GG.CONFIG.aiSynthesis = false; // 只改 iframe 內的記憶體，檢查關閉時的畫面
       q(f, '#logo').click();
       T.ok(q(f, '[data-resume="' + open.id + '"]'), '首頁沒有未完成的席');
       T.ok(!q(f, '[data-resume="' + done.id + '"]'), '已完成的席不該出現在未完成清單');

@@ -522,8 +522,8 @@ T.suite('ai', async () => {
     try { return await fn(); } finally { GG.CONFIG[name] = prev; }
   };
 
-  await T.check('config：aiSuggest／aiSynthesis 預設關閉；aiSuggestConsent 說明問題在起卦前送出', () => {
-    T.eq(GG.CONFIG.aiSuggest, false); T.eq(GG.CONFIG.aiSynthesis, false);
+  await T.check('config：aiSuggest／aiSynthesis 已開啟（Worker 已上線）；aiSuggestConsent 說明問題在起卦前送出', () => {
+    T.eq(GG.CONFIG.aiSuggest, true); T.eq(GG.CONFIG.aiSynthesis, true);
     const t = GG.CONFIG.aiSuggestConsent;
     T.ok(typeof t === 'string' && /問題/.test(t) && /起卦前/.test(t) && /按下/.test(t) && /這台裝置/.test(t));
     T.ok(!/[,;:?!]/.test(t), '全形標點');
@@ -541,7 +541,7 @@ T.suite('ai', async () => {
   });
   await T.check('suggest：旗標關閉時不送出', async () => {
     let n = 0;
-    const res = await GG.ai.suggest('要不要換工作？', () => { n += 1; return resp(200, {}); });
+    const res = await withFlag('aiSuggest', false, () => GG.ai.suggest('要不要換工作？', () => { n += 1; return resp(200, {}); }));
     T.eq(n, 0); T.eq(res.ok, false); T.ok(res.error.length > 0);
   });
   await T.check('suggest：空問題不送出', async () => {
@@ -646,7 +646,7 @@ T.suite('ai', async () => {
     const done = mkSession([{ id: 'liuyao', castOption: 'coins' }]);
     let n = 0;
     const f = () => { n += 1; return resp(200, { reading: 'x', model: 'm' }); };
-    let res = await GG.ai.synthesize(done, [a], f);
+    let res = await withFlag('aiSynthesis', false, () => GG.ai.synthesize(done, [a], f));
     T.eq(res.ok, false); T.eq(n, 0, '旗標關閉');
     await withFlag('aiSynthesis', true, async () => {
       res = await GG.ai.synthesize(mkSession(done.plannedMethods, 'open'), [a], f);
