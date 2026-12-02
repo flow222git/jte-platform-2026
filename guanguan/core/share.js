@@ -18,11 +18,45 @@
     const s = out.join('');
     return s || null;
   }
+  // 依【小標】切段：回 { 小標: 內文行[] }（空行保留為 ''，供分段）。
+  function sectionsOf(text) {
+    const out = {};
+    let cur = null;
+    String(text).replace(/\r\n?/g, '\n').split('\n').forEach(l => {
+      const t = l.trim();
+      if (HEAD.test(t)) { cur = t.slice(1, -1); out[cur] = []; }
+      else if (cur) out[cur].push(t);
+    });
+    return out;
+  }
+  // 合參圖卡的 AI 三段：綜合結論（【一句定錨】）、各方法（【各體系觀點】每段「方法名：…」）、結論建議（【結論與建議】）。
+  // 舊版合參沒有【結論與建議】或讀不到「方法名：」段落時回 null，圖卡改用只有綜合結論的版面。
+  function synthesisParts(text) {
+    if (typeof text !== 'string') return null;
+    const sec = sectionsOf(text), S = GG.SHARE_TEXT;
+    const key = aiKey(text);
+    const advice = (sec['結論與建議'] || []).filter(Boolean).join('');
+    const methods = [];
+    (sec['各體系觀點'] || []).forEach(l => {
+      if (!l) return;
+      const m = l.match(/^([^：:，。]{1,12})[：:](.+)$/);
+      if (m) methods.push({ label: m[1].trim(), text: m[2].trim() });
+      else if (methods.length) methods[methods.length - 1].text += l;
+    });
+    if (!key || !advice || !methods.length) return null;
+    return [{ label: S.aiSummary, text: key }].concat(methods, [{ label: S.aiAdvice, text: advice }]);
+  }
   // 最新一則有【一句定錨】的 AI 文字。
   function latestKey(list) {
     const xs = (Array.isArray(list) ? list : []).filter(x => x && typeof x.text === 'string');
     for (let i = xs.length - 1; i >= 0; i--) { const k = aiKey(xs[i].text); if (k) return k; }
     return null;
+  }
+
+  // 最新一則合參的三段；最新一則是舊格式就回 null（不往前找，避免拿到過期的建議）。
+  function latestParts(list) {
+    const xs = (Array.isArray(list) ? list : []).filter(x => x && typeof x.text === 'string' && x.text.trim());
+    return xs.length ? synthesisParts(xs[xs.length - 1].text) : null;
   }
 
   function dateOf(iso) {
@@ -117,9 +151,10 @@
       question: questionOf(s.question, show), questionShown: show,
       plain: rows,
       aiKey: latestKey(s.synthesis),
+      aiParts: latestParts(s.synthesis),
       footer: footer()
     };
   }
 
-  GG.share = { aiKey, cardData, sessionCardData, fileName };
+  GG.share = { aiKey, synthesisParts, cardData, sessionCardData, fileName };
 })();
