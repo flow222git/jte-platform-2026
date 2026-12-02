@@ -174,4 +174,34 @@ T.suite('store', async () => {
     T.eq(res.ok, false); T.ok(/停止寫入/.test(res.error), res.error);
     T.eq(s.getItem('k'), raw, '原檔不動');
   });
+  // 3c：實體籤紀錄的 slip.photo（辨識稿）原樣保存、匯出；沒有 photo 的舊籤紀錄照常讀取
+  const qianRd = (id, photo) => {
+    const r = { id, castAt: '2026-12-01T03:05:00.000Z', method: 'qian', castMethod: 'manual', question: 'q' + id, followups: [],
+      slip: { tradition: '60jiazi', version: 'std-60', slipId: 60, textSource: 'user', textSnapshot: null, userText: '廟裡的詩', temple: '龍山寺' } };
+    if (photo) r.slip.photo = photo;
+    return r;
+  };
+  const PHOTO = { recognizedAt: '2026-12-01T03:04:30.000Z', matchKind: 'conflict',
+    ocr: { readable: true, slipNumber: 60, ganzhi: null, lines: ['第一句', '□□□'], traditionLabel: null, temple: '龍山寺', deity: null, unclear: ['第二列'] } };
+  await T.check('slip.photo：add/get 與 exportJSON 完整保留辨識稿', () => {
+    const { s, st } = mk();
+    T.ok(st.add(qianRd('p', JSON.parse(JSON.stringify(PHOTO)))).ok);
+    T.deepEq(st.get('p').slip.photo, PHOTO);
+    T.deepEq(JSON.parse(s.getItem('k'))[0].slip.photo, PHOTO, '存檔原樣');
+    const o = JSON.parse(st.exportJSON());
+    T.deepEq(o.readings[0], qianRd('p', PHOTO), '匯出整筆原樣（含 photo）');
+    const { st: st2 } = mk();
+    T.ok(st2.add(o.readings[0]).ok, '匯出的紀錄可再存回');
+    T.deepEq(st2.get('p').slip.photo, PHOTO);
+  });
+  await T.check('slip.photo：沒有 photo 的舊籤紀錄照常 add/list/get/export', () => {
+    const { st } = mk();
+    T.ok(st.add(qianRd('old')).ok); T.ok(st.add(qianRd('new', PHOTO)).ok);
+    T.eq(st.list().length, 2);
+    T.ok(!('photo' in st.get('old').slip));
+    T.deepEq(st.get('old'), qianRd('old'));
+    const o = JSON.parse(st.exportJSON());
+    T.ok(!('photo' in o.readings.find(r => r.id === 'old').slip));
+    T.deepEq(o.readings.find(r => r.id === 'new').slip.photo, PHOTO);
+  });
 });

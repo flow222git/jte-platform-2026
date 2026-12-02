@@ -33,6 +33,37 @@
     aiQianConsent: '按下後，會把你的問題與這一支籤的籤詩（包括你自己貼上的原文）送到練息場的 AI 服務（經 Cloudflare 轉給 Anthropic 的 Claude）產生解讀。紀錄本身仍只存在這台裝置。',
     aiSuggestConsent: '按下「請 AI 建議」後，會在起卦前把你寫下的問題送到練息場的 AI 服務（經 Cloudflare 轉給 Anthropic 的 Claude），只送問題與方法清單，不按就不送。紀錄本身仍只存在這台裝置。',
     aiSynthesisConsent: '按下「請 AI 合參」後，會把這一席的問題、各方法的卦象、經文、排盤事實、籤詩與擲筊結果，以及每一占的起卦時間送到練息場的 AI 服務（經 Cloudflare 轉給 Anthropic 的 Claude）產生合參詮釋。紀錄本身仍只存在這台裝置。',
+    // 拍照辨籤（3c，mode:'slipPhoto'）。Worker 部署、真模型驗收通過後才改 true；關閉時不出現「拍照辨識」按鈕。
+    aiSlipPhoto: true,
+    aiSlipPhotoConsent: '按下『送出辨識』後，這張照片會經 Cloudflare 送到 Anthropic 的 Claude 辨識籤紙上的字。照片在送出前已縮小並移除拍攝資訊（含位置），本工具不保存照片；照片中若有人臉或其他個人資料，請先避開再拍。',
     aiLabel: 'AI 詮釋，非經文、非預言；以傳統框架提供參考'
+  };
+  // 裝飾圖案（使用者提供，webp，360px 內）：檔名與原始像素尺寸。顯示大小由 guanguan.css 的 class 控制。
+  // v 與 index.html 的 ?v= 發版號一致（page.tests.js 核對）。
+  GG.ICONS = {
+    v: '3c1',
+    eye: { file: 'eye.webp', w: 359, h: 360 },
+    mountainPath: { file: 'mountain-path.webp', w: 360, h: 338 },
+    qianCoins: { file: 'qian-coins.webp', w: 360, h: 355 },
+    moon: { file: 'moon.webp', w: 350, h: 360 },
+    guaCard: { file: 'gua-card.webp', w: 342, h: 360 },
+    // 方法圖示（鍵名寫在 GG.METHODS[].icon）與各畫面標頭。
+    jiaobei: { file: 'jiaobei.webp', w: 360, h: 357 },
+    plum: { file: 'plum.webp', w: 356, h: 360 },
+    yarrow: { file: 'yarrow.webp', w: 357, h: 360 },
+    qianSlip: { file: 'qian-slip.webp', w: 359, h: 360 },
+    // 擲筊三種結果（鍵名寫在 GG.JIAOBEI.results[].icon），放在結果文字旁。
+    jiaobeiSheng: { file: 'jiaobei-sheng.webp', w: 240, h: 81 },
+    jiaobeiYin: { file: 'jiaobei-yin.webp', w: 240, h: 76 },
+    jiaobeiXiao: { file: 'jiaobei-xiao.webp', w: 240, h: 72 },
+    journal: { file: 'journal.webp', w: 359, h: 360 },
+    heshen: { file: 'heshen.webp', w: 346, h: 360 },
+    // AI 解讀／解籤／合參／建議按鈕裡的小圖。
+    aiCompanion: { file: 'ai-companion.webp', w: 354, h: 360 },
+    // 錯誤、讀不到字、AI 失敗等狀態訊息旁的小圖。
+    cloudSun: { file: 'cloud-sun.webp', w: 359, h: 360 },
+    // 拍照辨識按鈕的圖示（app.js 用 iconHTML('camera', 'ic-camera')）。
+    camera: { file: 'phone-scan.webp', w: 360, h: 360 }
+    // eye-simple.webp 為備用圖檔，目前沒有使用。
   };
 })();

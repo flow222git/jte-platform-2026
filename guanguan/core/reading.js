@@ -143,8 +143,9 @@
     if (v !== 'exact' && v !== 'approx') throw new Error('timePrecision 只能是 exact 或 approx');
     return v;
   }
+  const isIsoTime = v => typeof v === 'string' && ISO_RE.test(v) && !Number.isNaN(Date.parse(v));
   function checkTime(castAt, timezone) {
-    if (typeof castAt !== 'string' || !ISO_RE.test(castAt) || Number.isNaN(Date.parse(castAt))) throw new Error('castAt 必須是可解析的 ISO 時間字串');
+    if (!isIsoTime(castAt)) throw new Error('castAt 必須是可解析的 ISO 時間字串');
     if (typeof timezone !== 'string' || !timezone.trim()) throw new Error('timezone 必須是非空字串');
   }
   function createJiaobei(input) {
@@ -176,6 +177,7 @@
   // 線上：qian = { mode:'online', draws }，draws 來自 GG.qian.process().draws，最後一筆必為聖筊、之前每筆都不是聖筊。
   // 實體：qian = { mode:'temple', tradition:'60jiazi'|null, slipId?, matches, userText?, temple? }。
   //   matches true 用資料檔快照（canonical）；matches false 或其他籤系（tradition null）存使用者自貼原文（user）。
+  //   選填 photo = { recognizedAt, ocr, matchKind }：走過拍照辨識才有（3c），只在實體籤允許，存進 slip.photo。
   // 快照是深拷貝，日後資料檔更正不改舊紀錄。
   const QIAN_TRADITION = GG.qian.TRADITION, QIAN_VERSION = GG.qian.VERSION, USER_TEXT_MAX = 400;
   function slipNumber(n) {
@@ -208,6 +210,19 @@
     const slipId = draws[draws.length - 1].number;
     return { tradition: QIAN_TRADITION, version: QIAN_VERSION, slipId, textSource: 'canonical', textSnapshot: canonicalSnapshot(slipId), draws };
   }
+  // 辨識稿：鍵剛好三個；recognizedAt 與 castAt 同一套 ISO 檢查；ocr 過 GG.photo.checkOcr；matchKind 五選一。深拷貝後存。
+  const MATCH_KINDS = ['consistent', 'conflict', 'poemMatch', 'other', 'unreadable'];
+  const PHOTO_KEYS = ['recognizedAt', 'ocr', 'matchKind'];
+  function photoOf(p) {
+    if (!p || typeof p !== 'object' || Array.isArray(p)) throw new Error('辨識紀錄格式不對');
+    const keys = Object.keys(p);
+    if (keys.length !== PHOTO_KEYS.length || !PHOTO_KEYS.every(k => keys.indexOf(k) >= 0)) throw new Error('辨識紀錄格式不對');
+    if (!isIsoTime(p.recognizedAt)) throw new Error('辨識時間必須是可解析的 ISO 時間字串');
+    const err = GG.photo.checkOcr(p.ocr);
+    if (err !== null) throw new Error(err);
+    if (MATCH_KINDS.indexOf(p.matchKind) < 0) throw new Error('比對結果只能是 ' + MATCH_KINDS.join('、'));
+    return { recognizedAt: p.recognizedAt, ocr: JSON.parse(JSON.stringify(p.ocr)), matchKind: p.matchKind };
+  }
   function templeSlip(q) {
     let slip;
     if (q.tradition === QIAN_TRADITION) {
@@ -227,6 +242,7 @@
     }
     const temple = typeof q.temple === 'string' ? q.temple.trim() : '';
     if (temple) slip.temple = temple;
+    if (q.photo != null) slip.photo = photoOf(q.photo);
     return slip;
   }
   function createQian(input) {
@@ -236,7 +252,10 @@
     const q = input.qian;
     if (!q || typeof q !== 'object') throw new Error('缺少求籤內容');
     let castMethod, slip;
-    if (q.mode === 'online') { castMethod = 'crypto'; slip = onlineSlip(q); }
+    if (q.mode === 'online') {
+      if (q.photo != null) throw new Error('線上求籤沒有拍照辨識');
+      castMethod = 'crypto'; slip = onlineSlip(q);
+    }
     else if (q.mode === 'temple') { castMethod = 'manual'; slip = templeSlip(q); }
     else throw new Error('求籤方式只能是 online 或 temple');
     if (input.castMethod !== undefined && input.castMethod !== castMethod) {

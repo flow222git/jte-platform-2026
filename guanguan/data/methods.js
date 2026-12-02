@@ -4,7 +4,7 @@
   const GG = window.GG = window.GG || {};
   GG.METHODS = [
     {
-      id: 'liuyao', name: '六爻', family: '周易',
+      id: 'liuyao', name: '六爻', family: '周易', icon: 'yarrow',
       goodFor: [
         '看一件事的來龍去脈：本卦是現況，之卦是走向，動爻標出變動的位置。',
         '起卦後可依納甲排出六親、世應與空亡，把一件事拆成幾個角色來看。'
@@ -13,7 +13,7 @@
       status: 'live'
     },
     {
-      id: 'meihua', name: '梅花易數', family: '周易',
+      id: 'meihua', name: '梅花易數', family: '周易', icon: 'plum',
       goodFor: [
         '看「我」與「事」的相對位置：體卦為我、用卦為事，只看五行是生是克。',
         '不必擲錢，以起卦當下的時間或兩個數字取卦，一次起出本卦、互卦與變卦。'
@@ -22,7 +22,7 @@
       status: 'live'
     },
     {
-      id: 'jiaobei', name: '擲筊', family: '民間信仰',
+      id: 'jiaobei', name: '擲筊', family: '民間信仰', icon: 'jiaobei',
       goodFor: [
         '只回答可或不可：一問一筊，聖筊為允、陰筊為否、笑筊為不明。',
         '適合已經想清楚、能寫成是非題的問題。'
@@ -31,7 +31,7 @@
       status: 'live'
     },
     {
-      id: 'qian', name: '六十甲子籤', family: '籤詩',
+      id: 'qian', name: '六十甲子籤', family: '籤詩', icon: 'qianSlip',
       goodFor: [
         '以一首四句籤詩看一件事的處境；抽到後擲得一個聖筊才揭曉。',
         '詩文照錄並標出對校狀態，不附白話解說與吉凶等第。'
@@ -177,20 +177,125 @@
     noAi: 'AI 解讀目前只開放六爻，梅花易數的紀錄還不能請 AI 解讀。'
   };
 
-  // 首頁兩個入口（畫面一、畫面二）。
+  // 拍照辨籤（3c）的畫面文案。籤號只由前端確定性比對判定（core/photo.js），AI 只照抄籤紙文字；
+  // 辨識結果一律只預填，使用者確認才建立紀錄。notes 與 conflictFields 由 GG.photo.match 組成說明句。
+  GG.PHOTO_TEXT = {
+    buttons: { photo: '拍照辨識', rotate: '轉 90 度', send: '送出辨識', retake: '重拍', cancel: '取消',
+      agree: '我了解，選擇照片', again: '再拍一張' },
+    status: { processing: '處理照片中', recognizing: '辨識中，請稍候' },
+    // 畫面（ui-photo.js 與實體籤表單）的其餘文字。
+    fileLabel: '拍攝或選擇籤紙照片',
+    previewAlt: '籤紙照片預覽',
+    previewNote: '照片還沒送出。方向不對可以先轉正，確認後再按「送出辨識」。',
+    doneNote: '辨識完成，照片沒有保存。請看下方說明，對照籤紙確認後再按原本的按鈕建立紀錄。',
+    retakeTips: '重拍時讓籤紙填滿畫面、對準焦距，避開反光與陰影。',
+    // 辨識稿讀到的欄位摘要（籤號、干支、籤系、廟名、神明），沒讀到的不列。
+    read: o => {
+      const x = o || {};
+      const parts = [].concat(x.slipNumber ? ['第 ' + x.slipNumber + ' 籤'] : [], x.ganzhi ? [x.ganzhi] : [],
+        x.traditionLabel ? [x.traditionLabel] : [], x.temple ? [x.temple] : [], x.deity ? [x.deity] : []);
+      return '籤紙上讀到：' + (parts.length ? parts.join('、') : '沒有讀到籤號、干支或籤系');
+    },
+    unclear: '看不清的地方：',
+    sideTitle: n => '辨識稿與本工具版本第 ' + n + ' 籤並排',
+    sideOcr: '辨識稿',
+    sideCanon: '本工具版本',
+    noLines: '沒有讀到詩句',
+    diffNote: '底色標出與本工具版本不同的字，只供核對，不會自動改字。',
+    score: s => '詩句相似度 ' + Math.round(s * 100) + '%',
+    reference: '僅供參考',
+    pick: n => '採用第 ' + n + ' 籤',
+    picked: n => '已採用第 ' + n + ' 籤，請對照籤紙確認是否一致。',
+    // 五種比對結果的說明（畫面標題下的一段話）。
+    results: {
+      // 不列舉欄位：實際核對了哪些，由 notes 依情況說明。
+      consistent: '讀到的內容與本工具版本對得上，已預填籤號；核對了哪些地方見下方說明。請對照籤紙確認後再建立紀錄。',
+      conflict: '這次讀到的內容無法確定是哪一首，籤號欄先留空，請對照籤紙自己填。原因見下方說明。',
+      poemMatch: '沒有讀到籤號，以下是由詩句比對找到的候選，點選與籤紙相符的一首才會採用。',
+      other: '這張籤看起來不是本工具收錄的六十甲子籤 60 首版本，會以「其他籤系」記錄，詩句標為未確認。',
+      unreadable: '這張照片讀不出籤號或詩句。可以重拍一張，或直接手動填寫。'
+    },
+    fromPoem: '由詩句比對推得',
+    unconfirmed: '未確認',
+    errors: {
+      decode: '這張照片無法開啟，請換一張或重拍。',
+      tooLarge: '照片縮小後仍然太大，請重拍一張畫面單純一點的。',
+      network: '連不上辨識服務，請稍後再試，或直接手動填寫。',
+      rotation: '旋轉角度只能是 0、90、180 或 270 度。',
+      // Worker 回 400（請求不合格）或 502（模型輸出無法解析）時。
+      rejected: '這張照片沒辦法辨識，請補拍或手動填寫。',
+      // Worker 回 200，但辨識稿沒通過前端的 GG.photo.checkOcr。
+      invalid: '辨識服務回傳的內容不完整，請重拍或手動填寫。',
+      // Worker 回 429（今日辨識次數用完）時。
+      quota: '今天的辨識次數已用完，請明天再試，或先手動填寫。',
+      // 檔頭顯示是大圖、但解碼失敗（多半是記憶體不夠）時。
+      decodeLarge: '這張照片無法開啟，可能是照片太大，請換一張或先截圖縮小。'
+    },
+    // GG.photo.match 的 notes：每種結果的說明句。
+    // 「籤號欄先留空」只放在 results.conflict，notes 不重複，免得畫面出現兩次。
+    notes: {
+      // seen：{ganzhi, poem, label} 實際核對到的線索（干支相符、詩句 ≥ 0.8、籤系名稱含「甲子」）。
+      // 只講核對到的欄位，沒讀到的照實說沒讀到。
+      consistent: (n, seen) => {
+        const s = seen || {};
+        const agreed = ['籤號'].concat(s.ganzhi ? ['干支'] : [], s.poem ? ['詩句'] : []);
+        const missing = [].concat(s.ganzhi ? [] : ['干支'], s.poem ? [] : ['詩句']);
+        let t = '籤紙印第 ' + n + ' 籤';
+        if (s.label) t += '，標示為六十甲子籤';
+        if (agreed.length > 1) t += '，對照本工具版本：' + agreed.slice(0, -1).join('、') + '與' + agreed[agreed.length - 1] + '一致';
+        if (missing.length) t += '；沒有讀到' + missing.join('與');
+        return t + '。';
+      },
+      onlyNumber: '只讀到籤號，無法確認是六十甲子籤，請對照籤紙填寫。',
+      ganzhiOnly: (ganzhi, n) => '沒有讀到籤號與詩句；干支' + ganzhi + '對應第 ' + n + ' 籤，僅供參考。',
+      poemMatch: n => '沒有讀到籤號；詩句與第 ' + n + ' 籤相符，' + GG.PHOTO_TEXT.fromPoem + '，點選後才採用。',
+      otherLabel: label => '籤紙寫的是「' + label + '」，不是本工具收錄的六十甲子籤。',
+      otherNumber: n => '籤紙印第 ' + n + ' 籤，超出六十甲子籤的 60 首。',
+      otherPoem: '詩句與本工具收錄的 60 首都不相符。',
+      otherFillUser: '辨識出的詩句會填入自貼原文，標未確認。',
+      unreadable: '讀不出籤號或詩句，請重拍或手動填寫。'
+    },
+    // 列出矛盾點用的模板函式（conflict 時逐條列出）。
+    conflictFields: {
+      ganzhi: (n, ganzhi, m) => '籤紙印第 ' + n + ' 籤，但干支' + ganzhi + '對應的是第 ' + m + ' 籤',
+      ganzhiInvalid: (n, ganzhi) => '籤紙印第 ' + n + ' 籤，但讀到的干支「' + ganzhi + '」不是合法的干支',
+      // ganzhiAgrees：true＝干支與籤號一致；false＝干支也不合；null＝沒讀到干支。
+      poem: (n, ganzhiAgrees) => (ganzhiAgrees === true ? '籤號與干支一致，但詩句與第 ' + n + ' 籤差異很大'
+        : ganzhiAgrees === false ? '詩句也與第 ' + n + ' 籤差異很大'
+          : '籤紙印第 ' + n + ' 籤，但詩句與第 ' + n + ' 籤差異很大'),
+      poemCloser: m => '詩句較接近第 ' + m + ' 籤',
+      // 沒有籤號時，詩句與干支交叉檢查不合。
+      ganzhiPoem: (ganzhi, m, k) => '沒有讀到籤號；詩句與第 ' + m + ' 籤相符，但干支' + ganzhi + '對應的是第 ' + k + ' 籤',
+      ganzhiPoemInvalid: (ganzhi, m) => '沒有讀到籤號；詩句與第 ' + m + ' 籤相符，但讀到的干支「' + ganzhi + '」不是合法的干支',
+      nearest: m => '沒有讀到籤號；詩句與第 ' + m + ' 籤最接近，但差異不小，不能確定是哪一首'
+    }
+  };
+
+  // 首頁唯一入口與問事頁（2026-12-02 合併單一卜卦與多法合參）。只勾一種方法時，問事頁不出現「席」「合參」字樣；
+  // 勾兩種以上才說明開席。
   GG.ENTRY_TEXT = {
-    single: { title: '單一卜卦', sub: '一個問題，選一種方法起一卦', desc: '寫下想問的事，選六爻（銅錢或蓍草）、梅花易數、擲筊或六十甲子籤，靜心後起卦或求籤，再對照經文、籤詩或擲筊的傳統意義。' },
-    multi: { title: '多法合參', sub: '同一個問題，用幾種方法各看一次', desc: '先選好要用哪幾種方法與順序，開席後依序各占一次，最後把各方法的結果並列對照。' }
+    title: '開始問事',
+    sub: '寫下想問的事，選一種或幾種方法',
+    desc: '可用的方法：六爻（銅錢或蓍草）、梅花易數、擲筊、六十甲子籤。',
+    ask: {
+      eyebrow: '問事',
+      title: '想問什麼事？',
+      hint: '一次問一件事，寫具體一點，之後比較好對照。',
+      pickLegend: '用哪些方法看（可選一種或幾種）',
+      modeNone: '勾一種方法就起卦；勾幾種，就用不同角度各看一次。',
+      modeOne: '只選一種：下一步靜心，然後起卦。',
+      modeMany: n => '選了 ' + n + ' 種：下一步確認開席，依清單由上而下各占一次，最後並列合參。',
+      notReady: '頁面檔案版本不一致，請重新整理後再起卦。',
+      notReadyMany: '頁面檔案版本不一致，現在不能開席；請重新整理後再試。'
+    }
   };
 
   // 多法合參（一問一席）畫面的說明文案。只講流程與邊界，不替任何方法背書。
   GG.HESHEN_TEXT = {
-    askHint: '一次問一件事。下面勾選這一席要用的方法，並排好先後順序。',
-    pickLegend: '這一席要用的方法',
     pickNone: '至少勾選一種方法。',
     orderNote: '依清單由上而下的順序起卦，可以用「往上移」調整。',
     suggestFail: '這次沒有取得建議：',
-    suggestFallback: '可以直接自己勾選，不影響開席。',
+    suggestFallback: '可以直接自己勾選。',
     suggestBy: 'AI 建議的理由：',
     confirmTitle: '確認開席',
     confirmRules: [

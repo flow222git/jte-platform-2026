@@ -7,6 +7,7 @@
 - 子專案二 2a 設計（六爻納甲排盤）：`docs/superpowers/specs/2026-12-01-guanguan-najia-2a-design.md`
 - 子專案三 3a 設計（多法合參）：`docs/superpowers/specs/2026-12-02-guanguan-heshen-3a-design.md`
 - 子專案三 3b 設計（擲筊與六十甲子籤）：`docs/superpowers/specs/2026-12-02-guanguan-qian-3b-design.md`
+- 子專案三 3c 設計（拍照辨籤）：`docs/superpowers/specs/2026-12-02-guanguan-photo-3c-design.md`
 - 原典查證：`guanguan/docs/`（`text-verification.md`、`zhuxi-v1-verification.md`、`jieqi-verification.md`、`najia-verification.md`、`lunar-verification.md`、`meihua-verification.md`、`qian-verification.md`）
 - 需求檢查清單與審查結果：`guanguan/docs/requirements-checklist.md`
 
@@ -49,7 +50,13 @@
   - 兩者都可放進多法合參一席；總結卡並列呈現，不做吉凶分數。
 - 3b 要等 Worker 部署才有的部分：
   - AI 解籤與含新方法的合參：前端旗標 `aiQian`、`aiNewMethods` 現為 false；Worker PR #172 尚未合併部署。打開前的條件（Worker 部署、用定稿前端重跑 harness、canonical 驗證器補條件、真模型實測）見 `docs/requirements-checklist.md` 的「3b」一節。
-- 沒有：納甲判讀（用神、旺衰、應期，2b）、拍照辨籤（3c）、其他籤系（觀音籤、關帝籤、64 首版本）、梅花字數起卦、登入、雲端。
+- 3c 拍照辨籤（已完成，分支 `guanguan-photo`，待真模型驗收後上線）：
+  - 實體籤表單最上方有「拍照辨識」：先看同意說明，再選照片；可旋轉，按「送出辨識」才外送。
+  - 照片只在記憶體，不保存、不寫入任何本機儲存；送出前重新編碼為 JPEG（長邊 1600px 內），藉此去掉 EXIF（含位置），送出前再驗一次。
+  - AI 只照抄籤紙上的字；籤號、干支、詩句由前端與資料檔確定性比對，結果只預填表單，使用者確認後才建立紀錄，不會自動建檔。
+  - 紀錄的 `slip.photo` 只存辨識稿與比對結果，不存照片，也不送 AI 解籤或合參。
+  - 旗標 `aiSlipPhoto` 現為 false，真模型驗收（只有合成籤紙圖）後才打開；多籤系留 3d。詳見 `docs/requirements-checklist.md` 的「3c」一節。
+- 沒有：納甲判讀（用神、旺衰、應期，2b）、其他籤系（觀音籤、關帝籤、64 首版本）、梅花字數起卦、登入、雲端。
 - 查證狀態：
   - 經文原文：對照 ctext 與維基文庫兩個來源，23 卦 `verified`、41 卦 `disputed`。`disputed` 畫面上顯示為「來源有異文」，多半是異體字，詳見查證報告。
   - 勘誤：隨卦上爻爻題依兩個來源改為「上六」，寫在 `data/corrections.json`，產生資料時套用並記在該卦 `corrections`。`ven-i/` 沒改，原站仍顯示「上九」，另案處理。
@@ -92,3 +99,11 @@ PYTHONUTF8=1 "$PY" guanguan/tools/build_hexagrams.py
 ## 上線
 
 第一版已經使用者同意合併進 main（GitHub Pages 公開）；2a 合併進 main 前同樣必須先經使用者同意。上線後不放任何平台連結，頁面已設 noindex。
+
+## 3c 相關檔案
+
+- `core/photo.js`：照片縮圖與重新編碼、籤紙辨識稿驗證、前端比對（`GG.photo`）。
+- `ui-photo.js`：拍照辨識畫面（同意說明、預覽與旋轉、送出）。
+- `app.js`（實體籤表單 `applyPhoto`）：比對結果的說明、預填表單、辨識稿與資料檔原文並排顯示。
+- `assets/icons/`：介面圖示與 favicon。
+- 畫面文字在 `data/methods.js` 的 `GG.PHOTO_TEXT`，同意說明與開關在 `data/config.js`。

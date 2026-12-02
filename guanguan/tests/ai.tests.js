@@ -370,7 +370,7 @@ T.suite('ai', async () => {
 
   // ══ 3a 新模式（suggest／synthesis），3b 加上 qian 與擲筊、籤的 facts ══
   // 以下標準版區塊（3a 由 Task 9、3b 由 Task 6）要「逐字貼進 ven-i/worker.js」；3b 新增 ggValidateJiaobeiFacts、
-  // ggValidateQianFacts、ggValidateQian，並擴充 ggValidateSuggest、ggValidateSynthesis 的方法 id。
+  // ggValidateQianFacts、ggValidateQian，並擴充 ggValidateSuggest、ggValidateSynthesis 的方法 id；3c 新增 ggValidateSlipPhoto、ggValidateOcr。
   // 依賴（Worker 內已有同名函式，上方為其逐字副本）：ggIsStr、ggValidHex、ggValidate（單卦請求驗證）、ggValidateNajia。
   // ── 標準版開始（3a Task 9、3b Task 6 逐字複製）──
   // /guanguan 新模式的請求驗證。回傳錯誤字串，合法時回傳 null。未知欄位一律拒收。
@@ -592,6 +592,57 @@ T.suite('ai', async () => {
     const fl = p.riskFlags;
     if (!Array.isArray(fl) || fl.length > 20 || !fl.every((s) => ggIsStr(s, 1, 10))) return '風險標記不對。';
     return ggValidateQianFacts(p.facts);
+  }
+
+  // 拍照辨籤請求 { mode:'slipPhoto', image:{ mediaType:'image/jpeg', data:<base64> } }；回傳錯誤字串或 null。
+  // base64 只含 A–Z a–z 0–9 + / 與結尾最多兩個 =、長度是 4 的倍數；解碼後大小用公式算（長度÷4×3−結尾 = 個數），不實際解碼。
+  // JPEG 檔頭 FF D8 FF 的 base64 一定以 /9j/ 起頭。
+  function ggValidateSlipPhoto(p) {
+    const MAX_BYTES = 1500000;
+    const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+    const onlyKeys = (o, keys) => Object.keys(o).every((k) => keys.includes(k));
+    const hasAll = (o, keys) => keys.every((k) => Object.prototype.hasOwnProperty.call(o, k));
+    if (!isObj(p) || !onlyKeys(p, ['mode', 'image']) || !hasAll(p, ['mode', 'image'])) return '請求格式不對。';
+    if (p.mode !== 'slipPhoto') return '模式不對。';
+    const img = p.image;
+    if (!isObj(img) || !onlyKeys(img, ['mediaType', 'data']) || !hasAll(img, ['mediaType', 'data'])) return '照片格式不對。';
+    if (img.mediaType !== 'image/jpeg') return '照片格式不對。';
+    const d = img.data;
+    if (typeof d !== 'string' || d.length === 0 || d.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(d)) return '照片格式不對。';
+    const pad = d.endsWith('==') ? 2 : (d.endsWith('=') ? 1 : 0);
+    const bytes = (d.length / 4) * 3 - pad;
+    if (bytes < 1) return '照片格式不對。';
+    if (bytes > MAX_BYTES) return '照片太大。';
+    if (!d.startsWith('/9j/')) return '照片格式不對。';
+    return null;
+  }
+
+  // 拍照辨籤的辨識稿（模型輸出，Worker 驗證後才轉給前端）；回傳錯誤字串或 null。鍵必須剛好 8 個。
+  // { readable, slipNumber:1–200|null, ganzhi:合法干支|null, lines:[0..8] 每列 1–40 字, traditionLabel:≤20|null,
+  //   temple:≤30|null, deity:≤20|null, unclear:[0..8] 每則 1–40 字 }；readable:false 時 lines 必須是空陣列。
+  function ggValidateOcr(o) {
+    const STEMS = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'];
+    const BRANCHES = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
+    const KEYS = ['readable', 'slipNumber', 'ganzhi', 'lines', 'traditionLabel', 'temple', 'deity', 'unclear'];
+    const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+    const onlyKeys = (x, keys) => Object.keys(x).every((k) => keys.includes(k));
+    const hasAll = (x, keys) => keys.every((k) => Object.prototype.hasOwnProperty.call(x, k));
+    // 依碼點計字數；控制字元集合與 ggValidateQianFacts 相同
+    const isText = (v, max) => typeof v === 'string' && v.trim().length >= 1 && Array.from(v).length <= max
+      && !/[\u0000-\u001F\u007F\u0085\u2028\u2029]/.test(v);
+    const textOrNull = (v, max) => v === null || isText(v, max);
+    const isGanzhi = (v) => typeof v === 'string' && v.length === 2 && STEMS.includes(v[0]) && BRANCHES.includes(v[1])
+      && STEMS.indexOf(v[0]) % 2 === BRANCHES.indexOf(v[1]) % 2;
+    const textList = (v) => Array.isArray(v) && v.length <= 8 && v.every((s) => isText(s, 40));
+    if (!isObj(o) || !onlyKeys(o, KEYS) || !hasAll(o, KEYS)) return '辨識結果格式不對。';
+    if (typeof o.readable !== 'boolean') return '辨識結果的可讀標記不對。';
+    if (o.slipNumber !== null && (!Number.isInteger(o.slipNumber) || o.slipNumber < 1 || o.slipNumber > 200)) return '辨識結果的籤號不對。';
+    if (o.ganzhi !== null && !isGanzhi(o.ganzhi)) return '辨識結果的干支不對。';
+    if (!textList(o.lines)) return '辨識結果的詩句應為 0 到 8 列、每列 1 到 40 字。';
+    if (!textOrNull(o.traditionLabel, 20) || !textOrNull(o.temple, 30) || !textOrNull(o.deity, 20)) return '辨識結果的籤系、廟名或神明名不對。';
+    if (!textList(o.unclear)) return '辨識結果的看不清說明不對。';
+    if (o.readable === false && o.lines.length !== 0) return '辨識結果標為讀不到，卻有詩句。';
+    return null;
   }
   // ── 標準版結束 ──
 
@@ -946,6 +997,234 @@ T.suite('ai', async () => {
     T.eq(ggValidateQian(JSON.parse(userBase)), null);
     T.ok(ggValidateQian(null) !== null && ggValidateQian([]) !== null && ggValidateQianFacts(null) !== null);
     T.ok(ggValidateQian(clone(GG.ai.buildRequest(reading))) !== null, '單卦請求不能冒充 qian');
+  });
+
+  // ── 3c slipPhoto（拍照辨籤）：請求與辨識稿的標準版驗證 ──
+  const photoReq = data => ({ mode: 'slipPhoto', image: { mediaType: 'image/jpeg', data } });
+  const JPEG_B64 = '/9j/4AAQSkZJRgABAQ==';
+  await T.check('ggValidateSlipPhoto：合格請求通過；解碼後剛好 1,500,000 bytes 也通過', () => {
+    T.eq(ggValidateSlipPhoto(photoReq(JPEG_B64)), null);
+    T.eq(ggValidateSlipPhoto(photoReq('/9j/')), null);
+    T.eq(ggValidateSlipPhoto(photoReq('/9j/4AA=')), null);
+    T.eq(ggValidateSlipPhoto(photoReq('/9j/' + 'A'.repeat(2000000 - 4))), null, '1,500,000 bytes');
+    T.eq(ggValidateSlipPhoto(photoReq('/9j/' + 'A'.repeat(2000000 - 8) + 'AAA=')), null, '1,499,999 bytes');
+  });
+  await T.check('ggValidateSlipPhoto 擋下壞請求', () => {
+    const bad = [
+      p => { p.extra = 1; }, p => { delete p.image; }, p => { delete p.mode; }, p => { p.mode = 'qian'; },
+      p => { p.question = '這支籤怎麼說'; }, p => { p.image.extra = 1; }, p => { delete p.image.mediaType; },
+      p => { delete p.image.data; }, p => { p.image.mediaType = 'image/png'; }, p => { p.image.mediaType = 'IMAGE/JPEG'; },
+      p => { p.image = 'x'; }, p => { p.image = [JPEG_B64]; }, p => { p.image = null; }, p => { p.image.data = ''; },
+      p => { p.image.data = 5; }, p => { p.image.data = null; }, p => { p.image.data = '/9j/4AA*'; },
+      p => { p.image.data = '/9j/4AA-'; }, p => { p.image.data = '/9j/4A_A'; }, p => { p.image.data = '/9j/4AA'; },
+      p => { p.image.data = '/9j/4AAQS'; }, p => { p.image.data = '/9j/A==='; },
+      p => { p.image.data = '/9j/=AAA'; }, p => { p.image.data = '/9j/ 4AA'; }, p => { p.image.data = '/9j/4AA\n'; },
+      p => { p.image.data = 'iVBORw0KGgo='; }, p => { p.image.data = 'AAAAAAAA'; }, p => { p.image.data = 'R0lGODlh'; },
+      p => { p.image.data = '/9j/' + 'A'.repeat(2000000); }, p => { p.image.data = '/9j/' + 'A'.repeat(2000000 - 4) + 'AA=='; }
+    ];
+    bad.forEach((f, i) => { const p = photoReq(JPEG_B64); f(p); T.ok(ggValidateSlipPhoto(p) !== null, '第 ' + i + ' 種應被擋'); });
+    T.ok(ggValidateSlipPhoto(null) !== null && ggValidateSlipPhoto([]) !== null && ggValidateSlipPhoto('x') !== null);
+    T.eq(ggValidateSlipPhoto(photoReq('/9j/' + 'A'.repeat(2000000))), '照片太大。');
+    T.eq(ggValidateSlipPhoto(photoReq('iVBORw0KGgo=')), '照片格式不對。');
+  });
+
+  const ocrOk = () => ({
+    readable: true, slipNumber: 33, ganzhi: '己巳', lines: ['第一句詩', '第二句詩', '第三□詩', '第四句詩'],
+    traditionLabel: '六十甲子籤', temple: '某某宮', deity: '天上聖母', unclear: ['第三句第二字看不清']
+  });
+  const ocrNone = () => ({
+    readable: false, slipNumber: null, ganzhi: null, lines: [], traditionLabel: null, temple: null, deity: null, unclear: []
+  });
+  await T.check('ggValidateOcr：合格辨識稿（可讀、不可讀）通過；邊界值通過', () => {
+    T.eq(ggValidateOcr(ocrOk()), null);
+    T.eq(ggValidateOcr(ocrNone()), null);
+    const edge = ocrOk();
+    edge.slipNumber = 200; edge.ganzhi = '癸亥'; edge.lines = new Array(8).fill('詩'.repeat(40));
+    edge.traditionLabel = '籤'.repeat(20); edge.temple = '宮'.repeat(30); edge.deity = '神'.repeat(20);
+    edge.unclear = new Array(8).fill('看'.repeat(40));
+    T.eq(ggValidateOcr(edge), null, String(ggValidateOcr(edge)));
+    const cp = ocrOk(); cp.lines[0] = '\u{2000B}'.repeat(40); cp.temple = '\u{2000B}'.repeat(30);
+    T.eq(ggValidateOcr(cp), null, '罕用字依碼點計字數');
+    const nulls = ocrOk(); nulls.slipNumber = null; nulls.ganzhi = null; nulls.traditionLabel = null; nulls.temple = null;
+    nulls.deity = null; nulls.unclear = []; nulls.lines = [];
+    T.eq(ggValidateOcr(nulls), null, '可讀但欄位皆空也合格（交給前端判為讀不到）');
+  });
+  await T.check('ggValidateOcr 擋下壞辨識稿', () => {
+    const bad = [
+      o => { o.extra = 1; }, o => { delete o.unclear; }, o => { delete o.readable; }, o => { delete o.deity; },
+      o => { o.readable = 'true'; }, o => { o.readable = 1; }, o => { o.slipNumber = '33'; }, o => { o.slipNumber = 0; },
+      o => { o.slipNumber = 201; }, o => { o.slipNumber = 1.5; }, o => { o.slipNumber = -1; }, o => { o.ganzhi = '甲'; },
+      o => { o.ganzhi = '甲丑'; }, o => { o.ganzhi = '乙子'; }, o => { o.ganzhi = '子甲'; }, o => { o.ganzhi = '甲子年'; },
+      o => { o.ganzhi = 5; }, o => { o.lines = '詩'; }, o => { o.lines = null; }, o => { o.lines = new Array(9).fill('詩'); },
+      o => { o.lines[0] = '詩'.repeat(41); }, o => { o.lines[0] = '   '; }, o => { o.lines[0] = ''; }, o => { o.lines[0] = 5; },
+      o => { o.lines[0] = '詩\u0085句'; }, o => { o.lines[0] = '詩\u2028句'; }, o => { o.lines[0] = '詩\u2029句'; },
+      o => { o.lines[0] = '詩\n句'; }, o => { o.lines[0] = '詩\u007F句'; }, o => { o.traditionLabel = '籤'.repeat(21); },
+      o => { o.temple = '宮'.repeat(31); }, o => { o.deity = '神'.repeat(21); }, o => { o.traditionLabel = '  '; },
+      o => { o.temple = 5; }, o => { o.deity = '神\u2028明'; }, o => { o.temple = '宮\u0085'; },
+      o => { o.unclear = new Array(9).fill('看不清'); }, o => { o.unclear = ['看'.repeat(41)]; }, o => { o.unclear = ['  ']; },
+      o => { o.unclear = 'x'; }, o => { o.unclear = null; }, o => { o.unclear = ['看\u2028不清']; },
+      o => { o.readable = false; }, o => { o.lines = [['詩']]; }
+    ];
+    bad.forEach((f, i) => { const o = ocrOk(); f(o); T.ok(ggValidateOcr(o) !== null, '第 ' + i + ' 種應被擋'); });
+    const noneBad = [o => { o.lines = ['詩']; }, o => { o.extra = null; }, o => { delete o.ganzhi; }];
+    noneBad.forEach((f, i) => { const o = ocrNone(); f(o); T.ok(ggValidateOcr(o) !== null, '不可讀第 ' + i + ' 種應被擋'); });
+    T.ok(ggValidateOcr(null) !== null && ggValidateOcr([]) !== null && ggValidateOcr('{}') !== null);
+  });
+
+  // ── 3c 前端：GG.photo.checkOcr（前端自己的一份）、buildSlipPhotoRequest、recognizeSlip ──
+  await T.check('checkOcr 與 canonical ggValidateOcr 結論一致（多組合格與不合格案例，錯誤訊息也相同）', () => {
+    const muts = [
+      o => o, o => { o.slipNumber = 200; }, o => { o.slipNumber = 1; }, o => { o.slipNumber = null; }, o => { o.ganzhi = null; },
+      o => { o.ganzhi = '癸亥'; }, o => { o.ganzhi = '甲子'; }, o => { o.lines = []; }, o => { o.lines = new Array(8).fill('詩'.repeat(40)); },
+      o => { o.lines[0] = '\u{2000B}'.repeat(40); }, o => { o.traditionLabel = null; o.temple = null; o.deity = null; },
+      o => { o.traditionLabel = '籤'.repeat(20); o.temple = '宮'.repeat(30); o.deity = '神'.repeat(20); },
+      o => { o.unclear = []; }, o => { o.unclear = new Array(8).fill('看'.repeat(40)); }, o => { o.lines[0] = ' 詩 '; },
+      o => { o.readable = false; o.lines = []; },
+      o => { o.extra = 1; }, o => { delete o.unclear; }, o => { delete o.readable; }, o => { delete o.ganzhi; },
+      o => { o.readable = 'true'; }, o => { o.readable = 1; }, o => { o.readable = null; }, o => { o.slipNumber = '33'; },
+      o => { o.slipNumber = 0; }, o => { o.slipNumber = 201; }, o => { o.slipNumber = 1.5; }, o => { o.slipNumber = -1; },
+      o => { o.slipNumber = NaN; }, o => { o.ganzhi = '甲'; }, o => { o.ganzhi = '甲丑'; }, o => { o.ganzhi = '乙子'; },
+      o => { o.ganzhi = '子甲'; }, o => { o.ganzhi = '甲子年'; }, o => { o.ganzhi = 5; }, o => { o.ganzhi = ''; },
+      o => { o.lines = '詩'; }, o => { o.lines = null; }, o => { o.lines = new Array(9).fill('詩'); },
+      o => { o.lines[0] = '詩'.repeat(41); }, o => { o.lines[0] = '   '; }, o => { o.lines[0] = ''; }, o => { o.lines[0] = 5; },
+      o => { o.lines[0] = '詩\u0085句'; }, o => { o.lines[0] = '詩\u2028句'; }, o => { o.lines[0] = '詩\u2029句'; },
+      o => { o.lines[0] = '詩\n句'; }, o => { o.lines[0] = '詩\u007F句'; }, o => { o.lines[0] = '詩\u0000'; },
+      o => { o.lines[0] = '\u3000'; }, o => { o.traditionLabel = '籤'.repeat(21); }, o => { o.temple = '宮'.repeat(31); },
+      o => { o.deity = '神'.repeat(21); }, o => { o.traditionLabel = '  '; }, o => { o.temple = 5; },
+      o => { o.deity = '神\u2028明'; }, o => { o.temple = '宮\u0085'; }, o => { o.unclear = new Array(9).fill('看不清'); },
+      o => { o.unclear = ['看'.repeat(41)]; }, o => { o.unclear = ['  ']; }, o => { o.unclear = 'x'; }, o => { o.unclear = null; },
+      o => { o.unclear = ['看\u2028不清']; }, o => { o.readable = false; }, o => { o.lines = [['詩']]; },
+      o => { o.slipNumber = 61; o.ganzhi = null; o.lines = []; }, o => { o.unclear = [5]; }
+    ];
+    let good = 0, bad = 0;
+    [ocrOk, ocrNone].forEach(base => muts.forEach((f, i) => {
+      const o = base(); f(o);
+      const want = ggValidateOcr(o), got = GG.photo.checkOcr(o);
+      T.eq(got, want, base.name + ' 第 ' + i + ' 組');
+      if (want === null) good += 1; else bad += 1;
+    }));
+    [null, undefined, [], '{}', 5, true].forEach(x => T.eq(GG.photo.checkOcr(x), ggValidateOcr(x), String(x)));
+    T.ok(good >= 15 && bad >= 60, '合格 ' + good + '、不合格 ' + bad);
+  });
+
+  const prepFake = () => ({ ok: true, data: JPEG_B64, width: 1, height: 1, bytes: 10 });
+  const realPrepared = async () => {
+    const c = document.createElement('canvas'); c.width = 40; c.height = 30;
+    const g = c.getContext('2d'); g.fillStyle = '#c33'; g.fillRect(0, 0, 40, 30);
+    const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+    return GG.photo.prepare(blob, 0);
+  };
+  await T.check('buildSlipPhotoRequest：輸出通過 ggValidateSlipPhoto（假資料與真的 prepare 結果）', async () => {
+    const p = clone(GG.ai.buildSlipPhotoRequest(prepFake()));
+    T.deepEq(p, { mode: 'slipPhoto', image: { mediaType: 'image/jpeg', data: JPEG_B64 } });
+    T.eq(ggValidateSlipPhoto(p), null);
+    const real = await realPrepared();
+    T.eq(real.ok, true, String(real.error));
+    const q = clone(GG.ai.buildSlipPhotoRequest(real));
+    T.deepEq(Object.keys(q).sort(), ['image', 'mode']); T.deepEq(Object.keys(q.image).sort(), ['data', 'mediaType']);
+    T.eq(ggValidateSlipPhoto(q), null, String(ggValidateSlipPhoto(q)));
+  });
+
+  await T.check('config：aiSlipPhoto 已開啟（真模型驗收通過）；aiSlipPhotoConsent 照設計文件原文', () => {
+    T.eq(GG.CONFIG.aiSlipPhoto, true);
+    T.eq(GG.CONFIG.aiSlipPhotoConsent, '按下『送出辨識』後，這張照片會經 Cloudflare 送到 Anthropic 的 Claude 辨識籤紙上的字。照片在送出前已縮小並移除拍攝資訊（含位置），本工具不保存照片；照片中若有人臉或其他個人資料，請先避開再拍。');
+  });
+
+  await T.check('recognizeSlip：旗標關閉不送；照片沒處理好不送', async () => {
+    let n = 0;
+    const f = () => { n += 1; return resp(200, { ocr: ocrOk(), model: 'm' }); };
+    let res = await withFlag('aiSlipPhoto', false, () => GG.ai.recognizeSlip(prepFake(), f));
+    T.deepEq(res, { ok: false, error: '這項 AI 功能尚未開放' }); T.eq(n, 0);
+    await withFlag('aiSlipPhoto', true, async () => {
+      for (const p of [null, undefined, { ok: false, error: 'x' }, { ok: true }, { ok: true, data: '' }, { ok: true, data: 5 }]) {
+        res = await GG.ai.recognizeSlip(p, f);
+        T.eq(res.ok, false); T.eq(res.error, GG.PHOTO_TEXT.errors.decode);
+      }
+      T.eq(n, 0, '不該送出');
+    });
+  });
+
+  await T.check('recognizeSlip：送出前再驗 data（base64、長度、FF D8、無 EXIF），不合格不呼叫 fetch', async () => {
+    const E = GG.PHOTO_TEXT.errors;
+    const b64 = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); };
+    // FF D8 之後接一段 APP1 Exif 區段。
+    const exif = b64(new Uint8Array([0xFF, 0xD8, 0xFF, 0xE1, 0, 16, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x4D, 0x4D, 0, 0x2A, 0, 0, 0, 8, 0xFF, 0xD9]));
+    const png = b64(new Uint8Array([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13]));
+    const big = new Uint8Array(GG.photo.MAX_BYTES + 1); big[0] = 0xFF; big[1] = 0xD8;
+    const cases = [
+      ['帶 EXIF 的 JPEG', exif, E.decode], ['PNG', png, E.decode],
+      ['非法字元', '/9j/4AAQ*kZJRgABAQ==', E.decode], ['長度不是 4 的倍數', '/9j/4AAQSkZJRgABAQ=', E.decode],
+      ['等號太多', '/9j/4AAQSkZJRgAB===', E.decode], ['中間有等號', '/9j/4A==SkZJRgABAQ==', E.decode],
+      ['有空白', '/9j/ 4AAQSkZJRgABAQ=', E.decode], ['只有等號', '====', E.decode],
+      ['超過上限', b64(big), E.tooLarge]
+    ];
+    await withFlag('aiSlipPhoto', true, async () => {
+      let n = 0;
+      const f = () => { n += 1; return resp(200, { ocr: ocrOk(), model: 'm' }); };
+      for (const [name, data, err] of cases) {
+        const res = await GG.ai.recognizeSlip({ ok: true, data, width: 1, height: 1, bytes: 1 }, f);
+        T.deepEq(res, { ok: false, error: err }, name);
+      }
+      T.eq(n, 0, '都不該送出');
+      const ok = await GG.ai.recognizeSlip(prepFake(), f);
+      T.eq(ok.ok, true); T.eq(n, 1, '合格的照常送出');
+    });
+  });
+
+  await T.check('recognizeSlip 成功：回 ocr 與 model；送出的是 slipPhoto 契約 JSON', async () => {
+    await withFlag('aiSlipPhoto', true, async () => {
+      let sent = null;
+      const res = await GG.ai.recognizeSlip(prepFake(), (url, init) => { sent = { url, init }; return resp(200, { ocr: ocrOk(), model: 'claude-x' }); });
+      T.deepEq(res, { ok: true, ocr: ocrOk(), model: 'claude-x' });
+      T.eq(sent.url, GG.CONFIG.aiEndpoint); T.eq(sent.init.method, 'POST');
+      T.eq(ggValidateSlipPhoto(JSON.parse(sent.init.body)), null);
+      const none = await GG.ai.recognizeSlip(prepFake(), () => resp(200, { ocr: ocrNone() }));
+      T.deepEq(none, { ok: true, ocr: ocrNone(), model: '' });
+    });
+  });
+
+  await T.check('recognizeSlip 錯誤：400／502 照片無法辨識、413 太大、429、其他、網路錯誤、逾時', async () => {
+    await withFlag('aiSlipPhoto', true, async () => {
+      const E = GG.PHOTO_TEXT.errors;
+      const map = { 400: E.rejected, 502: E.rejected, 413: E.tooLarge, 429: E.quota, 403: '來源不被允許', 500: '服務暫時無法回應' };
+      T.eq(E.rejected, '這張照片沒辦法辨識，請補拍或手動填寫。');
+      T.eq(E.quota, '今天的辨識次數已用完，請明天再試，或先手動填寫。');
+      for (const s of Object.keys(map)) {
+        const res = await GG.ai.recognizeSlip(prepFake(), () => resp(+s, { error: 'x' }));
+        T.eq(res.ok, false); T.eq(res.error, map[s], 'status ' + s); T.eq(res.ocr, undefined);
+      }
+      let res = await GG.ai.recognizeSlip(prepFake(), () => Promise.reject(new TypeError('Failed to fetch')));
+      T.deepEq(res, { ok: false, error: E.network });
+      // 網路錯誤靠 send 的標記判斷，不比對文案：MSG.network 換掉也一樣認得。
+      const saved = GG.ai.MSG.network;
+      GG.ai.MSG.network = '改過的文案';
+      try { res = await GG.ai.recognizeSlip(prepFake(), () => Promise.reject(new TypeError('Failed to fetch'))); }
+      finally { GG.ai.MSG.network = saved; }
+      T.deepEq(res, { ok: false, error: E.network });
+      let aborted = false;
+      res = await GG.ai.recognizeSlip(prepFake(), (url, init) => new Promise((resolve, reject) => {
+        init.signal.addEventListener('abort', () => { aborted = true; reject(new Error('AbortError')); });
+      }), { timeoutMs: 30 });
+      T.eq(res.ok, false); T.ok(res.error.indexOf('逾時') >= 0, res.error); T.ok(aborted, '應呼叫 abort');
+    });
+  });
+
+  await T.check('recognizeSlip：200 但 ocr 不合格（checkOcr 不過）或 JSON 壞掉，回錯誤不回 ocr', async () => {
+    await withFlag('aiSlipPhoto', true, async () => {
+      const E = GG.PHOTO_TEXT.errors;
+      const badOcr = [Object.assign(ocrOk(), { extra: 1 }), Object.assign(ocrOk(), { slipNumber: 0 }),
+        Object.assign(ocrNone(), { lines: ['詩'] }), Object.assign(ocrOk(), { ganzhi: '甲丑' }), null, [], 'x'];
+      for (const o of badOcr) {
+        const res = await GG.ai.recognizeSlip(prepFake(), () => resp(200, { ocr: o, model: 'm' }));
+        T.eq(res.ok, false, JSON.stringify(o)); T.eq(res.error, E.invalid); T.eq(res.ocr, undefined);
+      }
+      for (const body of [{}, null, { reading: '內容' }]) {
+        const res = await GG.ai.recognizeSlip(prepFake(), () => resp(200, body));
+        T.eq(res.ok, false); T.eq(res.error, E.invalid);
+      }
+      const broken = await GG.ai.recognizeSlip(prepFake(), () => Promise.resolve({ status: 200, json: () => Promise.reject(new SyntaxError('bad')) }));
+      T.eq(broken.ok, false); T.eq(broken.error, E.invalid);
+    });
   });
 
   await T.check('ggValidateJiaobeiFacts：三種結果合格；名稱、faces、meaning 對不上或有未知鍵就擋', () => {
