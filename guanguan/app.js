@@ -1,5 +1,6 @@
 // 觀觀畫面：唯一碰 DOM 的檔案（古錢與爻條的 HTML 字串在 ui-coins.js）。所有使用者文字都經過 esc() 才進 innerHTML。
-// 動線照 ven-i 卜易：首頁 → 問事 → 靜心 → 擲錢（n/6）→ 六爻已成、按「看卦象」→ 判讀。
+// 動線照 ven-i 卜易：首頁 → 問事 → 靜心 → 擲錢或分蓍（n/6）→ 六爻已成、按「看卦象」→ 判讀。
+// 梅花易數：問事 → 靜心 → 按下起卦（時間或兩個數字）→ 判讀。紀錄依 GG.methods.methodOf 分流顯示。
 (() => {
   const GG = window.GG;
   const UI = GG.ui;
@@ -26,9 +27,9 @@
     try { localStorage.setItem(GG.CONFIG.settingsKey, JSON.stringify(s)); return true; } catch (e) { return false; }
   }
   const reduceMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const LEAVE_MSG = '擲到一半離開，這次的結果不會保存。確定要離開嗎？';
+  const LEAVE_MSG = '起卦到一半離開，這次的結果不會保存。確定要離開嗎？';
   const PAUSE_MS = 700; // 每爻擲完停一下再長出（ven-i 同值）
-  let draft = null; // 進行中的這一卦：問題、設定、已擲錢面；第六爻擲完存檔後帶 saved
+  let draft = null; // 進行中的這一卦：問題、設定、已擲錢面或已分蓍的爻；第六爻完成存檔後帶 saved
   let view = 0;     // 每次換畫面加一，讓延遲重繪不會蓋掉使用者已切走的畫面
   // 最近一次操作是滑鼠／觸控還是鍵盤：重繪後把焦點移到新按鈕時，只有鍵盤操作才顯示焦點框。
   let pointerUsed = false;
@@ -40,7 +41,7 @@
   }
 
   document.getElementById('stamp').textContent = GG.CONFIG.stamp + (store.persistent ? '' : '・這個瀏覽器無法保存紀錄');
-  const midCast = () => !!(draft && draft.coins.length && !draft.saved);
+  const midCast = () => !!(draft && !draft.saved && (draft.coins.length || draft.yarrow.length));
   // 擲到一半切走等於重擲，先確認；確定離開就丟掉這次。
   function leave() {
     if (midCast() && !confirm(LEAVE_MSG)) return false;
@@ -58,6 +59,9 @@
     $bar.hidden = !barHTML;
     window.scrollTo(0, 0);
   }
+  // 方法註冊表的起卦方式（銅錢／蓍草、時間／數字）；註冊表沒載入時回傳空陣列。
+  const optionsOf = id => ((GG.methods && GG.methods.get(id)) || {}).castOptions || [];
+  const optionName = (id, opt) => (optionsOf(id).find(o => o.id === opt) || {}).name || opt;
   const backLink = (label = '← 回首頁') => `<button type="button" class="home-link" id="back">${label}</button>`;
   const head = (eyebrow, title, hint) => `<p class="q-eyebrow">${eyebrow}</p><h2 class="q">${title}</h2>${hint ? `<p class="q-hint">${hint}</p>` : ''}`;
   function copyText(text, btn) {
@@ -85,12 +89,34 @@
     const p = prev || {};
     const w = p.watch || {};
     const zi = ZI_LABEL[p.ziRule] ? p.ziRule : loadSettings().ziRule;
+    const pm = p.pm === 'meihua' ? 'meihua' : 'liuyao';
+    const tool = p.tool === 'yarrow' ? 'yarrow' : 'coins';
+    const mhm = p.mhMethod === 'numbers' ? 'numbers' : 'time';
+    const nums = Array.isArray(p.numbers) ? p.numbers : [];
     render(`${backLink()}${head('卜易 · 問事', '想問什麼事？', '一次問一件事，寫具體一點，之後比較好對照。')}
-      ${modulesReady() ? '' : '<div class="notice warn">頁面檔案版本不一致，請重新整理後再起卦。</div>'}
+      ${castReady() ? '' : '<div class="notice warn">頁面檔案版本不一致，請重新整理後再起卦。</div>'}
       <textarea id="q" rows="4" maxlength="300" aria-label="想問的事" placeholder="例如：我該不該在年底前接下這個合作？">${esc(p.question)}</textarea>
-      <fieldset class="method"><legend>擲錢方式</legend>
-        <label><input type="radio" name="m" value="crypto" ${p.method === 'manual' ? '' : 'checked'}> 線上擲古錢</label>
-        <label><input type="radio" name="m" value="manual" ${p.method === 'manual' ? 'checked' : ''}> 用實體銅錢自己擲</label></fieldset>
+      <fieldset class="method"><legend>占法</legend>
+        ${GG.METHODS.map(m => `<label><input type="radio" name="pm" value="${esc(m.id)}" ${pm === m.id ? 'checked' : ''}> ${esc(m.name)}</label>`).join('')}</fieldset>
+      <p class="fine" id="pmgood"></p>
+      <div class="opts" id="ly">
+        <fieldset class="method"><legend>起卦工具</legend>
+          ${optionsOf('liuyao').map(o => `<label><input type="radio" name="tool" value="${esc(o.id)}" ${tool === o.id ? 'checked' : ''}> ${esc(o.name)}</label>`).join('')}</fieldset>
+        <fieldset class="method" id="mset"><legend>擲錢方式</legend>
+          <label><input type="radio" name="m" value="crypto" ${p.method === 'manual' ? '' : 'checked'}> 線上擲古錢</label>
+          <label><input type="radio" name="m" value="manual" ${p.method === 'manual' ? 'checked' : ''}> 用實體銅錢自己擲</label></fieldset>
+        <p class="fine" id="odds">${esc(GG.CAST_ODDS_NOTE)}</p>
+      </div>
+      <div class="opts" id="mh">
+        <fieldset class="method"><legend>起卦方式</legend>
+          ${optionsOf('meihua').map(o => `<label><input type="radio" name="mhm" value="${esc(o.id)}" ${mhm === o.id ? 'checked' : ''}> ${esc(o.name)}</label>`).join('')}</fieldset>
+        <p class="fine" id="mhhint"></p>
+        <div class="nums" id="nums">
+          <label class="field"><span>第一個數（上卦）</span><input id="n1" type="number" inputmode="numeric" min="1" max="9999" step="1" value="${esc(nums[0] || '')}"></label>
+          <label class="field"><span>第二個數（下卦）</span><input id="n2" type="number" inputmode="numeric" min="1" max="9999" step="1" value="${esc(nums[1] || '')}"></label>
+        </div>
+        <p class="fine warn-text" id="nummsg" role="status"></p>
+      </div>
       <details class="watch" ${p.timeEdited || p.intentAtInput || w.until || w.criteria ? 'open' : ''}><summary>起卦時間與預先登記觀察（選填）</summary>
         <label class="field"><span>這件事從什麼時候開始掛在心上</span><input id="it" type="datetime-local" value="${esc(p.intentAtInput || '')}"></label>
         <label class="field inline"><span>這個時間</span>
@@ -109,6 +135,28 @@
       <div id="similar"></div>`,
     '<button type="button" class="btn btn-primary" id="next">下一步</button>');
     by('back').onclick = showHome;
+    const picked = name => { const x = $app.querySelector(`input[name="${name}"]:checked`); return x ? x.value : ''; };
+    // 依占法與起卦方式顯示對應選項；藏起來的選項不參與這次起卦。
+    const sync = () => {
+      const m = picked('pm'), mm = GG.methods ? GG.methods.get(m) : null;
+      by('pmgood').textContent = mm && mm.goodFor.length ? mm.goodFor[0] : '';
+      by('ly').hidden = m !== 'liuyao';
+      by('mh').hidden = m !== 'meihua';
+      by('mset').hidden = picked('tool') !== 'coins';
+      by('odds').hidden = picked('tool') !== 'yarrow';
+      const numbers = picked('mhm') === 'numbers';
+      by('nums').hidden = !numbers;
+      by('mhhint').textContent = numbers ? GG.MEIHUA_NOTES.numbers : GG.MEIHUA_NOTES.time;
+    };
+    $app.querySelectorAll('input[name="pm"],input[name="tool"],input[name="mhm"]').forEach(x => x.addEventListener('change', sync));
+    sync();
+    // 兩個數字：1 到 9999 的整數，否則回傳 null。
+    const readNumbers = () => {
+      const v = [by('n1').value.trim(), by('n2').value.trim()];
+      if (!v.every(x => /^\d{1,4}$/.test(x))) return null;
+      const out = v.map(Number);
+      return out.every(x => x >= 1 && x <= 9999) ? out : null;
+    };
     let timeEdited = !!p.timeEdited;
     // 起心動念晚於起卦時間時只提醒，不擋。
     const checkIntent = () => {
@@ -125,6 +173,14 @@
     const next = force => {
       const q = by('q').value.trim();
       if (!q) { by('q').focus(); return; }
+      const pmv = picked('pm') === 'meihua' ? 'meihua' : 'liuyao';
+      const mhv = picked('mhm') === 'numbers' ? 'numbers' : 'time';
+      let numbers = null;
+      if (pmv === 'meihua' && mhv === 'numbers') {
+        numbers = readNumbers();
+        by('nummsg').textContent = numbers ? '' : GG.MEIHUA_NOTES.numbersInvalid;
+        if (!numbers) { refocus(by('n1')); return; }
+      }
       if (!force) {
         const hit = GG.similar.findRecent(q, store.list(), new Date().toISOString());
         if (hit) {
@@ -139,7 +195,8 @@
         question: q, askedAt: p.askedAt || new Date().toISOString(), timeEdited, castAtInput: by('t').value,
         timePrecision: by('p').value, intentAtInput: by('it').value, intentPrecision: by('ip').value,
         ziRule: by('zi').value, watch: { until: by('wu').value || undefined, criteria: by('wc').value },
-        method: $app.querySelector('input[name="m"]:checked').value, coins: []
+        method: picked('m') === 'manual' ? 'manual' : 'crypto', coins: [], yarrow: [],
+        pm: pmv, tool: picked('tool') === 'yarrow' ? 'yarrow' : 'coins', mhMethod: mhv, numbers
       };
       showCalm();
     };
@@ -149,13 +206,76 @@
   // 靜心（ven-i buyiQuestion：「卜易 · 靜心」與「靜好了，開始擲錢」）
   function showCalm() {
     const manual = draft.method === 'manual';
-    render(`${backLink('← 返回修改')}${head('卜易 · 靜心', '先靜下來，想著你的問題', '把心定下，將想問的事在心裡想清楚。占問貴在誠，問題越具體，越能對照。')}
+    const meihua = draft.pm === 'meihua', yarrow = !meihua && draft.tool === 'yarrow';
+    const how = meihua
+      ? (draft.mhMethod === 'numbers'
+        ? `你寫下的數字：${draft.numbers.join('、')}。按下起卦後，以這兩個數與起卦的時辰起出本卦、互卦與變卦。`
+        : (draft.timeEdited && draft.castAtInput ? '以你填的起卦時間 ' + fmt(draft.castAtInput) + ' 的' : '按下起卦的那一刻就是起卦時間，以當下的') + '農曆年、月、日與時辰起出本卦、互卦與變卦。')
+      : yarrow ? '接下來分六次蓍草，每一爻按一次「分二」，三變得一爻，由下往上排成一卦。分出的結果不重分。'
+        : (manual ? '準備好三枚銅錢。每一爻擲一次，再照實點出三枚的正反面。' : '接下來擲六次，每次三枚古錢，由下往上排成一卦。') + '擲出的結果不重擲。';
+    const eyebrow = meihua ? '梅花易數 · 靜心' : '卜易 · 靜心';
+    const label = meihua ? (draft.mhMethod === 'numbers' ? '靜好了，起卦' : '靜好了，以此刻起卦') : yarrow ? '靜好了，開始分蓍' : '靜好了，開始擲錢';
+    render(`${backLink('← 返回修改')}${head(eyebrow, '先靜下來，想著你的問題', '把心定下，將想問的事在心裡想清楚。占問貴在誠，問題越具體，越能對照。')}
       <div class="buyi-q">你問：${esc(draft.question)}</div>
-      <p class="fine">${manual ? '準備好三枚銅錢。每一爻擲一次，再照實點出三枚的正反面。' : '接下來擲六次，每次三枚古錢，由下往上排成一卦。'}擲出的結果不重擲。</p>`,
-    '<button type="button" class="btn btn-primary" id="start">靜好了，開始擲錢</button>');
+      <p class="fine">${esc(how)}</p>
+      <div id="castmsg"></div>`,
+    `<button type="button" class="btn btn-primary" id="start">${label}</button>`);
     by('back').onclick = () => { const d = draft; draft = null; showAsk(d); };
-    by('start').onclick = showCast;
+    by('start').onclick = () => (meihua ? castMeihua() : yarrow ? showYarrow(false) : showCast());
     refocus(by('start'));
+  }
+
+  // 梅花易數：按下就起卦並存檔，直接進判讀頁。曆法算不出來（例如超出農曆表範圍）就留在靜心頁說明。
+  function castMeihua() {
+    let r;
+    try {
+      const castAt = draft.timeEdited && draft.castAtInput ? new Date(draft.castAtInput).toISOString() : new Date().toISOString();
+      r = GG.reading.createMeihua(Object.assign(recordBase(castAt), {
+        meihuaInput: draft.mhMethod === 'numbers' ? { method: 'numbers', numbers: draft.numbers } : { method: 'time' }
+      }));
+    } catch (e) {
+      console.error(e);
+      const why = /範圍/.test(String(e && e.message)) ? '起卦時間超出曆法表支援的範圍' : /time ?zone/i.test(String(e && e.message)) ? '時區無法辨識' : '起卦計算沒有成功';
+      by('castmsg').innerHTML = `<div class="notice warn">這次沒有起出卦：${esc(why)}。</div>`;
+      return;
+    }
+    const res = store.add(r);
+    draft = null;
+    renderReading(r, !res.ok ? res.error : store.persistent ? null : '這個瀏覽器無法保存紀錄');
+  }
+
+  // 蓍草（大衍筮法）：每按一次「分二」得一爻，顯示這一爻三變各剩幾策。第六爻完成就存檔，停在這頁等「看卦象」。
+  function showYarrow(fresh) {
+    const n = draft.yarrow.length;
+    const done = n === 6;
+    const values = draft.yarrow.map(y => y.value);
+    const last = draft.yarrow[n - 1];
+    const hint = done ? '這就是這次的卦。看清楚了，再進入判讀。' : '由下而上，一爻一爻分。每按一次「分二」，就照大衍筮法走完三變，得出一爻。';
+    const result = last ? UI.yarrowResultText(n, last) : '按下方按鈕，分開四十九策';
+    render(`${backLink()}${head(`卜易 · 分蓍（${n}/6）`, done ? '六爻已成' : `分第 ${n + 1} 爻`, hint)}
+      ${UI.stackHTML(values, { slots: true })}
+      <div class="ys-wrap">${n ? `<p class="ys-cap">第 ${n} 爻的三變</p>` : ''}${UI.yarrowHTML(last, !!fresh)}<div class="coin-result" id="result" role="status">${esc(result)}</div></div>
+      <details class="rules"><summary>大衍筮法規則</summary><p class="fine">${esc(GG.YARROW_NOTE)}</p><p class="fine">${esc(GG.CAST_ODDS_NOTE)}</p></details>`,
+    `<button type="button" class="btn btn-primary" id="toss">${done ? '看卦象' : '分二'}</button>`);
+    if (n && fresh) $app.querySelectorAll('.yao-stack .yao')[6 - n].classList.add('fresh');
+    by('back').onclick = () => { if (leave()) showHome(); };
+    const btn = by('toss');
+    if (done) {
+      btn.onclick = () => { const s = draft.saved; draft = null; renderReading(s.r, s.error); };
+      refocus(btn);
+      return;
+    }
+    btn.onclick = () => {
+      draft.yarrow.push(GG.yarrow.line());
+      if (draft.yarrow.length === 6) save();
+      showYarrow(true);
+    };
+    // 剛分完一爻時，等三變顯示完再讓按鈕可按，避免連按跳過過程。
+    if (fresh && !reduceMotion()) {
+      btn.disabled = true;
+      const v = view;
+      setTimeout(() => { if (v === view) { btn.disabled = false; refocus(btn); } }, PAUSE_MS + 300);
+    } else refocus(btn);
   }
 
   // 擲錢（ven-i buyiToss）：六個空位由下往上長出；古錢翻面後顯示「第 n 爻：9 · 老陽（變爻）」。
@@ -216,15 +336,21 @@
     refocus(manual ? picks[0] : btn);
   }
 
-  function save() {
-    const castAt = draft.timeEdited && draft.castAtInput ? new Date(draft.castAtInput).toISOString() : new Date().toISOString();
-    const r = GG.reading.create({
+  // 六爻與梅花共用的紀錄欄位（問題、時間、觀察登記、子時設定）。
+  function recordBase(castAt) {
+    return {
       question: draft.question, askedAt: draft.askedAt, castAt,
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      timePrecision: draft.timePrecision, castMethod: draft.method, coins: draft.coins, watch: draft.watch,
+      timePrecision: draft.timePrecision, watch: draft.watch,
       intentAt: draft.intentAtInput && !isNaN(new Date(draft.intentAtInput)) ? new Date(draft.intentAtInput).toISOString() : undefined,
       intentPrecision: draft.intentPrecision, ziRule: draft.ziRule || loadSettings().ziRule
-    });
+    };
+  }
+  function save() {
+    const castAt = draft.timeEdited && draft.castAtInput ? new Date(draft.castAtInput).toISOString() : new Date().toISOString();
+    const r = GG.reading.create(Object.assign(recordBase(castAt), draft.tool === 'yarrow'
+      ? { castMethod: 'crypto', castTool: 'yarrow', yarrow: draft.yarrow }
+      : { castMethod: draft.method, castTool: 'coins', coins: draft.coins }));
     const res = store.add(r);
     draft.saved = { r, error: !res.ok ? res.error : store.persistent ? null : '這個瀏覽器無法保存紀錄' };
   }
@@ -272,13 +398,27 @@
       ${items}
     </section>`;
   }
+  // 起卦方式的顯示名稱。舊紀錄沒有 method 視為六爻、沒有 castTool 視為銅錢。
+  function castLabel(r) {
+    if (GG.methods.methodOf(r) === 'meihua') {
+      const c = r.meihua || {};
+      return '梅花易數・' + optionName('meihua', c.method) + (c.method === 'numbers' && c.inputs ? '（' + c.inputs.a + '、' + c.inputs.b + '）' : '');
+    }
+    if (r.castTool === 'yarrow') return '蓍草（大衍筮法）';
+    return r.castMethod === 'manual' ? '實體銅錢' : '線上擲錢';
+  }
+  // 紀錄列表上的方法名稱。
+  function methodLabel(r) {
+    if (GG.methods.methodOf(r) === 'meihua') return GG.methods.get('meihua').name;
+    return GG.methods.get('liuyao').name + '・' + (r.castTool === 'yarrow' ? '蓍草' : '銅錢');
+  }
   // 判讀頁的三個時間：起心動念、提問、起卦（沒有的就省略）。
   function timesHTML(r) {
     const valid = iso => iso && !isNaN(new Date(iso));
     const rows = [];
     if (valid(r.intentAt)) rows.push(['起心動念', fmt(r.intentAt) + (r.intentPrecision === 'exact' ? '' : '（大約）')]);
     if (valid(r.askedAt)) rows.push(['提問', fmt(r.askedAt)]);
-    rows.push(['起卦', fmt(r.castAt) + (r.timePrecision === 'approx' ? '（大約）' : '') + '・' + (r.castMethod === 'manual' ? '實體銅錢' : '線上擲錢')]);
+    rows.push(['起卦', fmt(r.castAt) + (r.timePrecision === 'approx' ? '（大約）' : '') + '・' + castLabel(r)]);
     return `<dl class="times">${rows.map(x => `<div><dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd></div>`).join('')}</dl>`;
   }
 
@@ -287,6 +427,8 @@
   const gz = x => (x.stem || '') + (x.branch || '') + (x.element || '');
   // castAt 在曆法表支援範圍內才可能補排成功；超出範圍時補排只會得到同樣的錯誤。
   const modulesReady = () => !!(GG.cal && GG.najia && GG.reading && GG.reading.najiaSnapshot);
+  // 起卦頁需要的 3a 模組（蓍草、梅花、方法註冊表）。
+  const castReady = () => modulesReady() && !!(GG.methods && GG.yarrow && GG.meihua && GG.MEIHUA && GG.reading.createMeihua && GG.MEIHUA_NOTES);
   // 排盤與存檔的錯誤轉成給使用者看的說明；原始訊息只留在紀錄 JSON 裡。
   function najiaErrText(e) {
     const s = String(e || '');
@@ -383,13 +525,24 @@
     }
   }
   function renderReading(r, saveError) {
+    if (GG.methods.methodOf(r) === 'meihua') renderMeihua(r, saveError);
+    else renderLiuyao(r, saveError);
+  }
+  const saveErrorHTML = e => (e ? `<div class="notice warn">這次沒有存下來（${esc(e)}）。<button type="button" class="link" id="copy">複製這筆紀錄</button></div>` : '');
+  const riskHTML = r => (GG.risk.flags(r.question).length || (r.riskFlags && r.riskFlags.length) ? `<div class="notice warn">${esc(GG.CONFIG.riskNotice)}</div>` : '');
+  const ACTIONS_HTML = '<div class="actions"><button type="button" id="new">再問一件事</button><button type="button" id="hist">看紀錄</button></div>';
+  const fig = (values, cap) => `<figure class="hexfig">${UI.stackHTML(values)}<figcaption>${cap}</figcaption></figure>`;
+  // 蓍草紀錄每爻三變後剩下的策數（由初爻起），例：「44・40・36 → 9」。
+  const yarrowTrail = y => (Array.isArray(y) ? y : []).map(l => (l.changes || []).map(c => c.after).join('・') + ' → ' + l.value).join(' / ');
+
+  function renderLiuyao(r, saveError) {
     const a = GG.reading.anchor(r);
     const P = GG.hex.byNumber(r.primaryHex), C = r.changedHex ? GG.hex.byNumber(r.changedHex) : null;
     const meta = GG.rules.ZHUXI_V1_META.find(m => m.id === r.ruleTrace.ruleId);
     const changedValues = r.lines.map(v => (v === 6 ? 7 : v === 9 ? 8 : v));
-    const fig = (values, cap) => `<figure class="hexfig">${UI.stackHTML(values)}<figcaption>${cap}</figcaption></figure>`;
+    const yarrow = r.castTool === 'yarrow';
     render(`${backLink()}<p class="q-eyebrow">卜易 · 卦象</p>
-      ${saveError ? `<div class="notice warn">這次沒有存下來（${esc(saveError)}）。<button type="button" class="link" id="copy">複製這筆紀錄</button></div>` : ''}
+      ${saveErrorHTML(saveError)}
       <div class="buyi-q">你問：${esc(r.question)}</div>
       ${timesHTML(r)}
       <div class="pair">${fig(r.lines, '本卦・' + esc(P.name))}${C ? `<span class="arrow" aria-hidden="true">→</span>${fig(changedValues, '之卦・' + esc(C.name))}` : ''}</div>
@@ -400,18 +553,18 @@
       ${r.ruleTrace.readings.map(readingBlock).join('')}
       <p class="fine">白話為練息場自譯草稿，僅供參考。</p>
       ${najiaHTML(r, saveError)}
-      ${GG.risk.flags(r.question).length || (r.riskFlags && r.riskFlags.length) ? `<div class="notice warn">${esc(GG.CONFIG.riskNotice)}</div>` : ''}
+      ${riskHTML(r)}
       <section class="ai" id="ai" aria-labelledby="ai-h"></section>
       ${saveError ? watchHTML(r) : reviewHTML(r)}
       <details class="more"><summary>卦象與規則細節</summary>
         <p>本卦 ${esc(P.fullName)}（第 ${P.number} 卦）${C ? `・之卦 ${esc(C.fullName)}（第 ${C.number} 卦）` : ''}・動爻 ${r.movingLines.length ? esc(r.movingLines.join('、')) : '無'}</p>
-        <p>錢面（由初爻起）：${r.coins.map(c => c.map(x => (x === 3 ? '正' : '反')).join('')).join(' / ')}</p>
+        ${yarrow ? `<p>蓍草三變剩下的策數（由初爻起）：${esc(yarrowTrail(r.yarrow))}</p><p class="fine">${esc(GG.CAST_ODDS_NOTE)}</p>`
+          : Array.isArray(r.coins) ? `<p>錢面（由初爻起）：${r.coins.map(c => c.map(x => (x === 3 ? '正' : '反')).join('')).join(' / ')}</p>` : ''}
         <p>規則集 ${esc(r.ruleSetVersion)}・${esc(r.ruleTrace.ruleId)}・${esc(STATUS[meta.status])}</p>
         <p>經文原文：本卦 ${esc(originalStatus(P))}${C ? `・之卦 ${esc(originalStatus(C))}` : ''}・白話：${esc(STATUS[P.provenance.literal.status])}・資料版本 ${esc(r.dataVersion)}</p>
       </details>
       ${saveError ? '' : followupHTML(r)}
-      <div class="actions"><button type="button" id="new">再問一件事</button><button type="button" id="hist">看紀錄</button></div>`);
-    by('back').onclick = showHome;
+      ${ACTIONS_HTML}`);
     if (by('nj-fill')) by('nj-fill').onclick = () => {
       const msg = by('nj-msg');
       const out = najiaBackfillFor(r);
@@ -421,6 +574,97 @@
       else msg.textContent = '沒有存下來：' + storeErrText(res.error) + '。';
     };
     aiSection(r, by('ai'));
+    bindRecord(r);
+  }
+
+  // 梅花易數判讀頁（meihua-v1）：本卦、互卦、變卦，體用五行與原典引文，卦辭與動爻爻辭。不做應期、不做吉凶斷語。
+  const binValues = bin => bin.split('').map(b => (b === '1' ? 7 : 8));
+  const POS_SIDE = { upper: '上卦', lower: '下卦' };
+  // 體用關係的五行寫法，例：用卦火克體卦金。
+  const REL_VERB = {
+    'yong-sheng-ti': c => `用卦${c.yongElement}生體卦${c.tiElement}`,
+    'ti-ke-yong': c => `體卦${c.tiElement}克用卦${c.yongElement}`,
+    'bi-he': c => `體用同屬${c.tiElement}`,
+    'ti-sheng-yong': c => `體卦${c.tiElement}生用卦${c.yongElement}`,
+    'yong-ke-ti': c => `用卦${c.yongElement}克體卦${c.tiElement}`
+  };
+  const statusTag = st => `<span class="tag ${st === 'verified' ? '' : 'warn'}">${esc(STATUS[st] || STATUS.pending)}</span>`;
+  const sourceTitle = id => (GG.SOURCES.find(x => x.id === id) || {}).title || id;
+  // 起卦算式：照 ruleTrace 的輸入輸出寫出，整除時註明取 8 或 6。
+  function meihuaCalcHTML(c) {
+    const stepOf = id => (c.ruleTrace || []).find(x => x.ruleId === id) || {};
+    const div = (sum, d, got) => `${sum} ÷ ${d}，${sum % d === 0 ? '整除，取 ' + d : '餘 ' + got}`;
+    const i = c.inputs || {};
+    const rows = [];
+    if (c.method === 'time') {
+      const bn = stepOf('branch-number').output || {}, tc = stepOf('time-cast').output || {};
+      rows.push(`農曆：${i.yearBranch}年 ${i.leap ? '閏' : ''}${i.lunarMonth} 月 ${i.lunarDay} 日 ${i.hourBranch}時（年支數 ${bn.year}、時支數 ${bn.hour}）`);
+      rows.push(`上卦：年支數＋月＋日＝${tc.upperSum}，${div(tc.upperSum, 8, tc.upperNum)} → ${c.upper}`);
+      rows.push(`下卦：再加時支數＝${tc.lowerSum}，${div(tc.lowerSum, 8, tc.lowerNum)} → ${c.lower}`);
+      rows.push(`動爻：${div(tc.lowerSum, 6, c.moving)} → ${POS_NAME[c.moving - 1]}`);
+    } else {
+      const ns = stepOf('numbers-cast'), nc = ns.output || {}, ni = ns.inputs || {};
+      rows.push(`上卦：第一個數 ${div(i.a, 8, nc.upperNum)} → ${c.upper}`);
+      rows.push(`下卦：第二個數 ${div(i.b, 8, nc.lowerNum)} → ${c.lower}`);
+      rows.push(`動爻：兩數相加再加時支數（${i.hourBranch}時 ${ni.hourNum}）＝${nc.sum}，${div(nc.sum, 6, c.moving)} → ${POS_NAME[c.moving - 1]}`);
+    }
+    return `<ul class="mh-calc">${rows.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  }
+  function meihuaRulesHTML(c) {
+    const seen = [];
+    (c.ruleTrace || []).forEach(x => { if (seen.indexOf(x.ruleId) < 0) seen.push(x.ruleId); });
+    return `<ul class="mh-rules">${seen.map(id => {
+      const rule = GG.MEIHUA.rules.find(x => x.id === id);
+      return rule ? `<li>${esc(rule.text)}${statusTag(rule.status)}</li>` : '';
+    }).join('')}</ul>`;
+  }
+  function renderMeihua(r, saveError) {
+    const c = r.meihua;
+    const P = GG.hex.byNumber(c.primaryHex), M = GG.hex.byNumber(c.mutualHex), C = GG.hex.byNumber(c.changedHex);
+    const rel = GG.MEIHUA.relations.find(x => x.id === c.relation);
+    const verb = REL_VERB[c.relation];
+    const q = rel && rel.quote;
+    const N = GG.MEIHUA_NOTES;
+    render(`${backLink()}<p class="q-eyebrow">梅花易數 · 卦象</p>
+      ${saveErrorHTML(saveError)}
+      <div class="buyi-q">你問：${esc(r.question)}</div>
+      ${timesHTML(r)}
+      <div class="trio">${fig(c.lines, '本卦・' + esc(P.name))}${fig(binValues(M.binary), '互卦・' + esc(M.name))}${fig(binValues(C.binary), '變卦・' + esc(C.name))}</div>
+      <p class="frame-note">${esc(N.frame)}</p>
+      <div class="anchor"><h2>${esc(P.fullName)} 之 ${esc(C.fullName)}</h2>
+        <p class="fine">互卦 ${esc(M.fullName)}・動爻在${esc(POS_NAME[c.moving - 1])}</p>
+        <dl class="ty">
+          <div><dt>體卦</dt><dd>${esc(c.ti)}・${esc(c.tiElement)}（${esc(POS_SIDE[c.tiPosition])}）</dd></div>
+          <div><dt>用卦</dt><dd>${esc(c.yong)}・${esc(c.yongElement)}（${esc(POS_SIDE[c.yongPosition])}，動爻所在）</dd></div>
+          <div><dt>體用</dt><dd><b>${esc(rel ? rel.name : c.relation)}</b>${verb ? '：' + esc(verb(c)) : ''}</dd></div>
+        </dl>
+        <p class="fine">${esc(N.relation)}</p>
+        ${q && q.original ? `<blockquote class="quote"><p class="orig">${esc(q.original)}</p>
+          <p class="fine">出處：${esc(sourceTitle(q.sourceId))}・${esc(q.location || '')}${statusTag(rel.status)}</p></blockquote>`
+          : '<p class="fine">原典引文：未取得。</p>'}
+      </div>
+      ${readingBlock({ hex: c.primaryHex, kind: 'line', position: c.moving, role: '動爻' })}
+      ${readingBlock({ hex: c.primaryHex, kind: 'judgment' })}
+      <p class="fine">白話為練息場自譯草稿，僅供參考。</p>
+      ${riskHTML(r)}
+      <p class="fine">${esc(N.noAi)}</p>
+      ${saveError ? watchHTML(r) : reviewHTML(r)}
+      <details class="more"><summary>起卦與規則細節</summary>
+        ${meihuaCalcHTML(c)}
+        <p>本卦 ${esc(P.fullName)}（第 ${P.number} 卦）・互卦 ${esc(M.fullName)}（第 ${M.number} 卦）・變卦 ${esc(C.fullName)}（第 ${C.number} 卦）</p>
+        ${meihuaRulesHTML(c)}
+        <p>規則集 ${esc(c.ruleSetVersion)}${statusTag('pending')}・表 ${esc(GG.MEIHUA.version)}</p>
+        <p>經文原文：本卦 ${esc(originalStatus(P))}・白話：${esc(STATUS[P.provenance.literal.status])}</p>
+        <p class="fine">${esc(N.scope)}</p>
+      </details>
+      ${saveError ? '' : followupHTML(r)}
+      ${ACTIONS_HTML}`);
+    bindRecord(r);
+  }
+
+  // 判讀頁共用的按鈕：返回、複製、再問、看紀錄、追記、回顧、刪除。追記與回顧只追加，不改原判讀。
+  function bindRecord(r) {
+    by('back').onclick = showHome;
     if (by('copy')) by('copy').onclick = () => copyText(JSON.stringify(r, null, 2), by('copy'));
     by('new').onclick = () => showAsk();
     by('hist').onclick = showHistory;
@@ -531,7 +775,9 @@
       }
       const rv = validReviews(r);
       const last = rv.length ? rv[rv.length - 1] : null;
-      return `<li><button type="button" class="row" data-id="${esc(r.id)}"><span class="when">${esc(fmt(r.castAt))}</span>
+      let how = '';
+      try { how = '・' + methodLabel(r); } catch (e) { how = ''; }
+      return `<li><button type="button" class="row" data-id="${esc(r.id)}"><span class="when">${esc(fmt(r.castAt) + how)}</span>
         <span class="hq">${esc(r.question)}</span><span class="gua">${gua}${last ? `<span class="tag">${esc(OUTCOME[last.outcome])}</span>` : ''}</span></button></li>`;
     }).join('');
     render(`${backLink()}${head('卜易 · 紀錄', '我的問事紀錄')}

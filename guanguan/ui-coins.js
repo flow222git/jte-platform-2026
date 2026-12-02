@@ -1,4 +1,4 @@
-// 觀觀畫面小零件：古錢圖與六爻堆疊。只產生 HTML 字串，不碰 DOM、不含使用者文字。
+// 觀觀畫面小零件：古錢圖、六爻堆疊與蓍草三變。只產生 HTML 字串，不碰 DOM、不含使用者文字。
 // 古錢 SVG 與爻條樣式移植自 ven-i/index.html（coinSVG 約第 1387 行、yaoSymbol 約第 1491 行）。
 (() => {
   const GG = window.GG = window.GG || {};
@@ -47,5 +47,26 @@
   // 每爻結果文字，例：「第 2 爻：9 · 老陽（變爻）」
   const resultText = (n, sum) => `第 ${n} 爻：${sum} · ${LINE_NAME[sum]}`;
 
-  GG.ui = { POS, LINE_NAME, coinSVG, faceOf, yaoHTML, stackHTML, resultText };
+  // 大衍筮法一爻的三變（GG.yarrow.line 的結果）：每一變的分堆、掛一、餘數與剩下的策數。line 為空時顯示起始的四十九策。
+  const CHANGE = ['第一變', '第二變', '第三變'];
+  const n = x => (Number.isInteger(x) ? x : '');
+  function yarrowHTML(line, fresh) {
+    if (!line || !Array.isArray(line.changes)) {
+      return '<div class="ys-idle"><span class="ys-count">49</span> 策，分成兩堆後開始第一變</div>';
+    }
+    let before = 49;
+    const rows = line.changes.map((c, i) => {
+      const s = c.split || [], r = c.remainders || [];
+      const row = `<li class="${fresh ? 'fresh' : ''}" style="${fresh ? 'animation-delay:' + (i * 0.25) + 's' : ''}">
+        <span class="ys-n">${CHANGE[i]}</span>
+        <span class="ys-do">${n(before)} 策分 ${n(s[0])}｜${n(s[1])}，掛一，餘 ${n(r[0])}、${n(r[1])}，去 ${n(c.removed)}</span>
+        <span class="ys-left">剩 <b>${n(c.after)}</b> 策</span></li>`;
+      before = c.after;
+      return row;
+    }).join('');
+    return `<ol class="ys" aria-label="三變過程">${rows}</ol>`;
+  }
+  const yarrowResultText = (k, line) => `第 ${k} 爻：${line.changes[2].after} 策 ÷ 4 ＝ ${line.value} · ${LINE_NAME[line.value]}`;
+
+  GG.ui = { POS, LINE_NAME, coinSVG, faceOf, yaoHTML, stackHTML, resultText, yarrowHTML, yarrowResultText };
 })();

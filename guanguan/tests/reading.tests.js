@@ -151,6 +151,14 @@ T.suite('reading', async () => {
     const hb = GG.cal.lunarDate(Date.parse(i.castAt), 'Asia/Taipei', GG.CONFIG.ziRuleDefault).hourBranch;
     T.deepEq(r.meihua, GG.meihua.fromNumbers(12, 34, hb)); T.eq(r.sessionId, 'ss-2'); T.deepEq(r.riskFlags, ['手術']);
   });
+  await T.check('createMeihua:時間精度與起心動念照六爻紀錄的寫法記下（只記錄，不參與排盤）', () => {
+    const a = GG.reading.createMeihua(mbase());
+    T.eq(a.timePrecision, 'exact'); T.ok(!('intentAt' in a));
+    const i = mbase(); i.timePrecision = 'approx'; i.intentAt = '2026-11-30T01:00:00.000Z'; i.intentPrecision = 'weird';
+    const r = GG.reading.createMeihua(i);
+    T.eq(r.timePrecision, 'approx'); T.eq(r.intentAt, '2026-11-30T01:00:00.000Z'); T.eq(r.intentPrecision, 'approx');
+    T.deepEq(r.meihua, a.meihua);
+  });
   await T.check('createMeihua:空問題、壞時區、超出曆法範圍會被拒絕', () => {
     const a = mbase(); a.question = ' '; T.throws(() => GG.reading.createMeihua(a));
     const b = mbase(); b.timezone = 'Nowhere/Land'; T.throws(() => GG.reading.createMeihua(b));

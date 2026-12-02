@@ -212,3 +212,34 @@ details.rules p{margin-top:6px}
 .ai-h{font-family:var(--serif);font-weight:600;font-size:15px;color:var(--accent);margin:12px 0 2px}
 .ai-p{font-size:15px;line-height:1.8;margin:4px 0 0;white-space:pre-line;overflow-wrap:anywhere}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* 3a 畫面一：占法選項、蓍草三變、梅花判讀 */
+[hidden]{display:none!important}
+.opts{display:flex;flex-direction:column;gap:10px;border-left:2px solid var(--accent-soft);padding-left:12px}
+.nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.nums input{width:100%}
+.ys-wrap{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.ys-cap{margin:0;font-size:13px;color:var(--ink-soft)}
+.ys-idle{text-align:center;font-size:14px;color:var(--ink-soft);font-family:var(--serif)}
+.ys-count{font-size:22px;color:var(--accent)}
+.ys{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.ys li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 10px;align-items:baseline;
+  padding:7px 0;border-bottom:1px solid var(--line);font-size:13.5px;color:var(--ink-soft)}
+.ys li.fresh{animation:rise .4s ease both}
+.ys .ys-n{font-family:var(--serif);color:var(--ink)}
+.ys .ys-do{overflow-wrap:anywhere}
+.ys .ys-left{font-family:var(--serif);white-space:nowrap}
+.ys .ys-left b{font-size:17px;font-weight:500;color:var(--accent)}
+.ys-wrap .coin-result{text-align:center}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.trio .hexfig{width:auto;min-width:0}
+.trio .hexfig .yao .ynum{display:none}
+.ty{margin:10px 0;display:flex;flex-direction:column;gap:4px;font-size:14.5px}
+.ty div{display:flex;gap:10px}
+.ty dt{color:var(--ink-faint);flex:none}
+.ty dd{margin:0;overflow-wrap:anywhere}
+.ty b{font-family:var(--serif);font-weight:600;color:var(--accent)}
+.quote{margin:10px 0 0;padding:6px 0 0 14px;border-left:2px solid var(--accent)}
+.quote .fine{margin-top:4px}
+.mh-calc,.mh-rules{margin:6px 0;padding-left:1.2em;font-size:14px;display:flex;flex-direction:column;gap:4px}
+.mh-rules .tag{margin-left:6px}

@@ -114,6 +114,7 @@
       askedAt: input.askedAt,
       castAt: input.castAt,
       timezone: input.timezone,
+      timePrecision: input.timePrecision || 'exact',
       ziRule,
       meihua: chart,
       primaryHex: chart.primaryHex,
@@ -124,6 +125,11 @@
       followups: [],
       createdAt: input.now || new Date().toISOString()
     };
+    // 起心動念：與六爻紀錄同寫法，只記錄，不參與排盤。
+    if (input.intentAt) {
+      r.intentAt = input.intentAt;
+      r.intentPrecision = input.intentPrecision === 'exact' ? 'exact' : 'approx';
+    }
     if (input.sessionId) r.sessionId = input.sessionId;
     return r;
   }
