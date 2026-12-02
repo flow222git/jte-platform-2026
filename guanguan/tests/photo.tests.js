@@ -266,12 +266,144 @@ T.suite('photo', async () => {
     T.eq(TX.buttons.retake, '重拍'); T.eq(TX.buttons.cancel, '取消');
     ['processing', 'recognizing'].forEach(k => T.ok(typeof TX.status[k] === 'string' && TX.status[k], 'status.' + k));
     ['consistent', 'conflict', 'poemMatch', 'other', 'unreadable'].forEach(k => T.ok(typeof TX.results[k] === 'string' && TX.results[k], 'results.' + k));
-    ['decode', 'tooLarge', 'unreadable', 'network'].forEach(k => T.ok(typeof TX.errors[k] === 'string' && TX.errors[k], 'errors.' + k));
+    ['decode', 'tooLarge', 'unreadable', 'network', 'rotation', 'rejected', 'invalid'].forEach(k => T.ok(typeof TX.errors[k] === 'string' && TX.errors[k], 'errors.' + k));
     T.eq(TX.fromPoem, '由詩句比對推得');
     T.eq(TX.unconfirmed, '未確認');
     T.eq(TX.conflictFields.ganzhi(12, '乙未', 10), '籤紙印第 12 籤，但干支乙未對應的是第 10 籤');
     T.eq(TX.conflictFields.poem(12, true), '籤號與干支一致，但詩句與第 12 籤差異很大');
     const all = JSON.stringify(TX);
     T.ok(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(all), '不用 emoji');
+  });
+
+  // ── prepare（縮圖、旋轉、重新編碼去 EXIF）與 hasExif ──
+  // 合成圖：左半紅、右半藍，用來確認旋轉方向（順時針）。
+  const mkBlob = (w, h, type) => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d'), half = Math.floor(w / 2);
+    g.fillStyle = '#d00'; g.fillRect(0, 0, half, h);
+    g.fillStyle = '#00d'; g.fillRect(half, 0, w - half, h);
+    return new Promise(res => c.toBlob(res, type || 'image/jpeg', 0.9));
+  };
+  const bytesOf = async blob => new Uint8Array(await blob.arrayBuffer());
+  // 在 SOI（FF D8）之後插入一段 APP1 Exif 區段：Exif\0\0＋最小的大端 TIFF 檔頭（0 個欄位）。
+  const withExif = bytes => {
+    const payload = [0x45, 0x78, 0x69, 0x66, 0, 0, 0x4D, 0x4D, 0x00, 0x2A, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0];
+    const len = payload.length + 2;
+    const seg = [0xFF, 0xE1, len >> 8, len & 255].concat(payload);
+    const out = new Uint8Array(bytes.length + seg.length);
+    out.set(bytes.subarray(0, 2), 0); out.set(seg, 2); out.set(bytes.subarray(2), 2 + seg.length);
+    return out;
+  };
+  const exifBlob = async (w, h) => new Blob([withExif(await bytesOf(await mkBlob(w, h)))], { type: 'image/jpeg' });
+  const b64bytes = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const decodeOut = r => createImageBitmap(new Blob([b64bytes(r.data)], { type: 'image/jpeg' }));
+  const px = (bmp, x, y) => {
+    const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+    const g = c.getContext('2d'); g.drawImage(bmp, 0, 0);
+    return g.getImageData(x, y, 1, 1).data;
+  };
+  const isRed = p => p[0] > 150 && p[2] < 100, isBlue = p => p[2] > 150 && p[0] < 100;
+
+  await T.check('hasExif：合成的 APP1 Exif 區段認得出來；一般 canvas JPEG、非 JPEG、XMP 的 APP1 不算', async () => {
+    const plain = await bytesOf(await mkBlob(40, 30));
+    T.eq(plain[0], 0xFF); T.eq(plain[1], 0xD8);
+    T.eq(P.hasExif(plain), false, 'canvas 直接輸出的 JPEG 沒有 EXIF');
+    T.eq(P.hasExif(withExif(plain)), true);
+    T.eq(P.hasExif(await bytesOf(await exifBlob(40, 30))), true);
+    const xmp = withExif(plain); xmp.set([0x68, 0x74, 0x74, 0x70, 0x3A, 0x2F], 6);
+    T.eq(P.hasExif(xmp), false, 'APP1 但不是 Exif');
+    T.eq(P.hasExif(await bytesOf(await mkBlob(40, 30, 'image/png'))), false, 'PNG');
+    T.eq(P.hasExif(new Uint8Array(0)), false); T.eq(P.hasExif(new Uint8Array([0xFF, 0xD8])), false);
+    T.eq(P.hasExif(null), false);
+  });
+
+  await T.check('prepare：含 EXIF 的大圖縮到長邊 1600、重新編碼成 JPEG、EXIF 去掉', async () => {
+    const src = await exifBlob(2000, 1000);
+    T.eq(P.hasExif(await bytesOf(src)), true, '輸入確實有 EXIF');
+    const r = await P.prepare(src, 0);
+    T.eq(r.ok, true, String(r.error));
+    T.deepEq(Object.keys(r).sort(), ['bytes', 'data', 'height', 'ok', 'width']);
+    T.eq(r.width, 1600); T.eq(r.height, 800);
+    T.ok(/^[A-Za-z0-9+/]+={0,2}$/.test(r.data) && r.data.length % 4 === 0, 'base64');
+    T.ok(r.data.indexOf('/9j/') === 0, 'JPEG 檔頭');
+    const out = b64bytes(r.data);
+    T.eq(out.length, r.bytes); T.ok(r.bytes >= 1 && r.bytes <= 1500000, 'bytes ' + r.bytes);
+    T.eq(P.hasExif(out), false, '輸出沒有 EXIF');
+    const bmp = await decodeOut(r);
+    T.eq(bmp.width, 1600); T.eq(bmp.height, 800);
+    T.ok(isRed(px(bmp, 100, 400)) && isBlue(px(bmp, 1500, 400)), '沒旋轉：左紅右藍');
+  });
+
+  await T.check('prepare：90／180／270 度順時針旋轉，90 與 270 寬高互換', async () => {
+    const src = await exifBlob(2000, 1000);
+    let r = await P.prepare(src, 90);
+    T.eq(r.ok, true); T.eq(r.width, 800); T.eq(r.height, 1600);
+    let bmp = await decodeOut(r);
+    T.eq(bmp.width, 800); T.eq(bmp.height, 1600);
+    T.ok(isRed(px(bmp, 400, 100)) && isBlue(px(bmp, 400, 1500)), '90 度：原本左邊轉到上面');
+    T.eq(P.hasExif(b64bytes(r.data)), false);
+    r = await P.prepare(src, 180);
+    T.eq(r.width, 1600); T.eq(r.height, 800);
+    bmp = await decodeOut(r);
+    T.ok(isBlue(px(bmp, 100, 400)) && isRed(px(bmp, 1500, 400)), '180 度：左右對調');
+    r = await P.prepare(src, 270);
+    T.eq(r.width, 800); T.eq(r.height, 1600);
+    bmp = await decodeOut(r);
+    T.ok(isBlue(px(bmp, 400, 100)) && isRed(px(bmp, 400, 1500)), '270 度：原本左邊轉到下面');
+  });
+
+  await T.check('prepare：小圖不放大；直式長邊也縮到 1600；PNG 也輸出 JPEG', async () => {
+    let r = await P.prepare(await mkBlob(300, 200), 0);
+    T.eq(r.ok, true); T.eq(r.width, 300); T.eq(r.height, 200);
+    r = await P.prepare(await mkBlob(300, 200), 90);
+    T.eq(r.width, 200); T.eq(r.height, 300);
+    r = await P.prepare(await mkBlob(1000, 2400), 0);
+    T.eq(r.width, 667); T.eq(r.height, 1600);
+    r = await P.prepare(await mkBlob(1600, 1600, 'image/png'), 0);
+    T.eq(r.ok, true); T.eq(r.width, 1600); T.eq(r.height, 1600); T.ok(r.data.indexOf('/9j/') === 0, 'PNG 轉成 JPEG');
+  });
+
+  await T.check('prepare：不是圖片、空資料、不合法的旋轉角度都回錯誤', async () => {
+    const E = TX.errors;
+    for (const b of [new Blob(['not an image'], { type: 'text/plain' }), new Blob([], { type: 'image/jpeg' }),
+      new Blob([new Uint8Array([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3])], { type: 'image/jpeg' }), null, undefined, 'x']) {
+      const r = await P.prepare(b, 0);
+      T.deepEq(r, { ok: false, error: E.decode });
+    }
+    const img = await mkBlob(40, 30);
+    for (const rot of [45, -90, 360, '90', NaN]) {
+      const r = await P.prepare(img, rot);
+      T.eq(r.ok, false, 'rotation ' + rot); T.eq(r.error, E.rotation);
+    }
+    T.eq((await P.prepare(img)).ok, true, '省略旋轉當 0');
+  });
+
+  await T.check('prepare：超過上限先降品質再試，仍超過回 tooLarge', async () => {
+    const src = await exifBlob(2000, 1000);
+    const first = await P.prepare(src, 0);
+    const lower = await P.prepare(src, 0, { maxBytes: first.bytes - 1 });
+    T.eq(lower.ok, true, '降到 0.7 後過關'); T.ok(lower.bytes < first.bytes, lower.bytes + ' < ' + first.bytes);
+    T.eq(P.hasExif(b64bytes(lower.data)), false);
+    T.deepEq(await P.prepare(src, 0, { maxBytes: 100 }), { ok: false, error: TX.errors.tooLarge });
+    T.eq(P.MAX_BYTES, 1500000); T.eq(P.MAX_SIDE, 1600); T.deepEq(P.QUALITY, [0.85, 0.7]);
+  });
+
+  await T.check('prepare：createImageBitmap 失敗時退回 <img>，object URL 用完 revoke', async () => {
+    const orig = window.createImageBitmap, origRevoke = URL.revokeObjectURL, made = [], revoked = [];
+    const origCreate = URL.createObjectURL;
+    window.createImageBitmap = () => Promise.reject(new Error('no bitmap'));
+    URL.createObjectURL = b => { const u = origCreate.call(URL, b); made.push(u); return u; };
+    URL.revokeObjectURL = u => { revoked.push(u); return origRevoke.call(URL, u); };
+    let r, bad;
+    try {
+      r = await P.prepare(await exifBlob(2000, 1000), 90);
+      bad = await P.prepare(new Blob(['not an image'], { type: 'image/jpeg' }), 0);
+    } finally {
+      window.createImageBitmap = orig; URL.revokeObjectURL = origRevoke; URL.createObjectURL = origCreate;
+    }
+    T.eq(r.ok, true, String(r.error)); T.eq(r.width, 800); T.eq(r.height, 1600);
+    T.eq(P.hasExif(b64bytes(r.data)), false);
+    T.deepEq(bad, { ok: false, error: TX.errors.decode });
+    T.eq(made.length, 2); T.deepEq(revoked, made, '每個 object URL 都 revoke');
   });
 });

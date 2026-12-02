@@ -256,6 +256,35 @@
     return send(f, o, body);
   }
 
+  // ── 3c 拍照辨籤（mode:'slipPhoto'；Worker 契約見 ai.tests.js 標準版 ggValidateSlipPhoto／ggValidateOcr）──
+  // 請求 { mode:'slipPhoto', image:{ mediaType:'image/jpeg', data:<base64> } }；回應 { ocr, model }。
+  // prepared 是 GG.photo.prepare 的成功結果（已縮圖、重新編碼、無 EXIF）。只送照片，不送問題、紀錄或廟名。
+  function buildSlipPhotoRequest(prepared) {
+    return { mode: 'slipPhoto', image: { mediaType: 'image/jpeg', data: prepared.data } };
+  }
+
+  // → Promise<{ok:true, ocr, model} | {ok:false, error, status?}>；不丟錯。需 CONFIG.aiSlipPhoto 為 true。
+  // 400／502（照片無法辨識）、413（太大）、網路錯誤與回應 ocr 不合格用 PHOTO_TEXT 的說明；429、逾時等沿用 MSG。
+  async function recognizeSlip(prepared, fetchImpl, opts) {
+    if (!GG.CONFIG || GG.CONFIG.aiSlipPhoto !== true) return { ok: false, error: NEW_MODE_MSG.disabled };
+    const E = GG.PHOTO_TEXT.errors;
+    if (!prepared || prepared.ok !== true || typeof prepared.data !== 'string' || !prepared.data) return { ok: false, error: E.decode };
+    const body = JSON.stringify(buildSlipPhotoRequest(prepared));
+    const f = resolveFetch(fetchImpl);
+    if (!f) return { ok: false, error: E.network };
+    const o = Object.assign({ timeoutMs: TIMEOUT_MS, endpoint: GG.CONFIG.aiEndpoint }, opts);
+    const res = await send(f, o, body, data => {
+      const ocr = data && typeof data === 'object' ? data.ocr : undefined;
+      if (GG.photo.checkOcr(ocr) !== null) return { ok: false, status: 200, error: E.invalid };
+      return { ok: true, ocr, model: typeof data.model === 'string' ? data.model : '' };
+    });
+    if (res.ok) return res;
+    if (res.status === 400 || res.status === 502) return { ok: false, status: res.status, error: E.rejected };
+    if (res.status === 413) return { ok: false, status: 413, error: E.tooLarge };
+    if (res.error === MSG.network) return { ok: false, error: E.network };
+    return res;
+  }
+
   // pick(data)：把 200 的回應轉成成功結果，回 null 表示內容不可用；省略時為單卦解讀的 {reading, model}。
   async function send(f, o, body, pick) {
     const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
@@ -287,5 +316,6 @@
     }
   }
   GG.ai = { buildRequest, interpret, clip, LIMIT, MSG, liuyaoFacts, readingFact,
-    aiMethodIds, buildSuggestRequest, buildSynthesisRequest, suggest, synthesize, buildQianRequest, interpretQian };
+    aiMethodIds, buildSuggestRequest, buildSynthesisRequest, suggest, synthesize, buildQianRequest, interpretQian,
+    buildSlipPhotoRequest, recognizeSlip };
 })();

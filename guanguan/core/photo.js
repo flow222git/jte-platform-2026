@@ -150,5 +150,123 @@
     return src.map((ch, k) => ({ ch, same: same[k] }));
   }
 
-  GG.photo = { VARIANTS, OTHER_LABELS, normalize, similarity, rank, match, diffChars };
+  // ── 辨識稿防禦檢查：前端自己的一份，規則與 canonical ggValidateOcr（tests/ai.tests.js 標準版）相同 ──
+  // 回傳錯誤字串或 null。Worker 已驗證過，這裡再擋一次，避免舊版或異常的回應進到畫面。
+  const OCR_KEYS = ['readable', 'slipNumber', 'ganzhi', 'lines', 'traditionLabel', 'temple', 'deity', 'unclear'];
+  const STEMS = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'];
+  const BRANCHES = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
+  const CTRL = /[\u0000-\u001F\u007F\u0085\u2028\u2029]/;
+  function checkOcr(o) {
+    const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+    const hasOwn = (x, k) => Object.prototype.hasOwnProperty.call(x, k);
+    // 依碼點計字數；不得只有空白、不得含控制字元與換行類字元
+    const isText = (v, max) => typeof v === 'string' && v.trim().length >= 1 && Array.from(v).length <= max && !CTRL.test(v);
+    const textOrNull = (v, max) => v === null || isText(v, max);
+    const isGanzhi = v => typeof v === 'string' && v.length === 2 && STEMS.indexOf(v[0]) >= 0 && BRANCHES.indexOf(v[1]) >= 0
+      && STEMS.indexOf(v[0]) % 2 === BRANCHES.indexOf(v[1]) % 2;
+    const textList = v => Array.isArray(v) && v.length <= 8 && v.every(s => isText(s, 40));
+    if (!isObj(o) || !Object.keys(o).every(k => OCR_KEYS.indexOf(k) >= 0) || !OCR_KEYS.every(k => hasOwn(o, k))) return '辨識結果格式不對。';
+    if (typeof o.readable !== 'boolean') return '辨識結果的可讀標記不對。';
+    if (o.slipNumber !== null && (!Number.isInteger(o.slipNumber) || o.slipNumber < 1 || o.slipNumber > 200)) return '辨識結果的籤號不對。';
+    if (o.ganzhi !== null && !isGanzhi(o.ganzhi)) return '辨識結果的干支不對。';
+    if (!textList(o.lines)) return '辨識結果的詩句應為 0 到 8 列、每列 1 到 40 字。';
+    if (!textOrNull(o.traditionLabel, 20) || !textOrNull(o.temple, 30) || !textOrNull(o.deity, 20)) return '辨識結果的籤系、廟名或神明名不對。';
+    if (!textList(o.unclear)) return '辨識結果的看不清說明不對。';
+    if (o.readable === false && o.lines.length !== 0) return '辨識結果標為讀不到，卻有詩句。';
+    return null;
+  }
+
+  // ── 照片：縮圖、旋轉、重新編碼成 JPEG（重新編碼即去掉 EXIF，含 GPS）──
+  // 照片只在記憶體：不寫 localStorage、IndexedDB、sessionStorage 或任何快取；退路用的 object URL 用完就 revoke。
+  const MAX_SIDE = 1600, MAX_BYTES = 1500000, QUALITY = [0.85, 0.7];
+  const ROTATIONS = [0, 90, 180, 270];
+  const EXIF_SIG = [0x45, 0x78, 0x69, 0x66, 0, 0]; // Exif\0\0
+
+  // 依 JPEG 區段走到 SOS（FF DA）為止，找 APP1（FF E1）且內容以 Exif\0\0 起頭者。
+  function hasExif(bytes) {
+    if (!bytes || typeof bytes.length !== 'number' || bytes.length < 4 || bytes[0] !== 0xFF || bytes[1] !== 0xD8) return false;
+    let i = 2;
+    while (i + 4 <= bytes.length) {
+      if (bytes[i] !== 0xFF) return false;
+      const m = bytes[i + 1];
+      if (m === 0xFF) { i += 1; continue; } // 填充位元組
+      if (m === 0xDA || m === 0xD9) return false; // 影像資料開始或檔尾：檔頭區段已走完
+      if (m === 0x01 || (m >= 0xD0 && m <= 0xD7)) { i += 2; continue; } // 沒有長度欄位的標記
+      const len = (bytes[i + 2] << 8) | bytes[i + 3];
+      if (len < 2) return false;
+      if (m === 0xE1 && len >= 2 + EXIF_SIG.length && EXIF_SIG.every((b, k) => bytes[i + 4 + k] === b)) return true;
+      i += 2 + len;
+    }
+    return false;
+  }
+
+  // 解碼：先用 createImageBitmap，失敗退回 <img>＋object URL。回傳 { src, w, h, close } 或 null；close() 釋放資源（含 revoke）。
+  async function decodeImage(blob) {
+    if (typeof createImageBitmap === 'function') {
+      try {
+        const b = await createImageBitmap(blob);
+        if (b && b.width > 0 && b.height > 0) return { src: b, w: b.width, h: b.height, close: () => { if (b.close) b.close(); } };
+      } catch (e) { /* 退回 <img> */ }
+    }
+    const url = URL.createObjectURL(blob);
+    const release = () => URL.revokeObjectURL(url);
+    try {
+      const img = new Image();
+      await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+      if (!img.naturalWidth || !img.naturalHeight) { release(); return null; }
+      return { src: img, w: img.naturalWidth, h: img.naturalHeight, close: release };
+    } catch (e) { release(); return null; }
+  }
+  const toJpeg = (canvas, q) => new Promise(res => {
+    try { canvas.toBlob(b => res(b || null), 'image/jpeg', q); } catch (e) { res(null); }
+  });
+  function toBase64(bytes) {
+    let s = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
+
+  // prepare(blob, rotation) → Promise<{ok:true, data:<base64>, width, height, bytes} | {ok:false, error}>；不丟錯。
+  // 長邊最多 1600px（不放大）、順時針旋轉 0／90／180／270、JPEG 品質 0.85，超過 1,500,000 bytes 改 0.7 再試，仍超過回錯誤。
+  // opts.maxBytes 只給測試用（模擬照片太大），正式呼叫不帶。
+  async function prepare(blob, rotation, opts) {
+    const E = GG.PHOTO_TEXT.errors;
+    const rot = rotation === undefined ? 0 : rotation;
+    if (ROTATIONS.indexOf(rot) < 0) return { ok: false, error: E.rotation };
+    const max = opts && opts.maxBytes > 0 ? opts.maxBytes : MAX_BYTES;
+    if (typeof Blob === 'undefined' || !(blob instanceof Blob) || !blob.size) return { ok: false, error: E.decode };
+    const img = await decodeImage(blob);
+    if (!img) return { ok: false, error: E.decode };
+    let canvas = null;
+    try {
+      const scale = Math.min(1, MAX_SIDE / Math.max(img.w, img.h));
+      const w = Math.max(1, Math.round(img.w * scale)), h = Math.max(1, Math.round(img.h * scale));
+      const turn = rot === 90 || rot === 270;
+      canvas = document.createElement('canvas');
+      canvas.width = turn ? h : w; canvas.height = turn ? w : h;
+      const g = canvas.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, canvas.width, canvas.height); // 透明底（PNG）轉 JPEG 時不變黑
+      g.translate(canvas.width / 2, canvas.height / 2);
+      g.rotate(rot * Math.PI / 180);
+      g.drawImage(img.src, -w / 2, -h / 2, w, h);
+      for (const q of QUALITY) {
+        const out = await toJpeg(canvas, q);
+        if (!out) return { ok: false, error: E.decode };
+        if (out.size > max) continue;
+        const bytes = new Uint8Array(await out.arrayBuffer());
+        // 自檢：必須是 JPEG（FF D8）且沒有 EXIF，否則不送。
+        if (bytes[0] !== 0xFF || bytes[1] !== 0xD8 || hasExif(bytes)) return { ok: false, error: E.decode };
+        return { ok: true, data: toBase64(bytes), width: canvas.width, height: canvas.height, bytes: bytes.length };
+      }
+      return { ok: false, error: E.tooLarge };
+    } catch (e) {
+      return { ok: false, error: E.decode };
+    } finally {
+      img.close();
+      if (canvas) { canvas.width = 0; canvas.height = 0; }
+    }
+  }
+
+  GG.photo = { VARIANTS, OTHER_LABELS, normalize, similarity, rank, match, diffChars,
+    checkOcr, hasExif, prepare, MAX_SIDE, MAX_BYTES, QUALITY };
 })();

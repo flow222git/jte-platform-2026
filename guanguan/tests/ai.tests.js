@@ -1071,6 +1071,128 @@ T.suite('ai', async () => {
     T.ok(ggValidateOcr(null) !== null && ggValidateOcr([]) !== null && ggValidateOcr('{}') !== null);
   });
 
+  // ── 3c 前端：GG.photo.checkOcr（前端自己的一份）、buildSlipPhotoRequest、recognizeSlip ──
+  await T.check('checkOcr 與 canonical ggValidateOcr 結論一致（多組合格與不合格案例，錯誤訊息也相同）', () => {
+    const muts = [
+      o => o, o => { o.slipNumber = 200; }, o => { o.slipNumber = 1; }, o => { o.slipNumber = null; }, o => { o.ganzhi = null; },
+      o => { o.ganzhi = '癸亥'; }, o => { o.ganzhi = '甲子'; }, o => { o.lines = []; }, o => { o.lines = new Array(8).fill('詩'.repeat(40)); },
+      o => { o.lines[0] = '\u{2000B}'.repeat(40); }, o => { o.traditionLabel = null; o.temple = null; o.deity = null; },
+      o => { o.traditionLabel = '籤'.repeat(20); o.temple = '宮'.repeat(30); o.deity = '神'.repeat(20); },
+      o => { o.unclear = []; }, o => { o.unclear = new Array(8).fill('看'.repeat(40)); }, o => { o.lines[0] = ' 詩 '; },
+      o => { o.readable = false; o.lines = []; },
+      o => { o.extra = 1; }, o => { delete o.unclear; }, o => { delete o.readable; }, o => { delete o.ganzhi; },
+      o => { o.readable = 'true'; }, o => { o.readable = 1; }, o => { o.readable = null; }, o => { o.slipNumber = '33'; },
+      o => { o.slipNumber = 0; }, o => { o.slipNumber = 201; }, o => { o.slipNumber = 1.5; }, o => { o.slipNumber = -1; },
+      o => { o.slipNumber = NaN; }, o => { o.ganzhi = '甲'; }, o => { o.ganzhi = '甲丑'; }, o => { o.ganzhi = '乙子'; },
+      o => { o.ganzhi = '子甲'; }, o => { o.ganzhi = '甲子年'; }, o => { o.ganzhi = 5; }, o => { o.ganzhi = ''; },
+      o => { o.lines = '詩'; }, o => { o.lines = null; }, o => { o.lines = new Array(9).fill('詩'); },
+      o => { o.lines[0] = '詩'.repeat(41); }, o => { o.lines[0] = '   '; }, o => { o.lines[0] = ''; }, o => { o.lines[0] = 5; },
+      o => { o.lines[0] = '詩\u0085句'; }, o => { o.lines[0] = '詩\u2028句'; }, o => { o.lines[0] = '詩\u2029句'; },
+      o => { o.lines[0] = '詩\n句'; }, o => { o.lines[0] = '詩\u007F句'; }, o => { o.lines[0] = '詩\u0000'; },
+      o => { o.lines[0] = '\u3000'; }, o => { o.traditionLabel = '籤'.repeat(21); }, o => { o.temple = '宮'.repeat(31); },
+      o => { o.deity = '神'.repeat(21); }, o => { o.traditionLabel = '  '; }, o => { o.temple = 5; },
+      o => { o.deity = '神\u2028明'; }, o => { o.temple = '宮\u0085'; }, o => { o.unclear = new Array(9).fill('看不清'); },
+      o => { o.unclear = ['看'.repeat(41)]; }, o => { o.unclear = ['  ']; }, o => { o.unclear = 'x'; }, o => { o.unclear = null; },
+      o => { o.unclear = ['看\u2028不清']; }, o => { o.readable = false; }, o => { o.lines = [['詩']]; },
+      o => { o.slipNumber = 61; o.ganzhi = null; o.lines = []; }, o => { o.unclear = [5]; }
+    ];
+    let good = 0, bad = 0;
+    [ocrOk, ocrNone].forEach(base => muts.forEach((f, i) => {
+      const o = base(); f(o);
+      const want = ggValidateOcr(o), got = GG.photo.checkOcr(o);
+      T.eq(got, want, base.name + ' 第 ' + i + ' 組');
+      if (want === null) good += 1; else bad += 1;
+    }));
+    [null, undefined, [], '{}', 5, true].forEach(x => T.eq(GG.photo.checkOcr(x), ggValidateOcr(x), String(x)));
+    T.ok(good >= 15 && bad >= 60, '合格 ' + good + '、不合格 ' + bad);
+  });
+
+  const prepFake = () => ({ ok: true, data: JPEG_B64, width: 1, height: 1, bytes: 10 });
+  const realPrepared = async () => {
+    const c = document.createElement('canvas'); c.width = 40; c.height = 30;
+    const g = c.getContext('2d'); g.fillStyle = '#c33'; g.fillRect(0, 0, 40, 30);
+    const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+    return GG.photo.prepare(blob, 0);
+  };
+  await T.check('buildSlipPhotoRequest：輸出通過 ggValidateSlipPhoto（假資料與真的 prepare 結果）', async () => {
+    const p = clone(GG.ai.buildSlipPhotoRequest(prepFake()));
+    T.deepEq(p, { mode: 'slipPhoto', image: { mediaType: 'image/jpeg', data: JPEG_B64 } });
+    T.eq(ggValidateSlipPhoto(p), null);
+    const real = await realPrepared();
+    T.eq(real.ok, true, String(real.error));
+    const q = clone(GG.ai.buildSlipPhotoRequest(real));
+    T.deepEq(Object.keys(q).sort(), ['image', 'mode']); T.deepEq(Object.keys(q.image).sort(), ['data', 'mediaType']);
+    T.eq(ggValidateSlipPhoto(q), null, String(ggValidateSlipPhoto(q)));
+  });
+
+  await T.check('config：aiSlipPhoto 預設關閉；aiSlipPhotoConsent 照設計文件原文', () => {
+    T.eq(GG.CONFIG.aiSlipPhoto, false);
+    T.eq(GG.CONFIG.aiSlipPhotoConsent, '按下『送出辨識』後，這張照片會經 Cloudflare 送到 Anthropic 的 Claude 辨識籤紙上的字。照片在送出前已縮小並移除拍攝資訊（含位置），本工具不保存照片；照片中若有人臉或其他個人資料，請先避開再拍。');
+  });
+
+  await T.check('recognizeSlip：旗標關閉不送；照片沒處理好不送', async () => {
+    let n = 0;
+    const f = () => { n += 1; return resp(200, { ocr: ocrOk(), model: 'm' }); };
+    let res = await GG.ai.recognizeSlip(prepFake(), f);
+    T.deepEq(res, { ok: false, error: '這項 AI 功能尚未開放' }); T.eq(n, 0);
+    await withFlag('aiSlipPhoto', true, async () => {
+      for (const p of [null, undefined, { ok: false, error: 'x' }, { ok: true }, { ok: true, data: '' }, { ok: true, data: 5 }]) {
+        res = await GG.ai.recognizeSlip(p, f);
+        T.eq(res.ok, false); T.eq(res.error, GG.PHOTO_TEXT.errors.decode);
+      }
+      T.eq(n, 0, '不該送出');
+    });
+  });
+
+  await T.check('recognizeSlip 成功：回 ocr 與 model；送出的是 slipPhoto 契約 JSON', async () => {
+    await withFlag('aiSlipPhoto', true, async () => {
+      let sent = null;
+      const res = await GG.ai.recognizeSlip(prepFake(), (url, init) => { sent = { url, init }; return resp(200, { ocr: ocrOk(), model: 'claude-x' }); });
+      T.deepEq(res, { ok: true, ocr: ocrOk(), model: 'claude-x' });
+      T.eq(sent.url, GG.CONFIG.aiEndpoint); T.eq(sent.init.method, 'POST');
+      T.eq(ggValidateSlipPhoto(JSON.parse(sent.init.body)), null);
+      const none = await GG.ai.recognizeSlip(prepFake(), () => resp(200, { ocr: ocrNone() }));
+      T.deepEq(none, { ok: true, ocr: ocrNone(), model: '' });
+    });
+  });
+
+  await T.check('recognizeSlip 錯誤：400／502 照片無法辨識、413 太大、429、其他、網路錯誤、逾時', async () => {
+    await withFlag('aiSlipPhoto', true, async () => {
+      const E = GG.PHOTO_TEXT.errors;
+      const map = { 400: E.rejected, 502: E.rejected, 413: E.tooLarge, 429: '今天的解讀次數已用完', 403: '來源不被允許', 500: '服務暫時無法回應' };
+      T.eq(E.rejected, '這張照片沒辦法辨識，請補拍或手動填寫。');
+      for (const s of Object.keys(map)) {
+        const res = await GG.ai.recognizeSlip(prepFake(), () => resp(+s, { error: 'x' }));
+        T.eq(res.ok, false); T.eq(res.error, map[s], 'status ' + s); T.eq(res.ocr, undefined);
+      }
+      let res = await GG.ai.recognizeSlip(prepFake(), () => Promise.reject(new TypeError('Failed to fetch')));
+      T.deepEq(res, { ok: false, error: E.network });
+      let aborted = false;
+      res = await GG.ai.recognizeSlip(prepFake(), (url, init) => new Promise((resolve, reject) => {
+        init.signal.addEventListener('abort', () => { aborted = true; reject(new Error('AbortError')); });
+      }), { timeoutMs: 30 });
+      T.eq(res.ok, false); T.ok(res.error.indexOf('逾時') >= 0, res.error); T.ok(aborted, '應呼叫 abort');
+    });
+  });
+
+  await T.check('recognizeSlip：200 但 ocr 不合格（checkOcr 不過）或 JSON 壞掉，回錯誤不回 ocr', async () => {
+    await withFlag('aiSlipPhoto', true, async () => {
+      const E = GG.PHOTO_TEXT.errors;
+      const badOcr = [Object.assign(ocrOk(), { extra: 1 }), Object.assign(ocrOk(), { slipNumber: 0 }),
+        Object.assign(ocrNone(), { lines: ['詩'] }), Object.assign(ocrOk(), { ganzhi: '甲丑' }), null, [], 'x'];
+      for (const o of badOcr) {
+        const res = await GG.ai.recognizeSlip(prepFake(), () => resp(200, { ocr: o, model: 'm' }));
+        T.eq(res.ok, false, JSON.stringify(o)); T.eq(res.error, E.invalid); T.eq(res.ocr, undefined);
+      }
+      for (const body of [{}, null, { reading: '內容' }]) {
+        const res = await GG.ai.recognizeSlip(prepFake(), () => resp(200, body));
+        T.eq(res.ok, false); T.eq(res.error, E.invalid);
+      }
+      const broken = await GG.ai.recognizeSlip(prepFake(), () => Promise.resolve({ status: 200, json: () => Promise.reject(new SyntaxError('bad')) }));
+      T.eq(broken.ok, false); T.eq(broken.error, E.invalid);
+    });
+  });
+
   await T.check('ggValidateJiaobeiFacts：三種結果合格；名稱、faces、meaning 對不上或有未知鍵就擋', () => {
     jbCases().forEach(([name, r]) => T.eq(ggValidateJiaobeiFacts(clone(GG.methods.aiFacts(r))), null, name));
     const base = JSON.stringify(GG.methods.aiFacts(jbRec()));
