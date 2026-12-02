@@ -290,7 +290,7 @@ T.suite('qianMulti', async () => {
     T.deepEq(E.intro[1], ['來體驗看看科學的盡頭，', '再決定你要怎麼走。']);
     const all = E.intro.map(b => b.join('')).join('');
     T.ok(all.indexOf('不是預言') < 0 && all.indexOf('照見此刻的處境') < 0 && all.indexOf('照見') < 0);
-    T.eq(E.motto, '觀己，觀勢，觀其變');
+    T.eq(E.motto, '關關難過，請觀觀一起來過');
   });
 
   // ---- Task 8：文案定稿（設計文件 §8 與審查交接）----
