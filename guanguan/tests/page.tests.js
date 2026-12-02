@@ -1,7 +1,7 @@
 // 首頁 index.html 的發版檢查：本機 script 與樣式表都要帶同一個 ?v= 版本號，避免瀏覽器快取到新舊混搭的檔案。
 // 注意：這個測試檔用的是真實同源 localStorage（會建立並清掉測試資料），請在乾淨的瀏覽器設定檔（無個人資料）下執行。
 T.suite('page', async () => {
-  const VERSION = '3a2';
+  const VERSION = '3b2';
   const localRefs = async () => {
     const html = await (await fetch('../index.html', { cache: 'no-store' })).text();
     const refs = [];
@@ -112,5 +112,572 @@ T.suite('page', async () => {
       if (ids.open) ss.remove(ids.open);
       f.remove();
     }
+  });
+  // ───── 3b：擲筊、線上求籤、實體籤（單一卜卦）─────
+  await T.check('index.html 載入 3b 新檔案（擲筊、籤詩、ui-qian），且依相依順序', async () => {
+    const files = (await localRefs()).map(u => u.replace(/\?.*$/, '')).filter(u => /\.js$/.test(u));
+    ['data/jiaobei.js', 'data/qian-60jiazi.js', 'core/jiaobei.js', 'core/qian.js', 'ui-qian.js'].forEach(f => T.ok(files.includes(f), '沒有載入 ' + f));
+    const before = (a, b) => T.ok(files.indexOf(a) >= 0 && files.indexOf(a) < files.indexOf(b), a + ' 要在 ' + b + ' 之前');
+    before('data/jiaobei.js', 'core/jiaobei.js');
+    before('data/qian-60jiazi.js', 'core/qian.js');
+    before('core/jiaobei.js', 'core/qian.js');
+    before('core/qian.js', 'core/reading.js');
+    before('ui-qian.js', 'app.js');
+  });
+
+  const waitFor = (f, sel, ms = 5000) => new Promise((resolve, reject) => {
+    const t0 = Date.now();
+    (function poll() {
+      const x = q(f, sel);
+      if (x) { resolve(x); return; }
+      if (Date.now() - t0 > ms) { reject(new Error('等不到 ' + sel)); return; }
+      setTimeout(poll, 30);
+    })();
+  });
+  // 亂數注入：只改 iframe 內的 crypto.getRandomValues。長度 2（擲筊兩片）與長度 1（抽籤號）依序取用預設的位元組，
+  // 其他長度（紀錄 id 等）照用真亂數。
+  const rigRandom = (W, plan) => {
+    const real = W.crypto.getRandomValues.bind(W.crypto);
+    W.crypto.getRandomValues = a => {
+      const list = plan[a.length];
+      if (list && list.length) { a.set(list.shift()); return a; }
+      return real(a);
+    };
+  };
+  const idsOf = GG => GG.store.create().list().map(r => r.id);
+  const newIds = (GG, before) => idsOf(GG).filter(id => before.indexOf(id) < 0);
+  const cleanup = (GG, before) => newIds(GG, before).forEach(id => GG.store.create().remove(id));
+  const pick = (f, name, value) => {
+    const x = q(f, `input[name="${name}"][value="${value}"]`);
+    if (!x) throw new Error('找不到選項 ' + name + '=' + value);
+    x.checked = true;
+    x.dispatchEvent(new f.contentWindow.Event('change', { bubbles: true }));
+  };
+  const setVal = (f, sel, v) => {
+    const x = q(f, sel);
+    if (!x) throw new Error('找不到欄位 ' + sel);
+    x.value = v;
+    x.dispatchEvent(new f.contentWindow.Event('input', { bubbles: true }));
+    x.dispatchEvent(new f.contentWindow.Event('change', { bubbles: true }));
+  };
+  // 在問事頁填問題、選方法與起卦方式，按下一步；遇到「已經問過」提示就按「仍要起卦」。
+  const ask = (f, question, pm, optName, optVal) => {
+    q(f, '#q').value = question;
+    pick(f, 'pm', pm);
+    if (optName) pick(f, optName, optVal);
+    q(f, '#next').click();
+    if (q(f, '#force')) q(f, '#force').click();
+  };
+  const html = f => f.contentWindow.document.documentElement.outerHTML;
+  const text = f => f.contentWindow.document.body.textContent;
+  const noHScroll = (f, where) => {
+    const d = f.contentWindow.document.documentElement;
+    T.ok(d.scrollWidth <= d.clientWidth, where + ' 在 375px 寬度出現水平捲動：' + d.scrollWidth + ' > ' + d.clientWidth);
+  };
+
+  await T.check('單一卜卦：入口說明涵蓋四種方法；問事頁可選擲筊與六十甲子籤；選擲筊時顯示是非題提示', async () => {
+    const f = await openApp();
+    try {
+      const W = f.contentWindow;
+      const desc = q(f, '#enter .entry-desc').textContent;
+      ['六爻', '梅花易數', '擲筊', '六十甲子籤'].forEach(k => T.ok(desc.indexOf(k) >= 0, '入口說明缺 ' + k));
+      q(f, '#enter').click();
+      ['liuyao', 'meihua', 'jiaobei', 'qian'].forEach(id => T.ok(q(f, `input[name="pm"][value="${id}"]`), '問事頁缺方法 ' + id));
+      pick(f, 'pm', 'jiaobei');
+      T.ok(!q(f, '#jb').hidden && q(f, '#jb').textContent.indexOf(W.GG.JIAOBEI.yesNoHint) >= 0, '選擲筊沒有顯示是非題提示');
+      T.ok(q(f, '#ly').hidden && q(f, '#qn').hidden, '選擲筊時其他方法的選項應收起');
+      pick(f, 'pm', 'qian');
+      T.ok(!q(f, '#qn').hidden && q(f, '#jb').hidden, '選籤時只顯示籤的選項');
+      noHScroll(f, '問事頁');
+      pick(f, 'pm', 'liuyao');
+      T.ok(q(f, '#jb').hidden && q(f, '#qn').hidden && !q(f, '#ly').hidden, '選六爻時擲筊與籤的選項應收起');
+    } finally { f.remove(); }
+  });
+
+  await T.check('擲筊（線上）：擲出兩片筊面；結果頁有名稱、筊面、意義、機率說明，沒有重擲與 AI 按鈕；紀錄頁標擲筊', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG;
+    const before = idsOf(GG);
+    try {
+      rigRandom(W, { 2: [[1, 0]] }); // 一平一凸＝聖筊
+      q(f, '#enter').click();
+      ask(f, '測試：擲筊線上這件事可以嗎', 'jiaobei', 'jbo', 'online');
+      q(f, '#start').click();
+      T.eq(W.document.querySelectorAll('.jb-piece').length, 2, '擲筊頁應有兩片筊杯');
+      q(f, '#toss').click();
+      const box = await waitFor(f, '#jb-result');
+      const made = newIds(GG, before);
+      T.eq(made.length, 1, '應存下一筆紀錄');
+      const r = GG.store.create().get(made[0]);
+      T.eq(r.method, 'jiaobei', 'method');
+      T.eq(r.castMethod, 'crypto', 'castMethod');
+      T.deepEq(r.jiaobei, { result: 'sheng', pieces: ['flat', 'round'] }, '擲筊結果');
+      const x = GG.JIAOBEI.results.find(y => y.id === 'sheng');
+      [x.name, x.faces, x.meaning].forEach(s => T.ok(box.textContent.indexOf(s) >= 0, '結果頁缺 ' + s));
+      T.ok(text(f).indexOf(GG.JIAOBEI.oddsNote) >= 0, '結果頁缺機率說明');
+      T.eq(box.querySelectorAll('.jb-piece').length, 2, '線上擲筊結果頁要畫出兩片筊面');
+      const btns = [...W.document.querySelectorAll('button')].map(b => b.textContent);
+      T.ok(!btns.some(t => /重擲|再擲|重抽/.test(t)), '結果頁不該有重擲按鈕：' + btns.join('|'));
+      T.ok(!q(f, '#ai-go'), '擲筊結果頁不該有 AI 按鈕');
+      T.ok(text(f).indexOf('起卦時沒有預先登記觀察') < 0, '擲筊不收觀察登記，不該顯示「沒有預先登記觀察」');
+      T.ok(!/六爻|銅錢/.test(q(f, '.times').textContent), '時間列不該標六爻：' + q(f, '.times').textContent);
+      noHScroll(f, '擲筊結果頁');
+      q(f, '#hist').click();
+      const row = q(f, `.row[data-id="${made[0]}"]`);
+      T.ok(row, '紀錄頁沒有這筆擲筊');
+      T.ok(/擲筊/.test(row.textContent) && !/六爻/.test(row.textContent), '紀錄頁方法標示錯誤：' + row.textContent);
+      T.ok(row.textContent.indexOf('聖筊') >= 0, '紀錄頁要列出擲筊結果');
+    } finally { cleanup(GG, before); f.remove(); }
+  });
+
+  await T.check('擲筊（實體）：三選一後存檔，不記兩片的面；結果頁沒有重擲按鈕', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG;
+    const before = idsOf(GG);
+    try {
+      q(f, '#enter').click();
+      ask(f, '測試：實體筊杯問一件事可不可行', 'jiaobei', 'jbo', 'physical');
+      q(f, '#start').click();
+      T.eq(W.document.querySelectorAll('.jb-pick').length, 3, '實體筊杯要有三個選項');
+      T.ok(q(f, '#toss').disabled, '還沒選結果時確定鍵應停用');
+      q(f, '.jb-pick[data-r="yin"]').click();
+      T.ok(!q(f, '#toss').disabled, '選了結果後確定鍵應可按');
+      q(f, '#toss').click();
+      const box = await waitFor(f, '#jb-result');
+      const made = newIds(GG, before);
+      T.eq(made.length, 1, '應存下一筆紀錄');
+      const r = GG.store.create().get(made[0]);
+      T.eq(r.castMethod, 'manual', 'castMethod');
+      T.deepEq(r.jiaobei, { result: 'yin', pieces: null }, '實體筊杯只記結果');
+      T.ok(box.textContent.indexOf('陰筊') >= 0, '結果頁缺結果名稱');
+      const btns = [...W.document.querySelectorAll('button')].map(b => b.textContent);
+      T.ok(!btns.some(t => /重擲|再擲|重抽/.test(t)), '結果頁不該有重擲按鈕：' + btns.join('|'));
+    } finally { cleanup(GG, before); f.remove(); }
+  });
+
+  await T.check('線上求籤：揭曉前只有籤號與干支、DOM 不含詩句、不讀籤詩資料；非聖筊只能重抽；聖筊揭曉並記下抽籤次數', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG;
+    const before = idsOf(GG);
+    const slip33 = GG.qian.find('60jiazi', 'std-60', 33), slip5 = GG.qian.find('60jiazi', 'std-60', 5);
+    // 監看：揭曉前不得讀 GG.QIAN、不得呼叫 GG.qian.find／snapshot。
+    let reads = 0, calls = 0;
+    // GG.QIAN 換成計數的 Proxy：讀取任何內容（traditions 等）都計一次；揭曉前的 typeof 存在檢查不讀內容，不計。
+    const QIAN = GG.QIAN, find = GG.qian.find, snapshot = GG.qian.snapshot;
+    const spyQIAN = new Proxy(QIAN, {
+      get(t, k) { reads++; return t[k]; },
+      has(t, k) { reads++; return k in t; },
+      ownKeys(t) { reads++; return Reflect.ownKeys(t); },
+      getOwnPropertyDescriptor(t, k) { reads++; return Reflect.getOwnPropertyDescriptor(t, k); }
+    });
+    Object.defineProperty(GG, 'QIAN', { configurable: true, enumerable: true, get() { return spyQIAN; } });
+    GG.qian.find = function () { calls++; return find.apply(this, arguments); };
+    GG.qian.snapshot = function () { calls++; return snapshot.apply(this, arguments); };
+    const noPoem = (slip, where) => slip.lines.forEach(l => T.ok(html(f).indexOf(l) < 0, where + ' DOM 出現詩句：' + l));
+    try {
+      // 第一支：位元組 32 → 第 33 籤；擲筊兩凸＝陰筊。重抽：位元組 4 → 第 5 籤；一平一凸＝聖筊。
+      rigRandom(W, { 1: [[32], [4]], 2: [[0, 0], [1, 0]] });
+      q(f, '#enter').click();
+      ask(f, '測試：線上求籤看看這件事', 'qian', 'qno', 'online');
+      T.ok(/求籤/.test(q(f, '#start').textContent), '靜心頁的按鈕應為求籤');
+      q(f, '#start').click();
+      const num = await waitFor(f, '#qn-number');
+      T.ok(/第\s*33\s*籤/.test(num.textContent) && text(f).indexOf('己巳') >= 0, '抽籤後要顯示籤號與干支：' + num.textContent);
+      noPoem(slip33, '抽到籤號後');
+      T.ok(q(f, '#confirm') && /擲筊確認/.test(q(f, '#confirm').textContent), '要有擲筊確認按鈕');
+      q(f, '#confirm').click();
+      await waitFor(f, '#redraw');
+      T.ok(text(f).indexOf('陰筊') >= 0, '非聖筊要顯示擲筊結果');
+      T.ok(!q(f, '#confirm') && !q(f, '#qian-poem'), '非聖筊時只能重抽');
+      T.eq(W.document.querySelectorAll('#bar button').length, 1, '非聖筊時底部只有重抽一個按鈕');
+      noPoem(slip33, '非聖筊後');
+      T.eq(newIds(GG, before).length, 0, '揭曉前不該存檔');
+      q(f, '#redraw').click();
+      await waitFor(f, '#confirm');
+      T.ok(/第\s*5\s*籤/.test(q(f, '#qn-number').textContent) && text(f).indexOf('甲申') >= 0, '重抽後要顯示新籤號與干支');
+      noPoem(slip5, '重抽後');
+      T.eq(reads, 0, '揭曉前讀了 GG.QIAN ' + reads + ' 次');
+      T.eq(calls, 0, '揭曉前呼叫了 GG.qian.find／snapshot ' + calls + ' 次');
+      GG.CONFIG.aiQian = false; // 只改 iframe 內的記憶體：驗證關閉時揭曉頁不出現 AI 解籤按鈕（設定檔現為開啟）
+      q(f, '#confirm').click();
+      const poem = await waitFor(f, '#qian-poem');
+      T.ok(poem.textContent.indexOf(slip5.lines[0] + '，' + slip5.lines[1] + '。') >= 0, '詩句要加全形標點：' + poem.textContent);
+      T.ok(poem.textContent.indexOf(slip5.lines[2] + '，' + slip5.lines[3] + '。') >= 0, '詩句後兩句');
+      const made = newIds(GG, before);
+      T.eq(made.length, 1, '聖筊後應存下一筆紀錄');
+      const r = GG.store.create().get(made[0]);
+      T.eq(r.method, 'qian', 'method');
+      T.eq(r.castMethod, 'crypto', 'castMethod');
+      T.eq(r.slip.slipId, 5, 'slipId');
+      T.eq(r.slip.draws.length, 2, '抽籤紀錄照實保留兩次');
+      T.eq(r.slip.draws[0].number, 33, '第一支籤號');
+      const QT = GG.QIAN_TEXT, t = text(f);
+      [QT.drawCount(2), QT.confirmNote, QT.skipAskNote, QT.versionNote, slip5.wuxingNote, QT.status[slip5.status], slip5.allusions[0].title, '甲申']
+        .forEach(s => T.ok(t.indexOf(s) >= 0, '揭曉頁缺：' + s));
+      T.ok(!q(f, '#ai-go'), 'aiQian 關閉時不該有 AI 解籤按鈕');
+      T.ok(![...W.document.querySelectorAll('button')].some(b => /重抽|擲筊確認/.test(b.textContent)), '揭曉後不可重來');
+      noHScroll(f, '揭曉頁');
+      q(f, '#hist').click();
+      const row = q(f, `.row[data-id="${made[0]}"]`);
+      T.ok(row && /六十甲子籤/.test(row.textContent) && /第 5 籤/.test(row.textContent) && !/六爻/.test(row.textContent), '紀錄頁籤的標示：' + (row && row.textContent));
+      GG.CONFIG.aiQian = true; GG.CONFIG.aiNewMethods = false; // 只開 aiQian：按了必定失敗，所以不出現按鈕
+      row.click();
+      T.ok(!q(f, '#ai-go'), '只開 aiQian、沒開 aiNewMethods 時不該有 AI 解籤按鈕');
+      q(f, '#hist').click();
+      GG.CONFIG.aiQian = true; GG.CONFIG.aiNewMethods = true; // 只改 iframe 內的記憶體，不送任何請求
+      q(f, `.row[data-id="${made[0]}"]`).click();
+      T.ok(q(f, '#ai-go') && /解籤/.test(q(f, '#ai-go').textContent), '旗標開啟時應出現「請 AI 解籤」');
+      T.ok(text(f).indexOf(GG.CONFIG.aiQianConsent) >= 0, '要顯示 AI 解籤的同意說明');
+    } finally { cleanup(GG, before); f.remove(); }
+  });
+
+  await T.check('線上求籤中途離開：抽籤紀錄不保存', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG;
+    const before = idsOf(GG);
+    try {
+      rigRandom(W, { 1: [[0]], 2: [[0, 0]] });
+      W.confirm = () => true; // 離開確認直接按確定
+      q(f, '#enter').click();
+      ask(f, '測試：求籤到一半就離開', 'qian', 'qno', 'online');
+      q(f, '#start').click();
+      await waitFor(f, '#confirm');
+      q(f, '#confirm').click();
+      await waitFor(f, '#redraw');
+      q(f, '#logo').click();
+      T.ok(q(f, '#enter'), '應回到首頁');
+      T.eq(newIds(GG, before).length, 0, '中途離開不該存下任何紀錄');
+    } finally { cleanup(GG, before); f.remove(); }
+  });
+
+  await T.check('實體籤：選「其他或不確定」出現原文欄；不一致時原文必填、標「未確認」且使用者文字經 escape；一致時存本工具版本', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG;
+    const before = idsOf(GG);
+    const slip2 = GG.qian.find('60jiazi', 'std-60', 2);
+    try {
+      q(f, '#enter').click();
+      ask(f, '測試：廟裡抽到的實體籤', 'qian', 'qno', 'temple');
+      T.ok(q(f, 'input[name="trad"]'), '沒有籤系選項');
+      T.ok(q(f, '#qt-user').hidden, '一開始不該出現原文欄');
+      pick(f, 'trad', 'other');
+      T.ok(!q(f, '#qt-user').hidden && q(f, '#qt-text'), '選其他時要出現原文欄');
+      T.eq(q(f, '#qt-text').maxLength, 400, '原文欄上限');
+      T.ok(q(f, '#qt-num-wrap').hidden, '其他籤系不需要籤號');
+      T.ok(q(f, '#qt-time') && q(f, '#qt-prec'), '要能補錄求籤時間與精度');
+      noHScroll(f, '實體籤輸入頁');
+      q(f, '#save').click();
+      T.eq(newIds(GG, before).length, 0, '原文空白時不該存檔');
+      T.ok(/原文/.test(q(f, '#qt-msg').textContent), '原文空白要提示：' + q(f, '#qt-msg').textContent);
+      pick(f, 'trad', '60jiazi');
+      T.ok(q(f, '#qt-user').hidden, '換回六十甲子籤、還沒說一致與否時不顯示原文欄');
+      setVal(f, '#qt-num', '2');
+      T.ok(q(f, '#qt-version').textContent.indexOf(slip2.lines[0]) >= 0, '要顯示本工具版本的詩文');
+      T.ok(text(f).indexOf(GG.QIAN_TEXT.matchQuestion) >= 0, '要問與手上的籤詩是否一致');
+      pick(f, 'match', 'no');
+      T.ok(!q(f, '#qt-user').hidden, '不一致時要出現原文欄');
+      setVal(f, '#qt-text', '<b id="xss">廟裡的詩</b>\n第二行');
+      setVal(f, '#qt-temple', '測試宮');
+      q(f, '#qt-prec').value = 'approx';
+      q(f, '#save').click();
+      const user = await waitFor(f, '.qian-user');
+      T.ok(!q(f, '#xss'), '使用者原文不得成為 HTML');
+      T.ok(user.textContent.indexOf('<b id="xss">廟裡的詩</b>') >= 0, '原文要照字顯示');
+      T.ok([...user.querySelectorAll('.tag')].some(x => x.textContent === GG.QIAN_TEXT.unconfirmed), '使用者原文要標「未確認」');
+      T.ok(text(f).indexOf('測試宮') >= 0, '要顯示廟名');
+      let made = newIds(GG, before);
+      T.eq(made.length, 1, '應存下一筆紀錄');
+      let r = GG.store.create().get(made[0]);
+      T.eq(r.castMethod, 'manual', 'castMethod');
+      T.eq(r.timePrecision, 'approx', 'timePrecision');
+      T.eq(r.slip.textSource, 'user', 'textSource');
+      T.eq(r.slip.slipId, 2, 'slipId');
+      T.eq(r.slip.temple, '測試宮', 'temple');
+      // 一致：存本工具版本，典故有異文的標「來源有異文」。
+      q(f, '#new').click();
+      ask(f, '測試：另一支實體籤與本工具相同', 'qian', 'qno', 'temple');
+      pick(f, 'trad', '60jiazi');
+      setVal(f, '#qt-num', '2');
+      pick(f, 'match', 'yes');
+      T.ok(q(f, '#qt-user').hidden, '一致時不需要原文欄');
+      q(f, '#save').click();
+      await waitFor(f, '#qian-poem');
+      T.ok(text(f).indexOf(slip2.lines[0] + '，') >= 0, '一致時顯示本工具版本的詩');
+      T.ok([...W.document.querySelectorAll('.qian-allusions .tag')].some(x => x.textContent === '來源有異文'), '有異文的典故要標「來源有異文」');
+      T.ok(text(f).indexOf('抽了') < 0, '實體籤沒有抽籤次數');
+      made = newIds(GG, before);
+      T.eq(made.length, 2, '應再存一筆');
+      r = made.map(id => GG.store.create().get(id)).find(x => x.slip.textSource === 'canonical');
+      T.ok(r && r.slip.slipId === 2, '一致時存資料檔快照');
+      q(f, '#hist').click();
+      made.forEach(id => {
+        const row = q(f, `.row[data-id="${id}"]`);
+        T.ok(row && /籤/.test(row.textContent) && !/六爻/.test(row.textContent), '紀錄頁實體籤標示：' + (row && row.textContent));
+      });
+    } finally { cleanup(GG, before); f.remove(); }
+  });
+  // ───── 3b Task 7 審查小項：揭曉前資料檔缺漏的出路 ─────
+  await T.check('籤詩資料檔缺漏：線上求籤不讓開始並顯示錯誤；實體籤查不到版本時顯示錯誤', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG;
+    const before = idsOf(GG);
+    try {
+      GG.QIAN = undefined; // 只改 iframe 內的記憶體，模擬資料檔沒有載入
+      q(f, '#enter').click();
+      ask(f, '測試：籤詩資料沒有載入時求籤', 'qian', 'qno', 'online');
+      q(f, '#start').click();
+      T.ok(!q(f, '#qn-number'), '資料檔缺漏時不該開始求籤');
+      T.ok(text(f).indexOf(GG.QIAN_TEXT.dataMissing) >= 0, '要顯示資料缺漏的說明');
+      T.ok(q(f, '#start'), '應留在靜心頁');
+      q(f, '#logo').click();
+      T.ok(q(f, '#enter'), '沒有抽籤，離開不需確認');
+      q(f, '#enter').click();
+      ask(f, '測試：籤詩資料沒有載入時記實體籤', 'qian', 'qno', 'temple');
+      setVal(f, '#qt-num', '2');
+      T.ok(text(f).indexOf(GG.QIAN_TEXT.dataMissingTemple) >= 0, '實體籤查不到版本時要顯示錯誤');
+      T.eq(newIds(GG, before).length, 0, '不該存下紀錄');
+    } finally { cleanup(GG, before); f.remove(); }
+  });
+
+  // ───── 3b 終審修正：對校狀態文案、異文逐條列出、典故待查證、自貼原文送 AI 的上限說明 ─────
+  await T.check('籤詩判讀頁：第 5 籤列出詩句異文、第 7 籤列出五行方位異文；對校狀態文案涵蓋兩種；典故 pending 標「待查證」並附說明', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, QT = GG.QIAN_TEXT;
+    const before = idsOf(GG);
+    const srcTitle = id => GG.SOURCES.find(s => s.id === id).title;
+    const open = (n, first) => {
+      if (!first) q(f, '#new').click(); else q(f, '#enter').click();
+      ask(f, '測試：終審異文第 ' + n + ' 籤', 'qian', 'qno', 'temple');
+      setVal(f, '#qt-num', String(n));
+      T.ok(q(f, '#qt-version').textContent.indexOf(QT.templeVersion(n, GG.qian.find('60jiazi', 'std-60', n).ganzhi)) >= 0, '實體籤本工具版本標示');
+      pick(f, 'match', 'yes');
+      q(f, '#save').click();
+      return waitFor(f, '#qian-poem');
+    };
+    try {
+      T.ok(/詩句/.test(QT.status.disputed) && /五行方位/.test(QT.status.disputed), 'disputed 文案要涵蓋詩句與五行方位：' + QT.status.disputed);
+      // 第 5 籤：詩句異文（第 1 句）。
+      await open(5, true);
+      const s5 = GG.qian.find('60jiazi', 'std-60', 5);
+      const v5 = q(f, '#qian-variants');
+      T.ok(v5, '第 5 籤要列出異文');
+      const lines5 = [...v5.querySelectorAll('li')].map(x => x.textContent);
+      T.deepEq(lines5, s5.variants.map(v => QT.variantLine(v.line, srcTitle(v.sourceId), v.text)));
+      T.ok(lines5[0].indexOf('第 1 句，') === 0 && lines5[0].indexOf('作：只恐前途命有變') > 0, '第 5 籤異文文案：' + lines5[0]);
+      T.ok(text(f).indexOf(QT.status.disputed) >= 0, '第 5 籤對校狀態');
+      const al = [...W.document.querySelectorAll('.qian-allusions li')];
+      const pend = s5.allusions.filter(a => a.status === 'pending').length;
+      T.eq(al.filter(li => [...li.querySelectorAll('.tag')].some(t => t.textContent === '待查證')).length, pend, 'pending 典故都要標「待查證」');
+      T.ok(al.filter(li => !li.querySelector('.tag')).length === s5.allusions.filter(a => a.status === 'verified').length, 'verified 典故不掛標籤');
+      T.eq(q(f, '#qian-allusions-note') && q(f, '#qian-allusions-note').textContent, QT.allusionsNote, '典故區說明');
+      noHScroll(f, '第 5 籤判讀頁');
+      // 第 7 籤：詩句一致、只有五行方位不同。
+      await open(7);
+      const s7 = GG.qian.find('60jiazi', 'std-60', 7);
+      const lines7 = [...q(f, '#qian-variants').querySelectorAll('li')].map(x => x.textContent);
+      T.deepEq(lines7, [QT.variantWuxing(srcTitle('xinzhuang-dizangan-qian'), '屬金利秋宜其西方')]);
+      T.ok(lines7[0].indexOf('五行方位，') === 0, '第 7 籤異文文案：' + lines7[0]);
+      T.ok(s7.variants.every(v => v.field === 'wuxingNote'), '第 7 籤只有五行方位異文');
+      T.ok(text(f).indexOf(QT.status.disputed) >= 0, '第 7 籤對校狀態');
+      // 第 2 籤 verified：不列異文。
+      await open(2);
+      T.ok(!q(f, '#qian-variants'), 'verified 的籤不列異文');
+      // 異文經 escape：暫改 iframe 記憶體裡的資料檔。
+      const v = s5.variants[0], keep = v.text;
+      try {
+        v.text = '<b id="xssv">x</b>';
+        await open(5);
+        T.ok(!q(f, '#xssv'), '異文要 escape');
+        T.ok(q(f, '#qian-variants').textContent.indexOf('<b id="xssv">x</b>') >= 0, '異文照字顯示');
+      } finally { v.text = keep; }
+    } finally { cleanup(GG, before); f.remove(); }
+  });
+  await T.check('實體籤原文欄附近說明送 AI 的上限（與 GG.qian.LINES_MAX、LINE_LEN 一致）', async () => {
+    const f = await openApp();
+    const GG = f.contentWindow.GG, QT = GG.QIAN_TEXT;
+    try {
+      q(f, '#enter').click();
+      ask(f, '測試：實體籤原文說明', 'qian', 'qno', 'temple');
+      pick(f, 'trad', 'other');
+      const n = q(f, '#qt-ai-note');
+      T.ok(n && !q(f, '#qt-user').hidden && q(f, '#qt-user').contains(n), '原文欄附近要有說明');
+      T.eq(n.textContent, QT.userTextAiNote);
+      T.ok(QT.userTextAiNote.indexOf(GG.qian.LINES_MAX + ' 句') >= 0 && QT.userTextAiNote.indexOf(GG.qian.LINE_LEN + ' 字') >= 0, '文案數字與程式一致');
+    } finally { f.remove(); }
+  });
+
+  // ───── 3b Task 8：多法合參接上擲筊與六十甲子籤 ─────
+  const sidsOf = GG => GG.sessionStore.create().list().map(s => s.id);
+  const newSids = (GG, before) => sidsOf(GG).filter(id => before.indexOf(id) < 0);
+  const cleanupS = (GG, before) => newSids(GG, before).forEach(id => GG.sessionStore.create().remove(id));
+  const pad2 = n => String(n).padStart(2, '0');
+  const localInput = d => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + 'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+
+  await T.check('多法合參：梅花＋擲筊＋線上求籤（中途離開再回來）可占完；抽籤記進席並計入總結卡；aiNewMethods 關閉時沒有 #syn-go 而有說明句', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG;
+    const before = idsOf(GG), sBefore = sidsOf(GG);
+    const QT = GG.QIAN_TEXT;
+    try {
+      // 擲筊一平一凸＝聖筊；第一支籤 33、陰筊（中途離開）；回來再抽第 5 籤、聖筊。
+      rigRandom(W, { 1: [[32], [4]], 2: [[1, 0], [0, 0], [1, 0]] });
+      const asked = [];
+      W.confirm = m => { asked.push(m); return true; };
+      q(f, '#enter-multi').click();
+      T.eq(W.document.querySelectorAll('.hs-method').length, 4, '方法清單要有四種');
+      q(f, '#q').value = '測試：多法合參含擲筊與籤';
+      ['meihua', 'jiaobei', 'qian'].forEach(id => { q(f, `.hs-method[data-m="${id}"] input[type="checkbox"]`).checked = true; });
+      pick(f, 'opt-meihua', 'numbers'); pick(f, 'opt-jiaobei', 'online'); pick(f, 'opt-qian', 'online');
+      q(f, '#next').click();
+      T.ok(text(f).indexOf('六十甲子籤・線上求籤') >= 0 && text(f).indexOf('擲筊・線上擲筊') >= 0, '開席頁列出計畫');
+      q(f, '#open').click();
+      const sid = newSids(GG, sBefore)[0];
+      T.ok(sid, '應建立一席');
+      const ss = GG.sessionStore.create();
+      // 第 1 種：梅花（數字）
+      setVal(f, '#n1', '12'); setVal(f, '#n2', '34');
+      q(f, '#start').click();
+      (await waitFor(f, '#seat-next')).click();
+      // 第 2 種：擲筊
+      T.ok(/第 2／3 種/.test(q(f, '.seat').textContent), '席進度：' + q(f, '.seat').textContent);
+      T.ok(text(f).indexOf(GG.JIAOBEI.yesNoHint) >= 0, '席內擲筊要有是非題提示');
+      noHScroll(f, '席內擲筊靜心頁');
+      q(f, '#start').click();
+      (await waitFor(f, '#toss')).click();
+      await waitFor(f, '#jb-result');
+      T.eq(ss.get(sid).readingIds.length, 2, '擲出即存並記進席');
+      T.ok(text(f).indexOf('起卦時沒有預先登記觀察') < 0, '擲筊不顯示「沒有預先登記觀察」');
+      q(f, '#seat-next').click();
+      // 第 3 種：線上求籤，抽一支、陰筊後離開
+      T.ok(text(f).indexOf(QT.seatDrawNote) >= 0, '席內求籤要說明抽籤會記進席');
+      q(f, '#start').click();
+      await waitFor(f, '#confirm');
+      T.deepEq(ss.get(sid).castStarts, [{ methodId: 'qian', at: ss.get(sid).castStarts[0].at, number: 33 }], '每次求籤都記一筆（含籤號）');
+      q(f, '#confirm').click();
+      await waitFor(f, '#redraw');
+      asked.length = 0;
+      q(f, '#logo').click();
+      T.deepEq(asked, [QT.seatLeaveMsg], '席內求籤離開要說明籤號已記進席');
+      T.eq(newIds(GG, before).length, 2, '中途離開不存這一占');
+      const resume = q(f, `[data-resume="${sid}"]`);
+      T.ok(resume, '首頁要有未完成的席');
+      resume.click();
+      T.ok(text(f).indexOf(QT.seatDrawsBefore(1)) >= 0, '回來時要說明之前抽過的次數');
+      T.ok(text(f).indexOf(GG.HESHEN_TEXT.restartTurn(1)) < 0, '求籤不套用六爻的重新起卦說明');
+      q(f, '#start').click();
+      await waitFor(f, '#confirm');
+      q(f, '#confirm').click();
+      await waitFor(f, '#qian-poem');
+      T.ok(q(f, '#qn-seat-total') && q(f, '#qn-seat-total').textContent === QT.seatDrawTotal(2, 1), '揭曉頁另起一行寫整席抽籤總數');
+      T.ok(text(f).indexOf(QT.drawCount(1)) >= 0, '原本那行（這一輪的次數）不改');
+      const s = ss.get(sid);
+      T.deepEq(s.castStarts.map(x => x.number), [33, 5], '離開前的籤號也留在席紀錄裡');
+      T.eq(s.status, 'complete', '三種都占完');
+      T.ok(/看合參總結/.test(q(f, '#seat-next').textContent), '最後一種的主按鈕是看合參總結');
+      T.eq(GG.CONFIG.aiNewMethods, true, '設定檔的 aiNewMethods 應為 true');
+      T.eq(GG.CONFIG.aiSynthesis, true, '設定檔的 aiSynthesis 應為 true');
+      GG.CONFIG.aiNewMethods = false; // 只改 iframe 內的記憶體：驗證關閉時的說明句
+      q(f, '#seat-next').click();
+      T.eq(W.document.querySelectorAll('.hs-card').length, 3, '總結卡三張');
+      T.ok(text(f).indexOf(QT.seatDrawTotal(2, 1)) >= 0, '總結卡要顯示抽籤總次數（含離開前）');
+      T.ok(text(f).indexOf(GG.HESHEN_TEXT.restartCard(1)) < 0, '求籤卡不套用六爻的重新起卦說明');
+      T.ok(!q(f, '#syn-go'), 'aiNewMethods 關閉時，含新方法的席不該有 AI 合參按鈕');
+      T.ok(q(f, '#syn') && q(f, '#syn').textContent.indexOf(QT.synthesisPending) >= 0, '要顯示 AI 合參待開放的說明');
+      noHScroll(f, '合參總結頁');
+      // 各方法都能從卡片展開回各自判讀頁
+      const opens = [...W.document.querySelectorAll('[data-open]')].map(b => b.dataset.open);
+      T.eq(opens.length, 3, '每張卡都有完整判讀按鈕');
+      const expect = ['.trio', '#jb-result', '#qian-poem'];
+      for (let i = 0; i < 3; i++) {
+        q(f, `[data-open="${opens[i]}"]`).click();
+        T.ok(q(f, expect[i]), '第 ' + (i + 1) + ' 張卡應打開 ' + expect[i]);
+        q(f, '#seat-sum').click();
+      }
+      GG.CONFIG.aiNewMethods = true; // 只改 iframe 內的記憶體，不送任何請求
+      q(f, '#hist').click();
+      q(f, `[data-sid="${sid}"]`).click();
+      T.ok(q(f, '#syn-go'), 'aiNewMethods 開啟後應出現 AI 合參按鈕');
+      T.ok(text(f).indexOf(QT.synthesisPending) < 0, 'aiNewMethods 開啟後不該有待開放說明句');
+    } finally { cleanup(GG, before); cleanupS(GG, sBefore); f.remove(); }
+  });
+
+  await T.check('多法合參：實體籤補錄時間早於開席，判讀頁與總結卡顯示「求籤時間早於開席」；使用者原文總結卡照實標示', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG;
+    const before = idsOf(GG), sBefore = sidsOf(GG);
+    const QT = GG.QIAN_TEXT;
+    try {
+      const ss = GG.sessionStore.create();
+      const s = GG.session.create({ question: '測試：席內實體籤早於開席', timezone: 'Asia/Taipei', plannedMethods: [{ id: 'qian', castOption: 'temple' }] });
+      T.ok(ss.add(s).ok, '測試席沒有存入');
+      q(f, '#logo').click();
+      q(f, `[data-resume="${s.id}"]`).click();
+      T.ok(q(f, '#qt-num') && q(f, '.seat'), '實體籤直接進輸入頁並顯示席進度');
+      noHScroll(f, '席內實體籤輸入頁');
+      setVal(f, '#qt-num', '2');
+      pick(f, 'match', 'no');
+      setVal(f, '#qt-text', '廟裡的詩第一行\n第二行');
+      setVal(f, '#qt-time', localInput(new Date(Date.parse(s.createdAt) - 2 * 86400000)));
+      q(f, '#save').click();
+      await waitFor(f, '.qian-user');
+      T.ok(text(f).indexOf(QT.beforeSession) >= 0, '判讀頁要顯示求籤時間早於開席');
+      T.eq(ss.get(s.id).status, 'complete', '記進席');
+      q(f, '#seat-next').click();
+      const card = q(f, '.hs-card');
+      T.ok(card.textContent.indexOf(QT.beforeSession) >= 0, '總結卡要顯示求籤時間早於開席');
+      T.ok(card.textContent.indexOf(QT.cardUnconfirmed) >= 0, '總結卡要寫「使用者提供原文・未確認」');
+    } finally { cleanup(GG, before); cleanupS(GG, sBefore); f.remove(); }
+  });
+
+  await T.check('多法合參：實體籤時間與開席同一分鐘，不顯示「早於開席」', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG;
+    const before = idsOf(GG), sBefore = sidsOf(GG);
+    try {
+      const ss = GG.sessionStore.create();
+      const s = GG.session.create({ question: '測試：席內實體籤同一分鐘', timezone: 'Asia/Taipei', plannedMethods: [{ id: 'qian', castOption: 'temple' }] });
+      T.ok(ss.add(s).ok, '測試席沒有存入');
+      q(f, '#logo').click();
+      q(f, `[data-resume="${s.id}"]`).click();
+      setVal(f, '#qt-num', '2');
+      pick(f, 'match', 'yes');
+      setVal(f, '#qt-time', localInput(new Date(s.createdAt)));
+      q(f, '#save').click();
+      await waitFor(f, '#qian-poem');
+      T.ok(text(f).indexOf(GG.QIAN_TEXT.beforeSession) < 0, '同一分鐘不算早於開席');
+    } finally { cleanup(GG, before); cleanupS(GG, sBefore); f.remove(); }
+  });
+  await T.check('多法合參：席內實體籤返回鍵回首頁；表單已填時先確認，取消就留在原頁、內容不清掉', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG;
+    const before = idsOf(GG), sBefore = sidsOf(GG);
+    const QT = GG.QIAN_TEXT;
+    try {
+      const ss = GG.sessionStore.create();
+      const s = GG.session.create({ question: '測試：席內實體籤返回', timezone: 'Asia/Taipei', plannedMethods: [{ id: 'qian', castOption: 'temple' }] });
+      T.ok(ss.add(s).ok, '測試席沒有存入');
+      const asked = [];
+      let answer = false;
+      W.confirm = m => { asked.push(m); return answer; };
+      q(f, '#logo').click();
+      q(f, `[data-resume="${s.id}"]`).click();
+      T.ok(/回首頁/.test(q(f, '#back').textContent), '席內返回鍵比照輪次頁：' + q(f, '#back').textContent);
+      // 沒填東西：直接回首頁，不確認
+      q(f, '#back').click();
+      T.eq(asked.length, 0, '沒填內容不需確認');
+      T.ok(q(f, '#enter') && q(f, `[data-resume="${s.id}"]`), '回到首頁，席仍在未完成清單');
+      q(f, `[data-resume="${s.id}"]`).click();
+      setVal(f, '#qt-num', '7');
+      pick(f, 'match', 'no');
+      setVal(f, '#qt-text', '手上的詩');
+      q(f, '#back').click();
+      T.deepEq(asked, [QT.templeLeaveMsg], '已填內容要先確認');
+      T.ok(q(f, '#qt-num') && q(f, '#qt-num').value === '7' && q(f, '#qt-text').value === '手上的詩', '取消後留在原頁，內容不清掉');
+      answer = true;
+      q(f, '#back').click();
+      T.ok(q(f, '#enter'), '確認後回首頁');
+      T.eq(newIds(GG, before).length, 0, '不該存下紀錄');
+      T.eq(ss.get(s.id).readingIds.length, 0, '席沒有占位');
+    } finally { cleanup(GG, before); cleanupS(GG, sBefore); f.remove(); }
   });
 });

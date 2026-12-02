@@ -6,7 +6,8 @@
 - 子專案一設計：`docs/superpowers/specs/2026-12-01-guanguan-phase1-design.md`
 - 子專案二 2a 設計（六爻納甲排盤）：`docs/superpowers/specs/2026-12-01-guanguan-najia-2a-design.md`
 - 子專案三 3a 設計（多法合參）：`docs/superpowers/specs/2026-12-02-guanguan-heshen-3a-design.md`
-- 原典查證：`guanguan/docs/`（`text-verification.md`、`zhuxi-v1-verification.md`、`jieqi-verification.md`、`najia-verification.md`、`lunar-verification.md`、`meihua-verification.md`）
+- 子專案三 3b 設計（擲筊與六十甲子籤）：`docs/superpowers/specs/2026-12-02-guanguan-qian-3b-design.md`
+- 原典查證：`guanguan/docs/`（`text-verification.md`、`zhuxi-v1-verification.md`、`jieqi-verification.md`、`najia-verification.md`、`lunar-verification.md`、`meihua-verification.md`、`qian-verification.md`）
 - 需求檢查清單與審查結果：`guanguan/docs/requirements-checklist.md`
 
 ## 現況
@@ -41,7 +42,14 @@
   - 3a 要等 Worker 部署才有的部分：
     - 「請 AI 建議方法」與「請 AI 合參」，前端旗標 `aiSuggest`、`aiSynthesis` 現為 false；Worker 分支 `feat/guanguan-worker-heshen` 尚未 push、未部署，上線前不送任何新模式請求。部署後把旗標改 true，並以真模型實測（含 token 預算）。
     - 兩項 AI 的同意說明會註明送出問題、各方法的卦象、經文、排盤事實與每一占的起卦時間。梅花在 3a 沒有單獨 AI 解讀，只經合參送 AI。
-- 沒有：納甲判讀（用神、旺衰、應期，2b）、籤詩與擲筊（3b，已預留 `slip` 欄位）、梅花字數起卦、登入、雲端。
+- 3b 擲筊與六十甲子籤（已完成，分支 `guanguan-qian`，待合併）：
+  - 擲筊：一問一筊不重擲；線上 crypto（聖 1/2、笑 1/4、陰 1/4）或實體筊杯手選結果；只照錄傳統意義。
+  - 六十甲子籤：`data/qian-60jiazi.js` 為 canonical（勿手改），底本東海龍門天聖宮、對校新莊地藏庵（壽山巖未取得，只用兩站）；籤 status verified 57、disputed 3（第 5、7、54 籤）；典故標題 pending 250 則標「待查證」。對校結果見 `docs/qian-verification.md`。
+  - 線上求籤：先見籤號與干支，擲一筊確認，聖筊才揭曉詩句，其餘重抽，抽籤次數只增不減並顯示。實體籤：輸入籤號比對，不一致可貼原文（標未確認，只存本機）。
+  - 兩者都可放進多法合參一席；總結卡並列呈現，不做吉凶分數。
+- 3b 要等 Worker 部署才有的部分：
+  - AI 解籤與含新方法的合參：前端旗標 `aiQian`、`aiNewMethods` 現為 false；Worker PR #172 尚未合併部署。打開前的條件（Worker 部署、用定稿前端重跑 harness、canonical 驗證器補條件、真模型實測）見 `docs/requirements-checklist.md` 的「3b」一節。
+- 沒有：納甲判讀（用神、旺衰、應期，2b）、拍照辨籤（3c）、其他籤系（觀音籤、關帝籤、64 首版本）、梅花字數起卦、登入、雲端。
 - 查證狀態：
   - 經文原文：對照 ctext 與維基文庫兩個來源，23 卦 `verified`、41 卦 `disputed`。`disputed` 畫面上顯示為「來源有異文」，多半是異體字，詳見查證報告。
   - 勘誤：隨卦上爻爻題依兩個來源改為「上六」，寫在 `data/corrections.json`，產生資料時套用並記在該卦 `corrections`。`ven-i/` 沒改，原站仍顯示「上九」，另案處理。

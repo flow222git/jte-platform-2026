@@ -203,6 +203,47 @@
       excerpt: '或先聞聲數作上卦，後聞聲數作下卦。總和加時數除 6 求動爻。（取得日期 2026-12-02）',
       rights: '受著作權保護，只引短句',
       verifiedAt: null
+    },
+    // ---- 六十甲子籤（qian-60jiazi）對校來源，3b Task 1，取得日期皆為 2026-12-02 ----
+    {
+      id: 'donghai-tianshenggong-qian',
+      title: '東海龍門天聖宮〈媽祖六十甲子靈籤〉逐籤頁',
+      edition: '廟方網站逐籤頁 60 頁（索引頁 https://donghaimazu.com/fortune-stick/ ）。每頁列籤號、干支、詩四句、五行季節方位與五則典故標題。注意：第五籤網址為 fs05-2，fs05 實際顯示第六籤內容',
+      locator: 'https://donghaimazu.com/post/fortune-sticks/fs01/ 至 fs60/（第五籤為 fs05-2/）',
+      url: 'https://donghaimazu.com/fortune-stick/',
+      excerpt: '日出便見風雲散／光明清淨照世間／一向前途通大道／萬事清吉保平安；屬金利秋宜其西方（第一籤，取得日期 2026-12-02）',
+      rights: '籤詩為民間流傳公版文本；網站解說受著作權保護，本專案不取',
+      verifiedAt: '2026-12-02'
+    },
+    {
+      id: 'xinzhuang-dizangan-qian',
+      title: '新莊地藏庵六十甲子籤（andyallaround.com 整理頁）',
+      edition: '個人網站逐籤頁 60 頁，標示為新莊地藏庵版；每頁列籤號、干支、詩四句、五行季節方位，典故多半只列一則標題，第 19、20、25、27、50、56 籤未列典故標題',
+      locator: 'https://andyallaround.com/60-01/ 至 60-60/',
+      url: 'https://andyallaround.com/60-01/',
+      excerpt: '日出便見風雲散／光明清淨照世間／一向前途通大道／萬事清吉保平安；屬金利秋　宜其西方（第一籤，取得日期 2026-12-02）',
+      rights: '籤詩為民間流傳公版文本；網站解說受著作權保護，本專案不取',
+      verifiedAt: '2026-12-02'
+    },
+    {
+      id: 'wikipedia-jiaobei',
+      title: '中文維基百科「筊杯」條',
+      edition: '本任務（3b Task 2）未重新讀取條目，revid 未記錄',
+      locator: '擲筊結果與機率的段落。注意：傳統機率（聖筊 1/2、笑筊與陰筊各 1/4）為假設，條目自注未必正確',
+      url: 'https://zh.wikipedia.org/wiki/筊杯',
+      excerpt: '',
+      rights: 'CC BY-SA 4.0',
+      verifiedAt: null
+    },
+    {
+      id: 'shoushanyan-qian',
+      title: '龜山壽山巖觀音寺解籤頁（未取得）',
+      edition: '2026-12-02 以三組關鍵字搜尋，未找到該寺的線上籤詩列表頁或逐籤頁，本次沒有使用這個來源對校',
+      locator: '',
+      url: '',
+      excerpt: '',
+      rights: '',
+      verifiedAt: null
     }
   ];
 })();

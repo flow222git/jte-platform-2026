@@ -20,10 +20,142 @@
       ],
       castOptions: [{ id: 'time', name: '時間起卦' }, { id: 'numbers', name: '數字起卦' }],
       status: 'live'
+    },
+    {
+      id: 'jiaobei', name: '擲筊', family: '民間信仰',
+      goodFor: [
+        '只回答可或不可：一問一筊，聖筊為允、陰筊為否、笑筊為不明。',
+        '適合已經想清楚、能寫成是非題的問題。'
+      ],
+      castOptions: [{ id: 'online', name: '線上擲筊' }, { id: 'physical', name: '實體筊杯' }],
+      status: 'live'
+    },
+    {
+      id: 'qian', name: '六十甲子籤', family: '籤詩',
+      goodFor: [
+        '以一首四句籤詩看一件事的處境；抽到後擲得一個聖筊才揭曉。',
+        '詩文照錄並標出對校狀態，不附白話解說與吉凶等第。'
+      ],
+      castOptions: [{ id: 'online', name: '線上求籤' }, { id: 'temple', name: '實體籤（手動輸入）' }],
+      status: 'live'
     }
   ];
 
-  GG.METHODS_NOTE = '目前只有六爻與梅花易數兩種方法，同一件事用不同方法起卦，只是多一個角度，不代表哪個比較準；這個建議偏示範性質，往後會依研究再調整。';
+  GG.METHODS_NOTE = '目前有六爻、梅花易數、擲筊與六十甲子籤四種方法，同一件事換一種方法來看，只是多一個角度，不代表哪個比較準；這個建議偏示範性質，往後會依研究再調整。';
+
+  // 求籤與實體籤畫面的文案。前三段為參考值原文（constraints.md），versionNote 與 GG.QIAN 版本說明相同（測試核對）。
+  // status 是籤詩查證狀態的說法，只講對校結果，不講吉凶。
+  GG.QIAN_TEXT = {
+    confirmNote: '各地做法不同，有的廟要連續三個聖筊；本工具採一個聖筊。看到詩之前的重抽是傳統確認程序，看到之後就不再重來。',
+    skipAskNote: '有些廟會先擲筊請示可否求籤，本工具省略這一步。',
+    versionNote: '本工具採六十甲子籤 60 首標準版；部分廟宇使用 64 首版本，各廟詩文也可能略有差異。',
+    matchQuestion: '與你手上的籤詩一致嗎？',
+    unconfirmed: '未確認',
+    beforeSession: '求籤時間早於開席',
+    userTitle: '使用者提供的籤詩',
+    // 其他籤系（slip.tradition 為 null）摘要的方法名稱，不掛「六十甲子籤」。
+    otherTraditionName: '籤詩（其他籤系）',
+    userCore: '未確認：使用者自貼的籤詩原文，未與本工具的版本比對。',
+    // disputed 涵蓋兩種情況：詩句不同，或詩句相同、只有五行方位不同（如第 7、54 籤）；判讀頁另逐條列出異文。
+    status: {
+      verified: '詩文已與對校來源逐字一致',
+      disputed: '詩句或五行方位有異文，各本寫法不同',
+      pending: '詩文只見底本，尚未對校'
+    },
+    // 判讀頁逐條列出資料檔目前的異文（variants）；來源名稱取 GG.SOURCES 的 title。
+    variantLine: (line, source, text) => '第 ' + line + ' 句，' + source + '作：' + text,
+    variantWuxing: (source, text) => '五行方位，' + source + '作：' + text,
+    // 典故區說明：多數典故標題只見底本一處（pending），逐條另掛「待查證」。
+    allusionsNote: '典故標題多數只見底本一處，尚未對校；只見一處的標「待查證」。',
+    slipNo: n => '第 ' + n + ' 籤',
+    slipTitle: (name, n, ganzhi) => name + ' 第 ' + n + ' 籤（' + ganzhi + '）',
+    templeVersion: (n, ganzhi) => '本工具版本：第 ' + n + ' 籤（' + ganzhi + '）',
+    drawCount: n => (n === 1 ? '抽 1 次即得聖筊' : '抽了 ' + n + ' 次才得聖筊'),
+    // 席中含擲筊或籤、但 AI 服務尚未支援（CONFIG.aiNewMethods 不為 true）時，AI 合參的說明。
+    synthesisPending: '這一席含擲筊或籤詩，AI 合參待服務更新後開放。',
+    // ---- 以下為畫面一（單一卜卦）的求籤與實體籤畫面文案 ----
+    optLegend: '求籤方式',
+    timeRow: '求籤',
+    calmOnline: '按「求籤」抽出一支籤，先只看到籤號與干支；再擲筊確認，聖筊才揭曉籤詩，不是聖筊就重抽。看到詩之前的重抽會照實記下。',
+    drawLabel: '求籤',
+    confirmLabel: '擲筊確認',
+    redrawLabel: '重抽',
+    drawnTitle: '抽到一支籤',
+    drawnHint: '先只看籤號與干支。擲一次筊確認：聖筊才揭曉籤詩。',
+    notShengTitle: name => name + '，這支籤不揭曉',
+    notShengHint: '照傳統重抽一支。這次抽到的籤號與擲筊結果都會照實記下。',
+    confirmPrompt: '按下方按鈕擲筊確認',
+    drawsTitle: '抽籤經過',
+    frame: '以下照錄籤詩原文、五行方位與典故人物標題，不附白話解說與吉凶等第；籤詩是一面鏡子，不是預言。',
+    labels: { wuxing: '五行方位', status: '對校', draws: '抽籤', allusions: '典故人物', variants: '異文' },
+    templeTitle: '記下你抽到的籤',
+    templeHint: '選籤系、輸入籤號，再對照本工具的版本；求籤時間可以補錄。',
+    traditionLegend: '籤系',
+    otherTradition: '其他或不確定',
+    numberLabel: '籤號（1–60）',
+    numberInvalid: '籤號要是 1 到 60 的整數。',
+    matchYes: '一致',
+    matchNo: '不一致',
+    matchNone: '請選擇與你手上的籤詩是否一致。',
+    userTextLabel: '貼上你手上的籤詩原文（必填，400 字內）',
+    userTextMissing: '請貼上籤詩原文（1 到 400 字）。',
+    // 與 GG.qian.LINES_MAX、LINE_LEN 一致（測試核對）。
+    userTextAiNote: '送 AI 解籤時，原文最多取 8 句、每句 40 字；整段貼上會先依標點切句。',
+    templeLabel: '廟名（選填）',
+    templeShown: '廟名：',
+    timeLabel: '求籤時間',
+    precisionLabel: '這個時間',
+    timeInvalid: '請填寫有效的求籤時間。',
+    timeFuture: '求籤時間不能晚於現在。',
+    saveLabel: '記下這支籤',
+    userNote: '這段原文由你提供，本工具沒有比對，所以標為「未確認」；日後也不會被資料檔更正改寫。',
+    aiTitle: 'AI 解籤',
+    aiButton: '請 AI 解籤',
+    aiRedo: '再解一次',
+    slipEyebrow: '籤詩',
+    drawNth: n => '第 ' + n + ' 次抽籤',
+    drawItem: (i, number, ganzhi, result) => '第 ' + i + ' 次：第 ' + number + ' 籤（' + ganzhi + '）・' + result,
+    precision: { exact: '精確', approx: '大約' },
+    // 揭曉前只用 typeof 確認籤詩資料檔在不在（不讀內容）；實體籤查版本時資料缺漏也要說清楚。
+    dataMissing: '籤詩資料沒有載入，現在不能求籤；請重新整理頁面後再試。',
+    dataMissingTemple: '籤詩資料沒有載入，無法顯示本工具的版本；請重新整理頁面後再試。',
+    // ---- 以下為畫面二（多法合參）的求籤文案 ----
+    seatDrawNote: '在多法合參裡，每次求籤抽到的籤號都會記進這一席；中途離開再回來，離開前抽過的次數也會計入總結。',
+    seatDrawsBefore: n => '這一種之前已抽過 ' + n + ' 次籤後中途離開；這次接著求籤，次數會一併計入總結。',
+    seatDrawTotal: (total, before) => '這一席共抽籤 ' + total + ' 次' + (before ? '（含中途離開前的 ' + before + ' 次）' : '') + '。',
+    cardUnconfirmed: '使用者提供原文・未確認',
+    seatLeaveMsg: '這一占不會保存；已抽過的籤號會記進這一席。確定要離開嗎？',
+    templeLeaveMsg: '已填寫的籤號與原文不會保存。確定要離開嗎？'
+  };
+
+  // 擲筊畫面（畫面一）的文案。結果名稱、筊面、意義與機率說明在 GG.JIAOBEI（data/jiaobei.js）。
+  GG.JIAOBEI_TEXT = {
+    optLegend: '擲筊方式',
+    timeRow: '擲筊',
+    startLabel: '靜好了，開始擲筊',
+    calmOnline: '按一次就擲出兩片筊杯。一問一筊，擲出的結果不重擲。',
+    calmPhysical: '準備好一對筊杯，擲一次，再照實選出看到的結果。一問一筊，擲出的結果不重擲。',
+    castTitle: '一問一筊',
+    castHintOnline: '心裡想著問題，按下方按鈕擲出兩片筊杯。',
+    castHintPhysical: '擲實體筊杯後，選出你看到的結果，再按確定。',
+    tossLabel: '擲筊',
+    confirmLabel: '確定這一筊',
+    pickLegend: '你擲出的結果',
+    faceName: { flat: '平面', round: '凸面', blank: '未擲' },
+    frame: '以下照錄傳統對這個結果的說法，是一個參考角度，不是必然結果。',
+    noRetoss: '一問一筊，結果照實記下，不重擲。',
+    resultEyebrow: '結果'
+  };
+
+  // 擲筊與求籤共用的畫面文案（靜心頁、存檔失敗），兩邊各掛一份同值的鍵，畫面照各自的物件取。
+  const JQ_SHARED = {
+    calmEyebrow: '靜心',
+    calmTitle: '先靜下來，想著你的問題',
+    calmHint: '把心定下，將想問的事在心裡想清楚。占問貴在誠，問題越具體，越能對照。',
+    saveFail: '這次沒有存下來：'
+  };
+  Object.assign(GG.QIAN_TEXT, JQ_SHARED);
+  Object.assign(GG.JIAOBEI_TEXT, JQ_SHARED);
 
   GG.CAST_ODDS_NOTE = '銅錢與蓍草的機率不同：銅錢法老陰、老陽各 1/8，少陽、少陰各 3/8；大衍筮法傳統的機率則是老陰 1/16、少陽 5/16、少陰 7/16、老陽 3/16。' +
     '兩者出現動爻的總比例同為 1/4，但銅錢的陰陽對稱，蓍草的老陽多於老陰、少陰多於少陽，所以同一個問題換工具，各爻的分布本來就不同。這是起卦工具的差異，不是哪一種比較靈。';
@@ -47,7 +179,7 @@
 
   // 首頁兩個入口（畫面一、畫面二）。
   GG.ENTRY_TEXT = {
-    single: { title: '單一卜卦', sub: '一個問題，選一種方法起一卦', desc: '寫下想問的事，選六爻（銅錢或蓍草）或梅花易數，靜心後起卦，再對照經文。' },
+    single: { title: '單一卜卦', sub: '一個問題，選一種方法起一卦', desc: '寫下想問的事，選六爻（銅錢或蓍草）、梅花易數、擲筊或六十甲子籤，靜心後起卦或求籤，再對照經文、籤詩或擲筊的傳統意義。' },
     multi: { title: '多法合參', sub: '同一個問題，用幾種方法各看一次', desc: '先選好要用哪幾種方法與順序，開席後依序各占一次，最後把各方法的結果並列對照。' }
   };
 

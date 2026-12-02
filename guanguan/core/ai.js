@@ -137,15 +137,27 @@
   //           回應 { items:[{ id, reason }], model }
   // synthesis 請求 { mode:'synthesis', question, riskFlags:[string], methods:[{ id, castAt, facts }] }
   //           回應 { reading, model }（與單卦解讀相同）
-  // 兩者都由 CONFIG 旗標控制，Worker 部署前預設不送；單卦 interpret 請求不帶 mode。
+  // qian      請求 { mode:'qian', question, facts, riskFlags:[string] }（3b，單支籤解讀；facts 即 GG.methods.aiFacts）
+  //           回應 { reading, model }
+  // 都由 CONFIG 旗標控制，Worker 部署前預設不送；單卦 interpret 請求不帶 mode。
   const REASON_MAX = 120;
-  const NEW_MODE_MSG = { disabled: '這項 AI 功能尚未開放', question: '請先寫下要問的事', notDone: '這一席還沒占完，占完才能合參', mismatch: '紀錄與本席的計畫不符' };
+  const NEW_MODE_MSG = { disabled: '這項 AI 功能尚未開放', question: '請先寫下要問的事', notDone: '這一席還沒占完，占完才能合參', mismatch: '紀錄與本席的計畫不符',
+    notQian: '這筆紀錄不是求籤紀錄',
+    qianIncomplete: '這筆籤紀錄的資料不完整，無法送出。' };
+
+  // 可送 AI 的方法 id（依註冊表順序、只取 live）。Worker 支援擲筊與籤之前（CONFIG.aiNewMethods 不為 true），只送六爻與梅花易數。
+  const AI_BASE_METHODS = ['liuyao', 'meihua'];
+  function aiMethodIds() {
+    const all = GG.CONFIG && GG.CONFIG.aiNewMethods === true;
+    return GG.METHODS.filter(m => m.status === 'live' && (all || AI_BASE_METHODS.indexOf(m.id) >= 0)).map(m => m.id);
+  }
 
   function buildSuggestRequest(question) {
+    const ids = aiMethodIds();
     return {
       mode: 'suggest',
       question: clip(String(question || '').trim(), LIMIT.question),
-      methods: GG.METHODS.filter(m => m.status === 'live').map(m => ({
+      methods: GG.METHODS.filter(m => ids.indexOf(m.id) >= 0).map(m => ({
         id: m.id, name: m.name, goodFor: m.goodFor.slice(0, 3).map(s => clip(s, 200))
       }))
     };
@@ -181,7 +193,7 @@
     const f = resolveFetch(fetchImpl);
     if (!f) return { ok: false, error: MSG.network };
     const o = Object.assign({ timeoutMs: TIMEOUT_MS, endpoint: GG.CONFIG.aiEndpoint }, opts);
-    const known = GG.METHODS.filter(m => m.status === 'live').map(m => m.id);
+    const known = aiMethodIds();
     return send(f, o, JSON.stringify(req), data => {
       const seen = [];
       const items = (data && Array.isArray(data.items) ? data.items : []).filter(x => {
@@ -195,11 +207,16 @@
   }
 
   // → Promise<{ok:true, text, model} | {ok:false, error}>；只在席 complete、紀錄與計畫相符時送出。
+  // 席中有 Worker 還不支援的方法（CONFIG.aiNewMethods 不為 true 時的擲筊、籤）就不送，回 QIAN_TEXT.synthesisPending。
   async function synthesize(session, records, fetchImpl, opts) {
     if (!GG.CONFIG || GG.CONFIG.aiSynthesis !== true) return { ok: false, error: NEW_MODE_MSG.disabled };
     let req, body;
     try { req = buildSynthesisRequest(session, records); body = JSON.stringify(req); }
     catch (e) { return { ok: false, error: e && NEW_MODE_MSG[e.code] ? NEW_MODE_MSG[e.code] : MSG[400] }; }
+    const allowed = aiMethodIds();
+    if (req.methods.some(m => allowed.indexOf(m.id) < 0)) {
+      return { ok: false, error: (GG.QIAN_TEXT && GG.QIAN_TEXT.synthesisPending) || NEW_MODE_MSG.disabled };
+    }
     const f = resolveFetch(fetchImpl);
     if (!f) return { ok: false, error: MSG.network };
     const o = Object.assign({ timeoutMs: TIMEOUT_MS, endpoint: GG.CONFIG.aiEndpoint }, opts);
@@ -209,6 +226,34 @@
     if (first.ok || first.status !== 400 || !liuyao.length) return first;
     liuyao.forEach(m => { delete m.facts.najia; });
     return Object.assign(await send(f, o, JSON.stringify(req)), { chartDropped: true });
+  }
+
+  // 單支籤的 AI 解讀請求；不是籤紀錄就丟錯。facts 不含紀錄 id、時間、廟名等個資，riskFlags 依問題重算。
+  function buildQianRequest(r) {
+    if (!r || GG.methods.methodOf(r) !== 'qian') throw new Error(NEW_MODE_MSG.notQian);
+    const q = String(r.question || '').trim();
+    return {
+      mode: 'qian',
+      question: clip(q, LIMIT.question),
+      facts: GG.methods.aiFacts(r),
+      riskFlags: GG.risk.flags(q).slice(0, LIMIT.flags).map(x => clip(x, LIMIT.flag))
+    };
+  }
+
+  // → Promise<{ok:true, text, model} | {ok:false, error}>；不丟錯。需 CONFIG.aiQian 與 aiNewMethods 都為 true（Worker 支援 qian 之後）。
+  async function interpretQian(r, fetchImpl, opts) {
+    if (!GG.CONFIG || GG.CONFIG.aiQian !== true || GG.CONFIG.aiNewMethods !== true) return { ok: false, error: NEW_MODE_MSG.disabled };
+    if (!r || GG.methods.methodOf(r) !== 'qian') return { ok: false, error: NEW_MODE_MSG.notQian };
+    let body;
+    try {
+      const req = buildQianRequest(r);
+      if (!req.question) return { ok: false, error: NEW_MODE_MSG.question };
+      body = JSON.stringify(req);
+    } catch (e) { return { ok: false, error: NEW_MODE_MSG.qianIncomplete }; }
+    const f = resolveFetch(fetchImpl);
+    if (!f) return { ok: false, error: MSG.network };
+    const o = Object.assign({ timeoutMs: TIMEOUT_MS, endpoint: GG.CONFIG.aiEndpoint }, opts);
+    return send(f, o, body);
   }
 
   // pick(data)：把 200 的回應轉成成功結果，回 null 表示內容不可用；省略時為單卦解讀的 {reading, model}。
@@ -242,5 +287,5 @@
     }
   }
   GG.ai = { buildRequest, interpret, clip, LIMIT, MSG, liuyaoFacts, readingFact,
-    buildSuggestRequest, buildSynthesisRequest, suggest, synthesize };
+    aiMethodIds, buildSuggestRequest, buildSynthesisRequest, suggest, synthesize, buildQianRequest, interpretQian };
 })();
