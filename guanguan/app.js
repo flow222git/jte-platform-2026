@@ -742,7 +742,7 @@
     // 拍照辨識（3c）：結果只預填表單，使用者按原本的確認按鈕才建立紀錄；走過辨識就把 photo 帶進 createQian。
     // 辨識稿與 notes 一律 escape；籤號只採用 GG.photo.match 的比對結果，poemMatch 要使用者點候選才填。
     let photo = null;
-    let prefill = { num: null, text: null }; // 上一次辨識預填的值；使用者沒改過的，換新結果時先清掉
+    let prefill = { num: null, text: null, trad: false }; // 上一次辨識預填的值；使用者沒改過的，換新結果時先清掉（trad：籤系「其他」是 other 預填的）
     const PT = GG.PHOTO_TEXT;
     const setTrad = v => { const x = $app.querySelector(`input[name="trad"][value="${v}"]`); if (x) x.checked = true; };
     const clearMatch = () => $app.querySelectorAll('input[name="match"]').forEach(x => { x.checked = false; });
@@ -781,10 +781,11 @@
       clearMatch(); // 重新辨識：上一輪的「一致／不一致」不再適用
       if (prefill.num !== null && by('qt-num').value === prefill.num) by('qt-num').value = '';
       if (prefill.text !== null && by('qt-text').value === prefill.text) by('qt-text').value = '';
-      prefill = { num: null, text: null };
+      if (prefill.trad && picked('trad') === 'other') setTrad(QUI.TRADITION);
+      prefill = { num: null, text: null, trad: false };
       if (m.kind === 'consistent') useSlip(m.slipId);
       if (m.kind === 'other') {
-        setTrad('other');
+        if (picked('trad') !== 'other') { setTrad('other'); prefill.trad = true; }
         if (o.lines.length && !by('qt-text').value.trim()) { prefill.text = o.lines.join('\n'); by('qt-text').value = prefill.text; }
         fillTemple(o);
       }

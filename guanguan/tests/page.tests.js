@@ -1213,6 +1213,35 @@ T.suite('page', async () => {
     } finally { cleanup(GG, before); f.remove(); }
   });
 
+  await T.check('拍照辨識重新辨識：上一輪 other 預填的籤系「其他」，換成非 other 結果時還原六十甲子；使用者自己選的「其他」不動', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG;
+    const before = idsOf(GG);
+    try {
+      GG.CONFIG.aiSlipPhoto = true;
+      const other = ocrOf({ traditionLabel: '觀音', lines: ['測試詩句第一行', '第二行內容'] });
+      fakeFetch(W, 200, { ocr: other, model: 'test' });
+      q(f, '#enter').click();
+      ask(f, '測試：重新辨識還原籤系', 'qian', 'temple');
+      T.ok(q(f, 'input[name="trad"][value="60jiazi"]').checked, '起始籤系為六十甲子');
+      await recognize(f);
+      T.ok(q(f, 'input[name="trad"][value="other"]').checked, 'other 預填籤系「其他」');
+      fakeFetch(W, 200, { ocr: ocrOf({ readable: false }), model: 'test' });
+      await recognize(f, true);
+      T.ok(q(f, 'input[name="trad"][value="60jiazi"]').checked, 'unreadable：預填的「其他」要還原為六十甲子');
+      T.ok(!q(f, '#qt-num-wrap').hidden, '籤號欄重新出現');
+      T.eq(q(f, '#qt-text').value, '', '預填的自貼原文也清掉');
+      // 使用者自己先選「其他」：辨識沒有改籤系，換結果時不該被還原
+      pick(f, 'trad', 'other');
+      fakeFetch(W, 200, { ocr: other, model: 'test' });
+      await recognize(f, true);
+      fakeFetch(W, 200, { ocr: ocrOf({ lines: GG.qian.find('60jiazi', 'std-60', 5).lines.slice() }), model: 'test' });
+      await recognize(f, true);
+      T.ok(q(f, 'input[name="trad"][value="other"]').checked, '使用者自己選的「其他」不動');
+      T.eq(newIds(GG, before).length, 0, '辨識不該自動建立紀錄');
+    } finally { cleanup(GG, before); f.remove(); }
+  });
+
   await T.check('拍照辨識 unreadable 與錯誤：429 顯示用量說明、表單不清空、可再送；unreadable 提示補拍且不動表單', async () => {
     const f = await openApp();
     const W = f.contentWindow, GG = W.GG, PT = GG.PHOTO_TEXT;

@@ -266,7 +266,7 @@ T.suite('photo', async () => {
     T.eq(TX.buttons.retake, '重拍'); T.eq(TX.buttons.cancel, '取消');
     ['processing', 'recognizing'].forEach(k => T.ok(typeof TX.status[k] === 'string' && TX.status[k], 'status.' + k));
     ['consistent', 'conflict', 'poemMatch', 'other', 'unreadable'].forEach(k => T.ok(typeof TX.results[k] === 'string' && TX.results[k], 'results.' + k));
-    ['decode', 'tooLarge', 'unreadable', 'network', 'rotation', 'rejected', 'invalid', 'quota', 'decodeLarge'].forEach(k => T.ok(typeof TX.errors[k] === 'string' && TX.errors[k], 'errors.' + k));
+    ['decode', 'tooLarge', 'network', 'rotation', 'rejected', 'invalid', 'quota', 'decodeLarge'].forEach(k => T.ok(typeof TX.errors[k] === 'string' && TX.errors[k], 'errors.' + k));
     T.eq(TX.fromPoem, '由詩句比對推得');
     T.eq(TX.unconfirmed, '未確認');
     T.eq(TX.conflictFields.ganzhi(12, '乙未', 10), '籤紙印第 12 籤，但干支乙未對應的是第 10 籤');

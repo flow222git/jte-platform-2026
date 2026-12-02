@@ -103,6 +103,7 @@ PYTHONUTF8=1 "$PY" guanguan/tools/build_hexagrams.py
 ## 3c 相關檔案
 
 - `core/photo.js`：照片縮圖與重新編碼、籤紙辨識稿驗證、前端比對（`GG.photo`）。
-- `ui-photo.js`：拍照辨識畫面（同意說明、預覽與旋轉、送出、比對結果並排顯示）。
+- `ui-photo.js`：拍照辨識畫面（同意說明、預覽與旋轉、送出）。
+- `app.js`（實體籤表單 `applyPhoto`）：比對結果的說明、預填表單、辨識稿與資料檔原文並排顯示。
 - `assets/icons/`：介面圖示與 favicon。
 - 畫面文字在 `data/methods.js` 的 `GG.PHOTO_TEXT`，同意說明與開關在 `data/config.js`。
