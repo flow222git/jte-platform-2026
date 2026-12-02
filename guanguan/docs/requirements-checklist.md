@@ -512,5 +512,5 @@ Worker 錯誤記錄的 errText、bidi 控制字元；「甲子」字樣判斷偏
 
 ### 留待之後的 Minor
 
-- AI 解讀標示「AI 詮釋，非經文、非預言；以傳統框架提供參考」（`data/config.js` `aiLabel`）不在設計文件 §8 表格，3d 未改；與 D4、D5 是否一致待使用者決定。
+- ~~AI 解讀標示~~ 已修（3d 終審）：`data/config.js` `aiLabel` 改為「AI 詮釋，非經文；依傳統框架解讀。」，拿掉「非預言」，並將「非預言」加入舊句清單斷言（page.tests.js、qian-multi.tests.js）。
 - 終審清單（各任務審查留下）：META 載入順序、`drawNumber(undefined, rand)`、未知籤系退回六十甲子欄位、`reading.js` 死碼與錯誤訊息、控制字元正則重複、先測控制字元才 trim；conflict 的 `tradition` 帶值、「觀音關帝」等雙線索的判斷順序、`#qt-grade` maxlength 以 UTF-16 計。

@@ -1728,7 +1728,7 @@ T.suite('page', async () => {
     } finally { cleanup(GG, before); f.remove(); }
   });
   // ───── 3d Task 8：判讀頁 frame 定稿；畫面與載入的程式不含免責舊句 ─────
-  const OLD_LINES = ['不是預言', '不是必然結果', '不附白話解說與吉凶等第', '參考角度'];
+  const OLD_LINES = ['不是預言', '不是必然結果', '不附白話解說與吉凶等第', '參考角度', '非預言'];
   await T.check('本機載入的程式檔不含免責舊句（不是預言、不是必然結果、不附白話解說與吉凶等第、參考角度）', async () => {
     const refs = (await localRefs()).filter(u => /\.js(\?|$)/.test(u));
     T.ok(refs.length >= 10, '找到的本機程式檔太少：' + refs.length);

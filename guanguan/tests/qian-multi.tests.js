@@ -309,6 +309,6 @@ T.suite('qianMulti', async () => {
   await T.check('資料檔畫面文案不含免責舊句（不是預言、不是必然結果、不附白話解說與吉凶等第、參考角度）', () => {
     const all = JSON.stringify([GG.CONFIG, GG.METHODS, GG.METHODS_NOTE, GG.QIAN_TEXT, GG.JIAOBEI_TEXT, GG.MEIHUA_NOTES,
       GG.ENTRY_TEXT, GG.PHOTO_TEXT, GG.JIAOBEI, GG.CAST_ODDS_NOTE, GG.YARROW_NOTE]);
-    ['不是預言', '不是必然結果', '不附白話解說與吉凶等第', '參考角度', '不另編'].forEach(s => T.ok(all.indexOf(s) < 0, '資料檔仍有：' + s));
+    ['不是預言', '不是必然結果', '不附白話解說與吉凶等第', '參考角度', '不另編', '非預言'].forEach(s => T.ok(all.indexOf(s) < 0, '資料檔仍有：' + s));
   });
 });
