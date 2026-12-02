@@ -1,6 +1,6 @@
 # 觀觀（試玩版 v0.1）
 
-關關難過，請觀觀一起來過。問事時幫自己定錨的卜易工具。
+關關難過，觀觀陪我一起過。問事時幫自己定錨的卜易工具。
 
 - 上位規格：`guanguan/guanguan-spec.html`
 - 子專案一設計：`docs/superpowers/specs/2026-12-01-guanguan-phase1-design.md`
