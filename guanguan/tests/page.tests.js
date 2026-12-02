@@ -1,7 +1,7 @@
 // 首頁 index.html 的發版檢查：本機 script 與樣式表都要帶同一個 ?v= 版本號，避免瀏覽器快取到新舊混搭的檔案。
 // 注意：這個測試檔用的是真實同源 localStorage（會建立並清掉測試資料），請在乾淨的瀏覽器設定檔（無個人資料）下執行。
 T.suite('page', async () => {
-  const VERSION = '3d9';
+  const VERSION = '3d11';
   const localRefs = async () => {
     const html = await (await fetch('../index.html', { cache: 'no-store' })).text();
     const refs = [];
@@ -1900,5 +1900,88 @@ T.suite('page', async () => {
         OLD_LINES.forEach(s => T.ok(t.indexOf(s) < 0, name + ' 判讀頁仍有：' + s));
       }
     } finally { cleanup(GG, before); f.remove(); }
+  });
+  // ───── 分享圖卡（2026-12-02）─────
+  await T.check('index.html 載入 core/share.js 與 ui-share.js，且在 app.js 之前', async () => {
+    const files = (await localRefs()).map(u => u.replace(/\?.*$/, '')).filter(u => /\.js$/.test(u));
+    const before = (a, b) => T.ok(files.indexOf(a) >= 0 && files.indexOf(a) < files.indexOf(b), a + ' 要在 ' + b + ' 之前');
+    before('core/methods.js', 'core/share.js');
+    before('core/share.js', 'app.js');
+    before('ui-share.js', 'app.js');
+  });
+  const shareImg = async (f, ms = 8000) => {
+    const img = await waitFor(f, '#share-img');
+    const t0 = Date.now();
+    while (!(img.getAttribute('src') && img.complete && img.naturalWidth > 0)) {
+      if (Date.now() - t0 > ms) throw new Error('圖卡預覽沒有畫出來');
+      await new Promise(r => setTimeout(r, 50));
+    }
+    return img;
+  };
+  await T.check('分享圖卡：四種判讀頁與合參頁有按鈕；預覽 1080×1350、問題預設不勾、不支援分享時只能下載、不送網路請求', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, S = GG.SHARE_TEXT;
+    const rs = GG.store.create(), ss = GG.sessionStore.create();
+    const made = [], sids = [];
+    let calls = 0;
+    const origFetch = W.fetch;
+    W.fetch = function () { calls++; return origFetch.apply(this, arguments); };
+    Object.defineProperty(W.navigator, 'canShare', { value: undefined, configurable: true });
+    try {
+      const base = { question: '測試：分享圖卡 ' + Date.now(), castAt: '2026-12-01T04:00:00Z', timezone: 'Asia/Taipei' };
+      const COIN = { 7: [3, 2, 2], 8: [3, 3, 2], 9: [3, 3, 3] };
+      const recs = [
+        GG.reading.create(Object.assign({ castMethod: 'crypto', coins: [9, 7, 7, 8, 8, 8].map(v => COIN[v].slice()) }, base)),
+        GG.reading.createMeihua(Object.assign({ meihuaInput: { method: 'numbers', numbers: [12, 34] } }, base)),
+        GG.reading.createJiaobei(Object.assign({ castMethod: 'crypto', toss: { result: 'sheng', pieces: ['flat', 'round'] } }, base)),
+        GG.reading.createQian(Object.assign({ qian: { mode: 'temple', tradition: 'guandi100', slipId: 99, matches: true } }, base))
+      ];
+      recs.forEach(r => { T.ok(rs.add(r).ok, '測試紀錄沒有存入'); made.push(r.id); });
+      for (const r of recs) {
+        q(f, '#logo').click(); q(f, '#hist').click();
+        q(f, `.row[data-id="${r.id}"]`).click();
+        const b = await waitFor(f, '#share');
+        T.eq(b.textContent, S.button, GG.methods.methodOf(r) + ' 按鈕文字');
+        b.click();
+        const img = await shareImg(f);
+        T.eq(img.naturalWidth, 1080, '寬'); T.eq(img.naturalHeight, 1350, '高');
+        T.ok(!q(f, '#share-q').checked, '問題預設不勾');
+        T.ok(q(f, '#share-go').hidden, '不支援檔案分享時不出現「分享」');
+        T.ok(!q(f, '#share-dl').disabled, '可以下載');
+        T.ok(q(f, '#share-msg').hidden, '沒有錯誤訊息');
+        const first = img.getAttribute('src');
+        q(f, '#share-q').click();
+        const t0 = Date.now();
+        while (img.getAttribute('src') === first && Date.now() - t0 < 5000) await new Promise(x => setTimeout(x, 50));
+        T.ok(img.getAttribute('src') !== first, '勾選問題後重畫');
+        noHScroll(f, '分享預覽');
+        q(f, '#share-close').click();
+        T.ok(!q(f, '#share-panel'), '收起後面板消失');
+      }
+      const s = GG.session.create({ question: base.question, timezone: 'Asia/Taipei', plannedMethods: [{ id: 'meihua', castOption: 'numbers' }] });
+      const r2 = GG.reading.createMeihua(Object.assign({ meihuaInput: { method: 'numbers', numbers: [5, 9] }, sessionId: s.id }, base));
+      T.ok(rs.add(r2).ok && ss.add(s).ok, '測試席沒有存入'); made.push(r2.id); sids.push(s.id);
+      T.ok(ss.attachReading(s.id, r2.id, 'meihua').ok);
+      q(f, '#logo').click(); q(f, '#hist').click();
+      q(f, '[data-sid="' + s.id + '"]').click();
+      (await waitFor(f, '#sshare')).click();
+      const img = await shareImg(f);
+      T.eq(img.naturalWidth, 1080, '合參圖卡寬');
+      T.eq(calls, 0, '產圖過程不該送出網路請求');
+    } finally {
+      W.fetch = origFetch;
+      made.forEach(id => rs.remove(id));
+      sids.forEach(id => ss.remove(id));
+      f.remove();
+    }
+  });
+  await T.check('分享圖卡換行：行首不放標點、超過行數補「…」', () => {
+    const wl = window.GG.shareUI ? window.GG.shareUI.wrapLines : null;
+    T.ok(wl, '測試頁要載入 ui-share.js');
+    if (!wl) return;
+    const m = s => Array.from(s).length * 10;
+    T.deepEq(wl(m, '一二三四五六', 30, 0), ['一二三', '四五六']);
+    T.deepEq(wl(m, '一二三，四五', 30, 0), ['一二三，', '四五'], '逗號不放行首');
+    T.deepEq(wl(m, '一二三四五六七八九', 30, 2), ['一二三', '四五…']);
   });
 });

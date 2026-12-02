@@ -373,6 +373,32 @@
 
   // 首頁唯一入口與問事頁（2026-12-02 合併單一卜卦與多法合參）。只勾一種方法時，問事頁不出現「席」「合參」字樣；
   // 勾兩種以上才說明開席。
+  // 分享圖卡（2026-12-02 使用者定案）：在手機上畫 1080×1350 圖卡，不上傳、不產生連結；問題預設不印。
+  // 圖上只放結果、白話重點、AI【一句定錨】與觀觀標語網址，不放原文。設計見 docs/superpowers/specs/2026-12-02-guanguan-share-card-design.md。
+  GG.SHARE_TEXT = {
+    button: '分享圖卡',
+    title: '分享圖卡',
+    showQuestion: '圖上顯示我的問題',
+    hint: '圖片在這支手機上產生，不會上傳。問題預設不印在圖上。',
+    hiddenQuestion: '問了一件心事',
+    questionPrefix: '問：',
+    share: '分享',
+    download: '下載圖片',
+    close: '收起',
+    aiLabel: 'AI 解讀',
+    now: '現在的狀況', toward: '事情的走向', noChange: '沒有動爻，事情大致維持現狀',
+    literal: '白話',
+    relation: '體用',
+    grade: '吉凶',
+    matters: '事項判語',
+    sessionMethod: '多法合參',
+    url: 'flow222git.github.io/jte-platform-2026/guanguan/',
+    filePrefix: 'guanguan',
+    previewAlt: '分享圖卡預覽',
+    shareFailed: '這次沒有叫出分享選單，可以改用「下載圖片」。',
+    drawFailed: '這次沒有畫出圖卡，請再試一次。'
+  };
+
   GG.ENTRY_TEXT = {
     // 首頁開場（2026-12-02 使用者定案）：每段一個陣列、一行一個字串，畫面逐行換行。
     motto: '關關難過，觀觀陪我一起過',
