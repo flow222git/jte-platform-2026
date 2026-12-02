@@ -888,6 +888,17 @@ T.suite('ai', async () => {
     T.ok(threw, '非籤紀錄應丟錯');
   });
 
+  await T.check('自貼籤詩含 Tab、單獨 \\r、U+2028、\\u0007：lines 不含控制字元，請求通過標準驗證', () => {
+    const text = '甲\t乙\r丙丁\u2028戊\u0007己\n\n  \r\n庚  辛\u2029壬';
+    const r = qianRec({ mode: 'temple', tradition: '60jiazi', slipId: 5, matches: false, userText: text });
+    const p = clone(GG.ai.buildQianRequest(r));
+    T.deepEq(p.facts.lines, ['甲 乙', '丙丁', '戊 己', '庚 辛', '壬']);
+    T.ok(p.facts.lines.every(l => !/[\u0000-\u001F\u007F\u2028\u2029]/.test(l)));
+    T.eq(ggValidateQian(p), null, String(ggValidateQian(p)));
+    const o = clone(GG.ai.buildQianRequest(qOther('一\t二\r三\u2028四\u0007五')));
+    T.eq(ggValidateQian(o), null, String(ggValidateQian(o)));
+  });
+
   await T.check('ggValidateQianFacts：60 首籤的資料檔快照都合格，干支依籤號公式', () => {
     const bad = [];
     for (let n = 1; n <= 60; n += 1) {

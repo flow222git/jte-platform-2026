@@ -25,8 +25,9 @@
   const isUserText = slip => slip.textSource === 'user';
   // 詩句加全形標點：單句後「，」、雙句後「。」。
   const punctuate = lines => lines.map((l, i) => l + (i % 2 === 0 ? '，' : '。')).join('');
-  // 使用者自貼原文依換行切分，去空行，最多 8 行、每行最多 40 字。
-  const userLines = text => String(text || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean)
+  // 使用者自貼原文依換行（\r\n、\r、\n、U+2028、U+2029）切分；行內其餘控制字元換成空白並壓縮，去空行，最多 8 行、每行最多 40 字。
+  const userLines = text => String(text || '').split(/\r\n|\r|\n|\u2028|\u2029/)
+    .map(x => x.replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/ {2,}/g, ' ').trim()).filter(Boolean)
     .slice(0, QIAN_LINES_MAX).map(x => Array.from(x).slice(0, QIAN_LINE_LEN).join(''));
   const traditionOf = slip => (slip.tradition && GG.QIAN.traditions.find(t => t.id === slip.tradition)) || null;
   const versionOf = slip => { const t = traditionOf(slip); return (t && t.versions.find(v => v.id === slip.version)) || null; };
