@@ -152,20 +152,24 @@
 
   // ── 辨識稿防禦檢查：前端自己的一份，規則與 canonical ggValidateOcr（tests/ai.tests.js 標準版）相同 ──
   // 回傳錯誤字串或 null。Worker 已驗證過，這裡再擋一次，避免舊版或異常的回應進到畫面。
+  // schema 省略驗原 8 鍵；schema===2 驗 12 鍵（加 grade、matters、palace、slipTitle）。
   const OCR_KEYS = ['readable', 'slipNumber', 'ganzhi', 'lines', 'traditionLabel', 'temple', 'deity', 'unclear'];
+  const OCR_KEYS_V2 = OCR_KEYS.concat(['grade', 'matters', 'palace', 'slipTitle']);
   const STEMS = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'];
   const BRANCHES = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
-  const CTRL = /[\u0000-\u001F\u007F\u0085\u2028\u2029]/;
-  function checkOcr(o) {
+  const CTRL = /[\u0000-\u001F\u007F\u0085\u2028\u2029\u202A-\u202E\u2066-\u2069]/;
+  function checkOcr(o, schema) {
+    const v2 = schema === 2, KEYS = v2 ? OCR_KEYS_V2 : OCR_KEYS;
     const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
     const hasOwn = (x, k) => Object.prototype.hasOwnProperty.call(x, k);
-    // 依碼點計字數；不得只有空白、不得含控制字元與換行類字元
+    // 依碼點計字數；不得只有空白、不得含控制字元、換行類與 bidi 控制字元
     const isText = (v, max) => typeof v === 'string' && v.trim().length >= 1 && Array.from(v).length <= max && !CTRL.test(v);
     const textOrNull = (v, max) => v === null || isText(v, max);
     const isGanzhi = v => typeof v === 'string' && v.length === 2 && STEMS.indexOf(v[0]) >= 0 && BRANCHES.indexOf(v[1]) >= 0
       && STEMS.indexOf(v[0]) % 2 === BRANCHES.indexOf(v[1]) % 2;
-    const textList = v => Array.isArray(v) && v.length <= 8 && v.every(s => isText(s, 40));
-    if (!isObj(o) || !Object.keys(o).every(k => OCR_KEYS.indexOf(k) >= 0) || !OCR_KEYS.every(k => hasOwn(o, k))) return '辨識結果格式不對。';
+    const textList = (v, max) => Array.isArray(v) && v.length <= (max || 8) && v.every(s => isText(s, 40));
+    const isPalace = v => typeof v === 'string' && v.length === 2 && STEMS.indexOf(v[0]) >= 0 && STEMS.indexOf(v[1]) >= 0;
+    if (!isObj(o) || !Object.keys(o).every(k => KEYS.indexOf(k) >= 0) || !KEYS.every(k => hasOwn(o, k))) return '辨識結果格式不對。';
     if (typeof o.readable !== 'boolean') return '辨識結果的可讀標記不對。';
     if (o.slipNumber !== null && (!Number.isInteger(o.slipNumber) || o.slipNumber < 1 || o.slipNumber > 200)) return '辨識結果的籤號不對。';
     if (o.ganzhi !== null && !isGanzhi(o.ganzhi)) return '辨識結果的干支不對。';
@@ -173,6 +177,13 @@
     if (!textOrNull(o.traditionLabel, 20) || !textOrNull(o.temple, 30) || !textOrNull(o.deity, 20)) return '辨識結果的籤系、廟名或神明名不對。';
     if (!textList(o.unclear)) return '辨識結果的看不清說明不對。';
     if (o.readable === false && o.lines.length !== 0) return '辨識結果標為讀不到，卻有詩句。';
+    if (v2) {
+      if (!textOrNull(o.grade, 8)) return '辨識結果的吉凶等第不對。';
+      if (!textList(o.matters, 15)) return '辨識結果的事項判語應為 0 到 15 則、每則 1 到 40 字。';
+      if (o.palace !== null && !isPalace(o.palace)) return '辨識結果的宮位不對。';
+      if (!textOrNull(o.slipTitle, 20)) return '辨識結果的籤題不對。';
+      if (o.readable === false && o.matters.length !== 0) return '辨識結果標為讀不到，卻有事項判語。';
+    }
     return null;
   }
 

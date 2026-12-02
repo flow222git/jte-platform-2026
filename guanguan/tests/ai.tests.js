@@ -534,31 +534,43 @@ T.suite('ai', async () => {
   // 籤詩的 AI 事實（GG.methods.aiFacts 的 qian 分支）；回傳錯誤字串或 null。
   // textSource：canonical＝工具資料檔的詩文快照；user＝使用者自貼原文（ganzhi、wuxingNote、status 為 null，slipId 可為 null）。
   // 干支只在 canonical 時依籤號公式檢查：天干索引 s＝floor((n−1)÷6)，地支索引＝(s mod 2)＋2×((n−1) mod 6)。
+  // 3d 多籤系：tradition 是籤系顯示名稱，依名稱分籤系——「六十甲子籤」籤號 1–60、canonical 須干支與五行說明且干支相符；
+  // 「關帝一百籤」籤號 1–100、canonical 須 palace 與 title、ganzhi 與 wuxingNote 為 null；其他名稱或 null 籤號 1–200。
+  // canonical 的 tradition 必須是這兩個名稱之一。12 鍵必填（線上 v=3c1 前端只送這 12 鍵）；選填 5 鍵：
+  // palace（兩個天干字|null）、title（≤20|null）、grades（[{ sourceId≤40, text≤8 }] ≤4，各來源等第）——只在關帝一百籤 canonical；
+  // paperGrade（≤8|null）、paperMatters（string[0..15] 每則 ≤40）——籤紙上的等第與事項判語，只在實體籤（castBy:'temple'）。
   function ggValidateQianFacts(f) {
     const STEMS = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'];
     const BRANCHES = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
     const TEXT_STATUS = ['verified', 'disputed', 'pending'];
     const KEYS = ['method', 'castBy', 'tradition', 'version', 'slipId', 'ganzhi', 'lines', 'wuxingNote', 'allusions',
       'status', 'textSource', 'drawCount'];
+    const OPTIONAL = ['palace', 'title', 'grades', 'paperGrade', 'paperMatters'];
+    const JIAZI = '六十甲子籤', GUANDI = '關帝一百籤';
     const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
     const onlyKeys = (o, keys) => Object.keys(o).every((k) => keys.includes(k));
     const hasAll = (o, keys) => keys.every((k) => Object.prototype.hasOwnProperty.call(o, k));
-    // 依碼點計字數（前端以碼點截斷自貼原文，罕用字不會被算成兩字）
+    // 依碼點計字數（前端以碼點截斷自貼原文，罕用字不會被算成兩字）；拒收控制字元、換行類與 bidi 控制字元
     const isText = (v, max) => typeof v === 'string' && v.trim().length >= 1 && Array.from(v).length <= max
-      && !/[\u0000-\u001F\u007F\u0085\u2028\u2029]/.test(v);
+      && !/[\u0000-\u001F\u007F\u0085\u2028\u2029\u202A-\u202E\u2066-\u2069]/.test(v);
     const textOrNull = (v, max) => v === null || isText(v, max);
+    const isPalace = (v) => typeof v === 'string' && v.length === 2 && STEMS.includes(v[0]) && STEMS.includes(v[1]);
+    const gradeOk = (g) => isObj(g) && onlyKeys(g, ['sourceId', 'text']) && hasAll(g, ['sourceId', 'text'])
+      && isText(g.sourceId, 40) && isText(g.text, 8);
+    const has = (k) => Object.prototype.hasOwnProperty.call(f, k);
     const isGanzhi = (v) => typeof v === 'string' && v.length === 2 && STEMS.includes(v[0]) && BRANCHES.includes(v[1])
       && STEMS.indexOf(v[0]) % 2 === BRANCHES.indexOf(v[1]) % 2;
     const ganzhiOf = (n) => {
       const s = Math.floor((n - 1) / 6);
       return STEMS[s] + BRANCHES[(s % 2) + 2 * ((n - 1) % 6)];
     };
-    if (!isObj(f) || !onlyKeys(f, KEYS) || !hasAll(f, KEYS)) return '籤詩資料格式不對。';
+    if (!isObj(f) || !onlyKeys(f, KEYS.concat(OPTIONAL)) || !hasAll(f, KEYS)) return '籤詩資料格式不對。';
     if (f.method !== 'qian') return '籤詩資料的方法不對。';
     if (f.castBy !== 'online' && f.castBy !== 'temple') return '求籤方式不對。';
     if (f.textSource !== 'canonical' && f.textSource !== 'user') return '籤詩來源不對。';
     if (!textOrNull(f.tradition, 20) || !textOrNull(f.version, 40)) return '籤系資料不對。';
-    if (f.slipId !== null && (!Number.isInteger(f.slipId) || f.slipId < 1 || f.slipId > 60)) return '籤號不對。';
+    const maxSlip = f.tradition === JIAZI ? 60 : (f.tradition === GUANDI ? 100 : 200);
+    if (f.slipId !== null && (!Number.isInteger(f.slipId) || f.slipId < 1 || f.slipId > maxSlip)) return '籤號不對。';
     if (f.ganzhi !== null && !isGanzhi(f.ganzhi)) return '籤的干支不對。';
     if (!Array.isArray(f.lines) || f.lines.length < 1 || f.lines.length > 8 || !f.lines.every((s) => isText(s, 40))) {
       return '籤詩詩句應為 1 到 8 行、每行 1 到 40 字。';
@@ -566,6 +578,16 @@ T.suite('ai', async () => {
     if (!textOrNull(f.wuxingNote, 40)) return '籤的五行說明不對。';
     if (!Array.isArray(f.allusions) || f.allusions.length > 8 || !f.allusions.every((s) => isText(s, 20))) return '籤的典故標題不對。';
     if (f.status !== null && !TEXT_STATUS.includes(f.status)) return '籤詩查證狀態不對。';
+    // 選填鍵：省略等同 null／空陣列
+    const palace = has('palace') ? f.palace : null, title = has('title') ? f.title : null;
+    const grades = has('grades') ? f.grades : [];
+    const paperGrade = has('paperGrade') ? f.paperGrade : null, paperMatters = has('paperMatters') ? f.paperMatters : [];
+    if (palace !== null && !isPalace(palace)) return '籤的宮位不對。';
+    if (!textOrNull(title, 20)) return '籤題不對。';
+    if (!Array.isArray(grades) || grades.length > 4 || !grades.every(gradeOk)) return '籤的各來源等第不對。';
+    if (!textOrNull(paperGrade, 8)) return '籤紙上的吉凶等第不對。';
+    if (!Array.isArray(paperMatters) || paperMatters.length > 15 || !paperMatters.every((s) => isText(s, 40))) return '籤紙上的事項判語不對。';
+    if (f.castBy !== 'temple' && (paperGrade !== null || paperMatters.length !== 0)) return '只有實體籤才有籤紙上的吉凶與判語。';
     // 線上求籤一定用資料檔詩文並有抽籤次數；實體籤沒有抽籤次數
     if (f.castBy === 'online') {
       if (f.textSource !== 'canonical' || !Number.isInteger(f.drawCount) || f.drawCount < 1 || f.drawCount > 1000) return '抽籤次數不對。';
@@ -573,11 +595,20 @@ T.suite('ai', async () => {
       return '抽籤次數不對。';
     }
     if (f.textSource === 'canonical') {
-      if (f.tradition === null || f.version === null || f.slipId === null || f.ganzhi === null
-        || f.wuxingNote === null || f.status === null) return '籤詩資料缺漏。';
-      if (f.ganzhi !== ganzhiOf(f.slipId)) return '籤號與干支不一致。';
+      if (f.tradition !== JIAZI && f.tradition !== GUANDI) return '籤系不對。';
+      if (f.version === null || f.slipId === null || f.status === null) return '籤詩資料缺漏。';
+      if (f.tradition === JIAZI) {
+        if (f.ganzhi === null || f.wuxingNote === null) return '籤詩資料缺漏。';
+        if (f.ganzhi !== ganzhiOf(f.slipId)) return '籤號與干支不一致。';
+        if (palace !== null || title !== null || grades.length !== 0) return '六十甲子籤不應有宮位、籤題或各來源等第。';
+      } else {
+        if (palace === null || title === null) return '籤詩資料缺漏。';
+        if (f.ganzhi !== null || f.wuxingNote !== null) return '關帝一百籤不應有干支或五行說明。';
+      }
     } else if (f.ganzhi !== null || f.wuxingNote !== null || f.status !== null) {
       return '自貼籤詩不應有干支、五行說明或查證狀態。';
+    } else if (palace !== null || title !== null || grades.length !== 0) {
+      return '自貼籤詩不應有宮位、籤題或各來源等第。';
     }
     return null;
   }
@@ -594,7 +625,8 @@ T.suite('ai', async () => {
     return ggValidateQianFacts(p.facts);
   }
 
-  // 拍照辨籤請求 { mode:'slipPhoto', image:{ mediaType:'image/jpeg', data:<base64> } }；回傳錯誤字串或 null。
+  // 拍照辨籤請求 { mode:'slipPhoto', image:{ mediaType:'image/jpeg', data:<base64> }, ocrSchema?:2 }；回傳錯誤字串或 null。
+  // ocrSchema 選填、只能是 2（回 12 鍵辨識稿）；省略時回原 8 鍵（線上 v=3c1 前端）。
   // base64 只含 A–Z a–z 0–9 + / 與結尾最多兩個 =、長度是 4 的倍數；解碼後大小用公式算（長度÷4×3−結尾 = 個數），不實際解碼。
   // JPEG 檔頭 FF D8 FF 的 base64 一定以 /9j/ 起頭。
   function ggValidateSlipPhoto(p) {
@@ -602,8 +634,9 @@ T.suite('ai', async () => {
     const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
     const onlyKeys = (o, keys) => Object.keys(o).every((k) => keys.includes(k));
     const hasAll = (o, keys) => keys.every((k) => Object.prototype.hasOwnProperty.call(o, k));
-    if (!isObj(p) || !onlyKeys(p, ['mode', 'image']) || !hasAll(p, ['mode', 'image'])) return '請求格式不對。';
+    if (!isObj(p) || !onlyKeys(p, ['mode', 'image', 'ocrSchema']) || !hasAll(p, ['mode', 'image'])) return '請求格式不對。';
     if (p.mode !== 'slipPhoto') return '模式不對。';
+    if (Object.prototype.hasOwnProperty.call(p, 'ocrSchema') && p.ocrSchema !== 2) return '請求格式不對。';
     const img = p.image;
     if (!isObj(img) || !onlyKeys(img, ['mediaType', 'data']) || !hasAll(img, ['mediaType', 'data'])) return '照片格式不對。';
     if (img.mediaType !== 'image/jpeg') return '照片格式不對。';
@@ -617,23 +650,28 @@ T.suite('ai', async () => {
     return null;
   }
 
-  // 拍照辨籤的辨識稿（模型輸出，Worker 驗證後才轉給前端）；回傳錯誤字串或 null。鍵必須剛好 8 個。
-  // { readable, slipNumber:1–200|null, ganzhi:合法干支|null, lines:[0..8] 每列 1–40 字, traditionLabel:≤20|null,
-  //   temple:≤30|null, deity:≤20|null, unclear:[0..8] 每則 1–40 字 }；readable:false 時 lines 必須是空陣列。
-  function ggValidateOcr(o) {
+  // 拍照辨籤的辨識稿（模型輸出，Worker 驗證後才轉給前端）；回傳錯誤字串或 null。
+  // schema 省略：鍵必須剛好 8 個 { readable, slipNumber:1–200|null, ganzhi:合法干支|null, lines:[0..8] 每列 1–40 字,
+  //   traditionLabel:≤20|null, temple:≤30|null, deity:≤20|null, unclear:[0..8] 每則 1–40 字 }；readable:false 時 lines 必須是空陣列。
+  // schema===2：鍵必須剛好 12 個，原 8 鍵外加 grade:1–8 字|null、matters:[0..15] 每則 1–40 字、palace:兩個天干字|null、
+  //   slipTitle:1–20 字|null；readable:false 時 lines 與 matters 都必須是空陣列。
+  function ggValidateOcr(o, schema) {
     const STEMS = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'];
     const BRANCHES = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
-    const KEYS = ['readable', 'slipNumber', 'ganzhi', 'lines', 'traditionLabel', 'temple', 'deity', 'unclear'];
+    const BASE_KEYS = ['readable', 'slipNumber', 'ganzhi', 'lines', 'traditionLabel', 'temple', 'deity', 'unclear'];
+    const v2 = schema === 2;
+    const KEYS = v2 ? BASE_KEYS.concat(['grade', 'matters', 'palace', 'slipTitle']) : BASE_KEYS;
     const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
     const onlyKeys = (x, keys) => Object.keys(x).every((k) => keys.includes(k));
     const hasAll = (x, keys) => keys.every((k) => Object.prototype.hasOwnProperty.call(x, k));
     // 依碼點計字數；控制字元集合與 ggValidateQianFacts 相同
     const isText = (v, max) => typeof v === 'string' && v.trim().length >= 1 && Array.from(v).length <= max
-      && !/[\u0000-\u001F\u007F\u0085\u2028\u2029]/.test(v);
+      && !/[\u0000-\u001F\u007F\u0085\u2028\u2029\u202A-\u202E\u2066-\u2069]/.test(v);
     const textOrNull = (v, max) => v === null || isText(v, max);
     const isGanzhi = (v) => typeof v === 'string' && v.length === 2 && STEMS.includes(v[0]) && BRANCHES.includes(v[1])
       && STEMS.indexOf(v[0]) % 2 === BRANCHES.indexOf(v[1]) % 2;
-    const textList = (v) => Array.isArray(v) && v.length <= 8 && v.every((s) => isText(s, 40));
+    const textList = (v, max) => Array.isArray(v) && v.length <= (max || 8) && v.every((s) => isText(s, 40));
+    const isPalace = (v) => typeof v === 'string' && v.length === 2 && STEMS.includes(v[0]) && STEMS.includes(v[1]);
     if (!isObj(o) || !onlyKeys(o, KEYS) || !hasAll(o, KEYS)) return '辨識結果格式不對。';
     if (typeof o.readable !== 'boolean') return '辨識結果的可讀標記不對。';
     if (o.slipNumber !== null && (!Number.isInteger(o.slipNumber) || o.slipNumber < 1 || o.slipNumber > 200)) return '辨識結果的籤號不對。';
@@ -642,6 +680,13 @@ T.suite('ai', async () => {
     if (!textOrNull(o.traditionLabel, 20) || !textOrNull(o.temple, 30) || !textOrNull(o.deity, 20)) return '辨識結果的籤系、廟名或神明名不對。';
     if (!textList(o.unclear)) return '辨識結果的看不清說明不對。';
     if (o.readable === false && o.lines.length !== 0) return '辨識結果標為讀不到，卻有詩句。';
+    if (v2) {
+      if (!textOrNull(o.grade, 8)) return '辨識結果的吉凶等第不對。';
+      if (!textList(o.matters, 15)) return '辨識結果的事項判語應為 0 到 15 則、每則 1 到 40 字。';
+      if (o.palace !== null && !isPalace(o.palace)) return '辨識結果的宮位不對。';
+      if (!textOrNull(o.slipTitle, 20)) return '辨識結果的籤題不對。';
+      if (o.readable === false && o.matters.length !== 0) return '辨識結果標為讀不到，卻有事項判語。';
+    }
     return null;
   }
   // ── 標準版結束 ──
@@ -999,6 +1044,93 @@ T.suite('ai', async () => {
     T.ok(ggValidateQian(clone(GG.ai.buildRequest(reading))) !== null, '單卦請求不能冒充 qian');
   });
 
+  // ── 3d 多籤系 facts：依 tradition 名稱分籤系；選填鍵 palace、title、grades、paperGrade、paperMatters；拒收 bidi ──
+  const BIDI = ['\u202A', '\u202B', '\u202C', '\u202D', '\u202E', '\u2066', '\u2067', '\u2068', '\u2069'];
+  const guandiFacts = () => ({
+    method: 'qian', castBy: 'temple', tradition: '關帝一百籤', version: '關帝一百籤（100 首標準版）', slipId: 1,
+    ganzhi: null, lines: ['巍巍獨步向雲間', '玉殿千官第一班', '富貴榮華天付汝', '福如東海壽如山'], wuxingNote: null,
+    allusions: [], status: 'verified', textSource: 'canonical', drawCount: null,
+    palace: '甲甲', title: '漢高祖入關', grades: [{ sourceId: 'temple01', text: '大吉' }, { sourceId: 'goodfate', text: '上上' }]
+  });
+  const qianReq = f => ({ mode: 'qian', question: '這件事怎麼看？', facts: f, riskFlags: [] });
+  await T.check('ggValidateQianFacts 3d：關帝一百籤 canonical 通過；籤號 1–100；選填鍵可省略也可帶', () => {
+    T.eq(ggValidateQianFacts(guandiFacts()), null, String(ggValidateQianFacts(guandiFacts())));
+    const g100 = guandiFacts(); g100.slipId = 100; T.eq(ggValidateQianFacts(g100), null);
+    const online = guandiFacts(); online.castBy = 'online'; online.drawCount = 3; T.eq(ggValidateQianFacts(online), null);
+    const paper = guandiFacts(); paper.paperGrade = '上上'; paper.paperMatters = new Array(15).fill('求'.repeat(40));
+    T.eq(ggValidateQianFacts(paper), null, String(ggValidateQianFacts(paper)));
+    const empties = guandiFacts(); empties.grades = []; empties.paperGrade = null; empties.paperMatters = [];
+    T.eq(ggValidateQianFacts(empties), null, String(ggValidateQianFacts(empties)));
+    const four = guandiFacts(); four.grades = new Array(4).fill({ sourceId: 's'.repeat(40), text: '吉'.repeat(8) });
+    T.eq(ggValidateQianFacts(four), null);
+    T.eq(ggValidateQian(qianReq(guandiFacts())), null);
+    // 舊 12 鍵（線上 v=3c1）請求照過；六十甲子籤實體籤可帶籤紙等第與判語
+    const old = clone(GG.ai.buildQianRequest(qTemple(33)));
+    T.deepEq(Object.keys(old.facts).length, 12); T.eq(ggValidateQian(old), null);
+    const oldPaper = clone(old); oldPaper.facts.paperGrade = '中平'; oldPaper.facts.paperMatters = ['求財：秋冬可得'];
+    T.eq(ggValidateQian(oldPaper), null, String(ggValidateQian(oldPaper)));
+    qianCases().forEach(([name, r]) => T.eq(ggValidateQian(clone(GG.ai.buildQianRequest(r))), null, name));
+    // 其他籤系（自貼、名稱不認得或 null）籤號 1–200
+    const other = clone(GG.ai.buildQianRequest(qOther())).facts; other.slipId = 200; T.eq(ggValidateQianFacts(other), null);
+    other.tradition = '觀音一百籤'; other.slipId = 150; T.eq(ggValidateQianFacts(other), null);
+    const guUser = guandiFacts(); guUser.textSource = 'user'; guUser.status = null; guUser.slipId = 88;
+    delete guUser.palace; delete guUser.title; delete guUser.grades;
+    T.eq(ggValidateQianFacts(guUser), null, '關帝一百籤自貼原文 ' + ggValidateQianFacts(guUser));
+  });
+  await T.check('ggValidateQianFacts 3d：擋下籤系不符、選填鍵越界、bidi', () => {
+    const g = [
+      f => { f.slipId = 101; }, f => { f.slipId = 0; }, f => { f.ganzhi = '甲子'; }, f => { f.wuxingNote = '東方木'; },
+      f => { f.palace = null; }, f => { delete f.palace; }, f => { f.title = null; }, f => { delete f.title; },
+      f => { f.palace = '甲子'; }, f => { f.palace = 'AB'; }, f => { f.palace = '甲'; }, f => { f.palace = '甲甲甲'; }, f => { f.palace = 5; },
+      f => { f.title = '題'.repeat(21); }, f => { f.title = '  '; }, f => { f.title = 5; },
+      f => { f.grades = 'x'; }, f => { f.grades = null; }, f => { f.grades = new Array(5).fill({ sourceId: 's', text: '吉' }); },
+      f => { f.grades = [{ sourceId: 's', text: '吉'.repeat(9) }]; }, f => { f.grades = [{ sourceId: 's'.repeat(41), text: '吉' }]; },
+      f => { f.grades = [{ sourceId: 's' }]; }, f => { f.grades = [{ text: '吉' }]; }, f => { f.grades = [{ sourceId: 's', text: '吉', x: 1 }]; },
+      f => { f.grades = ['大吉']; }, f => { f.grades = [{ sourceId: '', text: '吉' }]; },
+      f => { f.paperGrade = '吉'.repeat(9); }, f => { f.paperGrade = '  '; }, f => { f.paperGrade = 5; },
+      f => { f.paperMatters = new Array(16).fill('求財'); }, f => { f.paperMatters = ['事'.repeat(41)]; },
+      f => { f.paperMatters = ['  ']; }, f => { f.paperMatters = 'x'; }, f => { f.paperMatters = null; },
+      f => { f.paperMatters = [5]; }, f => { f.extra = 1; },
+      f => { f.tradition = '關帝籤'; }, f => { f.tradition = null; },
+      f => { f.castBy = 'online'; f.drawCount = 3; f.paperGrade = '上上'; },
+      f => { f.castBy = 'online'; f.drawCount = 3; f.paperMatters = ['求財：可得']; }
+    ];
+    g.forEach((m, i) => { const f = guandiFacts(); m(f); T.ok(ggValidateQianFacts(f) !== null, '關帝第 ' + i + ' 種應被擋'); });
+    const sixty = clone(GG.ai.buildQianRequest(qTemple(33))).facts;
+    const s = [
+      f => { f.slipId = 61; }, f => { f.ganzhi = null; }, f => { f.wuxingNote = null; }, f => { f.palace = '甲甲'; },
+      f => { f.title = '漢高祖入關'; }, f => { f.grades = [{ sourceId: 's', text: '吉' }]; }, f => { f.tradition = '六十甲子'; }
+    ];
+    s.forEach((m, i) => { const f = clone(sixty); m(f); T.ok(ggValidateQianFacts(f) !== null, '六十甲子第 ' + i + ' 種應被擋'); });
+    const user = clone(GG.ai.buildQianRequest(qOther())).facts;
+    const u = [f => { f.slipId = 201; }, f => { f.palace = '甲甲'; }, f => { f.title = '題'; }, f => { f.grades = [{ sourceId: 's', text: '吉' }]; }];
+    u.forEach((m, i) => { const f = clone(user); m(f); T.ok(ggValidateQianFacts(f) !== null, '自貼第 ' + i + ' 種應被擋'); });
+    const userSixty = clone(GG.ai.buildQianRequest(qTempleUser())).facts; userSixty.slipId = 61;
+    T.ok(ggValidateQianFacts(userSixty) !== null, '六十甲子自貼籤號 61 擋');
+    // 每個字串欄位含 bidi 控制字元都擋
+    const strFields = [
+      f => { f.version += '#'; }, f => { f.lines[0] += '#'; }, f => { f.allusions = ['典故#']; },
+      f => { f.title += '#'; }, f => { f.grades[0].sourceId += '#'; }, f => { f.grades[0].text += '#'; },
+      f => { f.paperGrade = '上上#'; }, f => { f.paperMatters = ['求財#']; }
+    ];
+    BIDI.forEach(ch => strFields.forEach((m, i) => {
+      const f = guandiFacts(); m(f);
+      const j = JSON.parse(JSON.stringify(f).split('#').join(ch));
+      T.ok(ggValidateQianFacts(j) !== null, '字串欄位 ' + i + ' 含 U+' + ch.charCodeAt(0).toString(16) + ' 應被擋');
+    }));
+    const tr = guandiFacts(); tr.tradition = '關帝一百籤\u2066'; T.ok(ggValidateQianFacts(tr) !== null);
+    const sx = clone(sixty); sx.wuxingNote += '\u202E'; T.ok(ggValidateQianFacts(sx) !== null, 'wuxingNote 含 bidi');
+    const ot = clone(user); ot.tradition = '別的\u202E籤'; T.ok(ggValidateQianFacts(ot) !== null, '其他籤系名稱含 bidi');
+  });
+
+  await T.check('GG.qian.userLines：自貼原文的 bidi 控制字元清成空白，送 AI 前不被新驗證擋下', () => {
+    T.deepEq(GG.qian.userLines('甲\u202E乙\u2066丙\n丁\u202A\u2069戊'), ['甲 乙 丙', '丁 戊']);
+    const r = qOther('第一\u202E句詩\n第二\u2067句詩');
+    const p = clone(GG.ai.buildQianRequest(r));
+    T.ok(p.facts.lines.every(l => BIDI.every(ch => l.indexOf(ch) < 0)), JSON.stringify(p.facts.lines));
+    T.eq(ggValidateQian(p), null, String(ggValidateQian(p)));
+  });
+
   // ── 3c slipPhoto（拍照辨籤）：請求與辨識稿的標準版驗證 ──
   const photoReq = data => ({ mode: 'slipPhoto', image: { mediaType: 'image/jpeg', data } });
   const JPEG_B64 = '/9j/4AAQSkZJRgABAQ==';
@@ -1069,6 +1201,65 @@ T.suite('ai', async () => {
     const noneBad = [o => { o.lines = ['詩']; }, o => { o.extra = null; }, o => { delete o.ganzhi; }];
     noneBad.forEach((f, i) => { const o = ocrNone(); f(o); T.ok(ggValidateOcr(o) !== null, '不可讀第 ' + i + ' 種應被擋'); });
     T.ok(ggValidateOcr(null) !== null && ggValidateOcr([]) !== null && ggValidateOcr('{}') !== null);
+  });
+
+  // ── 3d 辨識稿 12 鍵（ocrSchema:2）與 bidi ──
+  const ocr12 = () => Object.assign(ocrOk(), { grade: '上上', matters: ['求財：秋冬可得', '婚姻：可成'], palace: '甲甲', slipTitle: '漢高祖入關' });
+  const ocr12None = () => Object.assign(ocrNone(), { grade: null, matters: [], palace: null, slipTitle: null });
+  await T.check('ggValidateOcr 3d：schema 2 驗 12 鍵（可讀、不可讀、邊界）；省略 schema 照舊 8 鍵', () => {
+    T.eq(ggValidateOcr(ocr12(), 2), null, String(ggValidateOcr(ocr12(), 2)));
+    T.eq(ggValidateOcr(ocr12None(), 2), null, String(ggValidateOcr(ocr12None(), 2)));
+    const edge = ocr12(); edge.grade = '吉'.repeat(8); edge.matters = new Array(15).fill('事'.repeat(40));
+    edge.palace = '癸癸'; edge.slipTitle = '題'.repeat(20); edge.slipNumber = 100;
+    T.eq(ggValidateOcr(edge, 2), null, String(ggValidateOcr(edge, 2)));
+    const rd = ocr12None(); rd.grade = '下下'; rd.palace = '戊癸'; rd.slipTitle = '某題';
+    T.eq(ggValidateOcr(rd, 2), null, '讀不到詩句仍可有等第、宮位、籤題');
+    T.eq(ggValidateOcr(ocrOk()), null); T.eq(ggValidateOcr(ocrNone()), null);
+  });
+  await T.check('ggValidateOcr 3d：擋下竄改的 12 鍵辨識稿、schema 錯配與 bidi', () => {
+    const bad = [
+      o => { o.grade = '吉'.repeat(9); }, o => { o.grade = '  '; }, o => { o.grade = 5; },
+      o => { o.matters = new Array(16).fill('求財'); }, o => { o.matters = ['事'.repeat(41)]; }, o => { o.matters = ['  ']; },
+      o => { o.matters = null; }, o => { o.matters = 'x'; }, o => { o.matters = [5]; },
+      o => { o.palace = '甲子'; }, o => { o.palace = 'AB'; }, o => { o.palace = '甲'; }, o => { o.palace = 5; },
+      o => { o.slipTitle = '題'.repeat(21); }, o => { o.slipTitle = '  '; }, o => { o.slipTitle = 5; },
+      o => { o.readable = false; o.lines = []; },
+      o => { delete o.grade; }, o => { delete o.matters; }, o => { delete o.palace; }, o => { delete o.slipTitle; }, o => { o.extra = 1; }
+    ];
+    bad.forEach((f, i) => { const o = ocr12(); f(o); T.ok(ggValidateOcr(o, 2) !== null, '12 鍵第 ' + i + ' 種應被擋'); });
+    const none = ocr12None(); none.matters = ['求財：可得'];
+    T.ok(ggValidateOcr(none, 2) !== null, 'readable:false 有 matters 擋');
+    T.ok(ggValidateOcr(ocr12()) !== null, 'schema 省略卻帶新鍵擋');
+    T.ok(ggValidateOcr(ocrOk(), 2) !== null, 'schema 2 少新鍵擋');
+    const bidiAt = [
+      (o, c) => { o.lines[0] += c; }, (o, c) => { o.traditionLabel += c; }, (o, c) => { o.temple += c; }, (o, c) => { o.deity += c; },
+      (o, c) => { o.unclear[0] += c; }, (o, c) => { o.grade += c; }, (o, c) => { o.matters[0] += c; }, (o, c) => { o.slipTitle += c; }
+    ];
+    BIDI.forEach(c => bidiAt.forEach((f, i) => {
+      const o = ocr12(); f(o, c); T.ok(ggValidateOcr(o, 2) !== null, '欄位 ' + i + ' 含 U+' + c.charCodeAt(0).toString(16) + ' 應被擋');
+    }));
+    const o8 = ocrOk(); o8.lines[0] += '\u202E'; T.ok(ggValidateOcr(o8) !== null, '8 鍵也擋 bidi');
+  });
+  await T.check('ggValidateSlipPhoto 3d：ocrSchema 選填，只能是 2', () => {
+    const p = photoReq(JPEG_B64); p.ocrSchema = 2; T.eq(ggValidateSlipPhoto(p), null);
+    [3, 1, '2', 2.5, null, true].forEach(v => {
+      const q = photoReq(JPEG_B64); q.ocrSchema = v; T.ok(ggValidateSlipPhoto(q) !== null, 'ocrSchema ' + String(v) + ' 應被擋');
+    });
+    T.eq(ggValidateSlipPhoto(photoReq(JPEG_B64)), null, '省略照過');
+  });
+  await T.check('checkOcr 3d：schema 2 與 canonical ggValidateOcr 結論一致', () => {
+    const muts = [
+      o => o, o => { o.grade = null; o.palace = null; o.slipTitle = null; o.matters = []; }, o => { o.grade = '吉'.repeat(9); },
+      o => { o.matters = new Array(16).fill('求財'); }, o => { o.palace = '甲子'; }, o => { o.palace = 'AB'; },
+      o => { o.slipTitle = '題'.repeat(21); }, o => { delete o.grade; }, o => { o.lines[0] += '\u2066'; },
+      o => { o.matters[0] += '\u202E'; }, o => { o.readable = false; o.lines = []; }
+    ];
+    [ocr12, ocr12None].forEach(base => muts.forEach((f, i) => {
+      const o = base(); f(o);
+      T.eq(GG.photo.checkOcr(o, 2), ggValidateOcr(o, 2), base.name + ' 第 ' + i + ' 組');
+      T.eq(GG.photo.checkOcr(o), ggValidateOcr(o), base.name + ' 第 ' + i + ' 組（省略 schema）');
+    }));
+    T.eq(GG.photo.checkOcr(ocrOk(), 2), ggValidateOcr(ocrOk(), 2));
   });
 
   // ── 3c 前端：GG.photo.checkOcr（前端自己的一份）、buildSlipPhotoRequest、recognizeSlip ──

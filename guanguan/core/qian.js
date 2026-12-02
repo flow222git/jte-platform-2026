@@ -31,11 +31,12 @@
     }));
   }
   // 使用者自貼原文的清理與切句（建紀錄時判斷是否空白、AI 事實、摘要共用這一份）：
-  // 依換行（\r\n、\r、\n、U+0085、U+2028、U+2029）切分；行內其餘控制字元（C0、DEL、C1）換成空白並壓縮，去空行。
+  // 依換行（\r\n、\r、\n、U+0085、U+2028、U+2029）切分；行內其餘控制字元（C0、DEL、C1）與 bidi 控制字元
+  // （U+202A–202E、U+2066–2069，送 AI 的驗證會拒收）換成空白並壓縮，去空行。
   // 切出的行數不足 8 行時，再依句讀（，。；！？、及全形空白）切一次，句讀本身不留；最後才截成最多 8 行、每行 40 字。
   const NEWLINES = /\r\n|\r|\n|\u0085|\u2028|\u2029/;
   const PUNCT = /[，。；！？、\u3000]/;
-  const cleanLine = x => x.replace(/[\u0000-\u001F\u007F-\u009F]/g, ' ').replace(/ {2,}/g, ' ').trim();
+  const cleanLine = x => x.replace(/[\u0000-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/g, ' ').replace(/ {2,}/g, ' ').trim();
   function userLines(text) {
     let ls = String(text == null ? '' : text).split(NEWLINES).map(cleanLine).filter(Boolean);
     if (ls.length < LINES_MAX) ls = ls.reduce((a, l) => a.concat(l.split(PUNCT).map(x => x.trim()).filter(Boolean)), []);
