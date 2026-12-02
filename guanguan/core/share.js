@@ -44,7 +44,13 @@
       else if (methods.length) methods[methods.length - 1].text += l;
     });
     if (!key || !advice || !methods.length) return null;
-    return [{ label: S.aiSummary, text: key }].concat(methods, [{ label: S.aiAdvice, text: advice }]);
+    // 每種方法只取第一句（Worker 守則要求第一句是三十字內的口語看法），依據與經文留在 App 內看。
+    return [{ label: S.aiSummary, text: key }].concat(methods.map(m => ({ label: m.label, text: firstSentence(m.text) })), [{ label: S.aiAdvice, text: advice }]);
+  }
+  // 第一句：到第一個句號、驚嘆號或問號為止（緊接的右引號一起帶走）；沒有句末標點就整段。
+  function firstSentence(t) {
+    const m = String(t).match(/^.*?[。！？][」』）]?/);
+    return m ? m[0] : String(t);
   }
   // 最新一則有【一句定錨】的 AI 文字。
   function latestKey(list) {
