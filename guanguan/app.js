@@ -72,6 +72,8 @@
   // 換畫面：內文進 #app，主按鈕進固定在底部的 #bar（沒有就收起）。
   function render(html, barHTML) {
     view++;
+    // 拍照辨識的預覽網址與照片只活在實體籤畫面；換畫面就收掉。
+    if (GG.uiPhoto) GG.uiPhoto.release();
     $app.innerHTML = `<div class="step">${html}</div>`;
     $bar.innerHTML = barHTML ? `<div class="bar-inner">${barHTML}</div>` : '';
     $bar.hidden = !barHTML;
@@ -676,6 +678,7 @@
     const seated = !!draft.seat;
     render(`${seated ? backLink() : backLink('← 返回修改')}${seatHTML()}${head(esc(qianName()) + ' · ' + esc(optionName('qian', 'temple')), esc(QT.templeTitle), esc(QT.templeHint))}
       <div class="buyi-q">你問：${esc(draft.question)}</div>
+      <div id="qt-photo"></div><div class="qp-result" id="qt-photo-result" hidden></div>
       <fieldset class="method"><legend>${esc(QT.traditionLegend)}</legend>
         <label><input type="radio" name="trad" value="${esc(QUI.TRADITION)}" checked> ${esc(qianName())}</label>
         <label><input type="radio" name="trad" value="other"> ${esc(QT.otherTradition)}</label></fieldset>
@@ -730,6 +733,83 @@
     $app.querySelectorAll('input[name="trad"],input[name="match"]').forEach(x => x.addEventListener('change', sync));
     by('qt-num').addEventListener('input', sync);
     sync();
+
+    // 拍照辨識（3c）：結果只預填表單，使用者按原本的確認按鈕才建立紀錄；走過辨識就把 photo 帶進 createQian。
+    // 辨識稿與 notes 一律 escape；籤號只採用 GG.photo.match 的比對結果，poemMatch 要使用者點候選才填。
+    let photo = null;
+    let prefill = { num: null, text: null }; // 上一次辨識預填的值；使用者沒改過的，換新結果時先清掉
+    const PT = GG.PHOTO_TEXT;
+    const setTrad = v => { const x = $app.querySelector(`input[name="trad"][value="${v}"]`); if (x) x.checked = true; };
+    const clearMatch = () => $app.querySelectorAll('input[name="match"]').forEach(x => { x.checked = false; });
+    const fillTemple = o => { if (o.temple && !by('qt-temple').value.trim()) by('qt-temple').value = o.temple; };
+    const useSlip = (n, o) => {
+      setTrad(QUI.TRADITION);
+      by('qt-num').value = String(n);
+      prefill.num = String(n);
+      clearMatch(); // 「是否與本工具版本一致」讓使用者看並排後自己選
+      fillTemple(o);
+    };
+    // 辨識稿逐字並排：與資料檔原文不同的字用 class 標底色。
+    const ocrLinesHTML = (o, slip) => {
+      if (!o.lines.length) return `<p class="fine">${esc(PT.noLines)}</p>`;
+      const out = [[]];
+      GG.photo.diffChars(o.lines.join('\n'), slip.lines.join('')).forEach(x => {
+        if (x.ch === '\n') out.push([]);
+        else out[out.length - 1].push(x.same ? esc(x.ch) : `<mark class="qp-diff">${esc(x.ch)}</mark>`);
+      });
+      return out.map(l => `<p class="qian-line">${l.join('')}</p>`).join('');
+    };
+    const sideHTML = (c, kind, o) => {
+      const s = lookup(c.slipId);
+      if (!s) return '';
+      const tag = kind === 'poemMatch' ? `<span class="tag">${esc(PT.fromPoem)}</span>`
+        : kind === 'conflict' ? `<span class="tag warn">${esc(PT.reference)}</span>` : '';
+      return `<section class="qp-side" data-slip="${+c.slipId}"><h3>${esc(PT.sideTitle(c.slipId))}${tag}</h3>
+        ${typeof c.score === 'number' ? `<p class="fine">${esc(PT.score(c.score))}</p>` : ''}
+        <div class="qp-cols"><div><p class="qp-col-h">${esc(PT.sideOcr)}</p>${ocrLinesHTML(o, s)}</div>
+          <div><p class="qp-col-h">${esc(PT.sideCanon)}</p><div class="qian-poem">${QUI.poemHTML(s.lines)}</div></div></div>
+        ${kind === 'poemMatch' ? `<div class="actions"><button type="button" class="qp-pick" data-n="${+c.slipId}" aria-pressed="false">${esc(PT.pick(c.slipId))}</button></div>` : ''}</section>`;
+    };
+    const applyPhoto = res => {
+      const m = res.match, o = res.ocr;
+      photo = { recognizedAt: res.recognizedAt, ocr: o, matchKind: m.kind };
+      if (prefill.num !== null && by('qt-num').value === prefill.num) by('qt-num').value = '';
+      if (prefill.text !== null && by('qt-text').value === prefill.text) by('qt-text').value = '';
+      prefill = { num: null, text: null };
+      if (m.kind === 'consistent') useSlip(m.slipId, o);
+      if (m.kind === 'other') {
+        setTrad('other');
+        if (o.lines.length && !by('qt-text').value.trim()) { prefill.text = o.lines.join('\n'); by('qt-text').value = prefill.text; }
+        fillTemple(o);
+      }
+      // 並排：consistent 比對預填的那一首；poemMatch／conflict 比對候選；conflict 沒有候選時比對籤紙印的籤號（僅供參考）。
+      const sides = m.kind === 'consistent' ? [{ slipId: m.slipId }]
+        : m.kind === 'poemMatch' || m.kind === 'conflict' ? m.candidates.slice() : [];
+      if (m.kind === 'conflict' && !sides.length && Number.isInteger(o.slipNumber) && o.slipNumber >= 1 && o.slipNumber <= GG.qian.COUNT) sides.push({ slipId: o.slipNumber });
+      const box = by('qt-photo-result');
+      box.dataset.kind = m.kind;
+      box.innerHTML = `<p class="qp-kind">${esc(PT.results[m.kind])}${m.kind === 'other' ? `<span class="tag warn">${esc(PT.unconfirmed)}</span>` : ''}</p>
+        <ul class="qp-notes">${m.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
+        ${m.kind === 'unreadable' ? `<p class="fine">${esc(PT.retakeTips)}</p>` : ''}
+        <p class="fine">${esc(PT.read(o))}</p>
+        ${o.unclear.length ? `<p class="fine">${esc(PT.unclear + o.unclear.join('、'))}</p>` : ''}
+        ${sides.length && o.lines.length ? `<p class="fine">${esc(PT.diffNote)}</p>` : ''}
+        ${sides.map(c => sideHTML(c, m.kind, o)).join('')}
+        <p class="fine" id="qp-picked" role="status"></p>`;
+      box.hidden = false;
+      box.querySelectorAll('.qp-pick').forEach(b => {
+        b.onclick = () => {
+          const n = +b.dataset.n;
+          useSlip(n, o);
+          box.querySelectorAll('.qp-pick').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+          by('qp-picked').textContent = PT.picked(n);
+          sync();
+        };
+      });
+      sync();
+    };
+    if (GG.uiPhoto) GG.uiPhoto.mount(by('qt-photo'), { icon: iconHTML('camera', 'ic-camera'), onApply: applyPhoto });
+
     by('save').onclick = () => {
       const msg = by('qt-msg');
       const say = (t, el) => { msg.textContent = t; if (el) refocus(el); };
@@ -747,6 +827,7 @@
       const qian = other
         ? { mode: 'temple', tradition: null, userText: text, temple }
         : Object.assign({ mode: 'temple', tradition: QUI.TRADITION, slipId: n, matches: m === 'yes' }, m === 'no' ? { userText: text, temple } : {});
+      if (photo) qian.photo = photo;
       let saved;
       try {
         saved = storeNew(GG.reading.createQian(Object.assign(simpleBase(d.toISOString(), by('qt-prec').value), { castMethod: 'manual', qian })));

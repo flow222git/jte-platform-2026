@@ -48,5 +48,6 @@
     moon: { file: 'moon.webp', w: 350, h: 360 },
     guaCard: { file: 'gua-card.webp', w: 342, h: 360 },
     cloud: { file: 'cloud.webp', w: 360, h: 360 }
+    // camera：拍照辨識按鈕的圖示，預留鍵位（app.js 用 iconHTML('camera', 'ic-camera')）。有圖檔再加 { file, w, h }；沒有時按鈕只顯示文字。
   };
 })();

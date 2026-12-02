@@ -904,4 +904,357 @@ T.suite('page', async () => {
       T.eq(ss.get(s.id).readingIds.length, 0, '席沒有占位');
     } finally { cleanup(GG, before); cleanupS(GG, sBefore); f.remove(); }
   });
+
+  // ───── 3c：拍照辨籤（實體籤表單）─────
+  // 旗標只在 iframe 的記憶體裡打開（GG.CONFIG.aiSlipPhoto = true），資料檔預設維持 false；辨識服務一律用假的 fetch，不送出任何請求。
+  const ocrOf = x => Object.assign({ readable: true, slipNumber: null, ganzhi: null, lines: [], traditionLabel: null, temple: null, deity: null, unclear: [] }, x);
+  // 假的辨識服務：記下每次請求的 body，回傳指定的狀態碼與內容。
+  const fakeFetch = (W, status, body) => {
+    const calls = [];
+    W.fetch = (url, init) => {
+      calls.push({ url, body: init && init.body });
+      return W.Promise.resolve({ status, json: () => W.Promise.resolve(body) });
+    };
+    return calls;
+  };
+  // 監看 object URL 的建立與 revoke（只改 iframe 內的 URL）。
+  const spyURL = W => {
+    const made = [], gone = [];
+    const mk = W.URL.createObjectURL.bind(W.URL), rv = W.URL.revokeObjectURL.bind(W.URL);
+    W.URL.createObjectURL = b => { const u = mk(b); made.push(u); return u; };
+    W.URL.revokeObjectURL = u => { gone.push(u); rv(u); };
+    return { made, gone, open: () => made.filter(u => gone.indexOf(u) < 0) };
+  };
+  // 合成一張小 JPEG（左紅右藍），經 DataTransfer 放進 file input 並觸發 change。
+  const choosePhoto = async f => {
+    const W = f.contentWindow, c = W.document.createElement('canvas');
+    c.width = 64; c.height = 48;
+    const g = c.getContext('2d');
+    g.fillStyle = '#d00'; g.fillRect(0, 0, 32, 48); g.fillStyle = '#00d'; g.fillRect(32, 0, 32, 48);
+    const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.9));
+    const dt = new W.DataTransfer();
+    dt.items.add(new W.File([blob], 'slip.jpg', { type: 'image/jpeg' }));
+    const input = q(f, '#qp-file');
+    input.files = dt.files;
+    input.dispatchEvent(new W.Event('change', { bubbles: true }));
+  };
+  // 走完「拍照辨識 → 同意 → 選照片 → 送出辨識」，等到辨識完成（出現「再拍一張」）。again：已在完成畫面，直接重拍。
+  const recognize = async (f, again) => {
+    if (again) q(f, '#qp-again').click();
+    else { q(f, '#qp-start').click(); q(f, '#qp-agree').click(); }
+    await choosePhoto(f);
+    (await waitFor(f, '#qp-send')).click();
+    await waitFor(f, '#qp-again');
+  };
+  // localStorage 與 sessionStorage 都不得出現照片：沒有長段 base64，也找不到送出的那段資料。
+  const noPhotoInStorage = (W, sent) => {
+    [W.localStorage, W.sessionStorage].forEach(st => {
+      for (let i = 0; i < st.length; i++) {
+        const v = st.getItem(st.key(i)) || '';
+        T.ok(!/[A-Za-z0-9+/]{200,}/.test(v), '儲存空間不該有 base64：' + st.key(i));
+        if (sent) T.ok(v.indexOf(sent.slice(0, 80)) < 0, '儲存空間不該有送出的照片：' + st.key(i));
+      }
+    });
+  };
+  const resultBox = f => q(f, '#qt-photo-result');
+  const noteTexts = f => [...resultBox(f).querySelectorAll('.qp-notes li')].map(x => x.textContent);
+
+  await T.check('拍照辨識：資料檔預設關閉；關閉時實體籤表單沒有按鈕；index.html 在 app.js 前載入 ui-photo.js', async () => {
+    const files = (await localRefs()).map(u => u.replace(/\?.*$/, '')).filter(u => /\.js$/.test(u));
+    T.ok(files.includes('ui-photo.js'), '沒有載入 ui-photo.js');
+    T.ok(files.indexOf('core/photo.js') < files.indexOf('ui-photo.js') && files.indexOf('core/ai.js') < files.indexOf('ui-photo.js')
+      && files.indexOf('ui-photo.js') < files.indexOf('app.js'), 'ui-photo.js 要在 core/photo.js、core/ai.js 之後、app.js 之前');
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG;
+    const before = idsOf(GG);
+    try {
+      T.eq(GG.CONFIG.aiSlipPhoto, false, '資料檔預設要是 false');
+      T.ok(GG.uiPhoto && typeof GG.uiPhoto.mount === 'function', '缺 GG.uiPhoto.mount');
+      q(f, '#enter').click();
+      ask(f, '測試：開關關閉時的實體籤', 'qian', 'temple');
+      T.ok(q(f, '#qt-num'), '實體籤輸入頁');
+      T.ok(!q(f, '#qp-start'), '關閉時不該有拍照辨識按鈕');
+      T.ok(appText(f).indexOf(GG.PHOTO_TEXT.buttons.photo) < 0, '關閉時畫面不該出現「拍照辨識」');
+    } finally { cleanup(GG, before); f.remove(); }
+  });
+
+  await T.check('拍照辨識：先顯示同意說明才出現選照片；預覽可轉 90 度；取消、重拍、離開畫面都 revoke 預覽網址', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, PT = GG.PHOTO_TEXT;
+    const before = idsOf(GG);
+    try {
+      GG.CONFIG.aiSlipPhoto = true;
+      const calls = fakeFetch(W, 200, { ocr: ocrOf({}), model: 'test' });
+      const urls = spyURL(W);
+      q(f, '#enter').click();
+      ask(f, '測試：拍照辨識預覽', 'qian', 'temple');
+      const start = q(f, '#qp-start');
+      T.ok(start && start.textContent.indexOf(PT.buttons.photo) >= 0, '要有拍照辨識按鈕');
+      T.ok(start.compareDocumentPosition(q(f, 'input[name="trad"]')) & W.Node.DOCUMENT_POSITION_FOLLOWING, '按鈕要在表單最上方（籤系之前）');
+      T.ok(!q(f, '#qp-file'), '按下前不該有選照片');
+      start.click();
+      T.ok(q(f, '#qp-consent') && q(f, '#qp-consent').textContent === GG.CONFIG.aiSlipPhotoConsent, '要先顯示同意說明');
+      T.ok(!q(f, '#qp-file'), '同意前不該出現選照片');
+      q(f, '#qp-cancel').click();
+      T.ok(q(f, '#qp-start') && !q(f, '#qp-consent'), '取消回到按鈕');
+      q(f, '#qp-start').click();
+      q(f, '#qp-agree').click();
+      const input = q(f, '#qp-file');
+      T.ok(input, '同意後出現選照片');
+      T.eq(input.getAttribute('accept'), 'image/*', 'accept');
+      T.eq(input.getAttribute('capture'), 'environment', 'capture');
+      T.ok(q(f, '#qp-consent') && (q(f, '#qp-consent').compareDocumentPosition(input) & W.Node.DOCUMENT_POSITION_FOLLOWING), '同意說明在選照片之前');
+      await choosePhoto(f);
+      const img = await waitFor(f, '#qp-img');
+      T.eq(urls.made.length, 1, '預覽建一個 object URL');
+      T.eq(img.getAttribute('src'), urls.made[0], '預覽用 object URL');
+      T.ok(img.classList.contains('qp-rot-0'), '一開始不旋轉');
+      q(f, '#qp-rotate').click();
+      T.ok(q(f, '#qp-img').classList.contains('qp-rot-90'), '轉 90 度');
+      T.ok(!q(f, '#qp-img').getAttribute('style'), '旋轉用 class，不用 inline style');
+      noHScroll(f, '拍照預覽');
+      T.eq(calls.length, 0, '還沒按送出不該送任何請求');
+      q(f, '#qp-retake').click();
+      T.deepEq(urls.open(), [], '重拍要 revoke 預覽網址');
+      T.ok(q(f, '#qp-file') && !q(f, '#qp-img'), '重拍回到選照片');
+      await choosePhoto(f);
+      await waitFor(f, '#qp-img');
+      q(f, '#qp-cancel').click();
+      T.deepEq(urls.open(), [], '取消要 revoke 預覽網址');
+      T.ok(q(f, '#qp-start'), '取消回到按鈕');
+      q(f, '#qp-start').click();
+      q(f, '#qp-agree').click();
+      await choosePhoto(f);
+      await waitFor(f, '#qp-img');
+      T.eq(urls.open().length, 1, '預覽中');
+      q(f, '#back').click();
+      T.deepEq(urls.open(), [], '離開畫面要 revoke 預覽網址');
+      T.eq(calls.length, 0, '整個過程沒有送出');
+      T.eq(newIds(GG, before).length, 0, '不該存下紀錄');
+      noPhotoInStorage(W);
+    } finally { cleanup(GG, before); f.remove(); }
+  });
+
+  await T.check('拍照辨識 consistent：預填籤系、籤號與廟名，「是否一致」不預選；辨識不自動建紀錄；確認後紀錄有 photo；照片不進儲存空間', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, PT = GG.PHOTO_TEXT;
+    const before = idsOf(GG);
+    const s2 = GG.qian.find('60jiazi', 'std-60', 2);
+    try {
+      GG.CONFIG.aiSlipPhoto = true;
+      const ocr = ocrOf({ slipNumber: 2, ganzhi: s2.ganzhi, lines: s2.lines.slice(), temple: '<img id="xss" src="x">測試宮' });
+      const calls = fakeFetch(W, 200, { ocr, model: 'test' });
+      const urls = spyURL(W);
+      q(f, '#enter').click();
+      ask(f, '測試：拍照辨識一致', 'qian', 'temple');
+      await recognize(f);
+      T.eq(calls.length, 1, '送出一次');
+      const req = JSON.parse(calls[0].body);
+      T.eq(req.mode, 'slipPhoto', 'mode');
+      T.eq(req.image.mediaType, 'image/jpeg', 'mediaType');
+      T.ok(/^\/9j\//.test(req.image.data), '送出的是 JPEG 的 base64');
+      T.deepEq(urls.open(), [], '辨識完預覽網址要 revoke');
+      T.ok(!q(f, '#qp-img'), '辨識完不再顯示照片');
+      T.eq(newIds(GG, before).length, 0, '辨識不該自動建立紀錄');
+      const m = GG.photo.match(ocr);
+      T.eq(m.kind, 'consistent', '測試資料應為 consistent');
+      T.ok(shown(f, '#qt-photo-result') && resultBox(f).textContent.indexOf(PT.results.consistent) >= 0, '結果說明');
+      T.deepEq(noteTexts(f), m.notes, 'notes 要逐條顯示');
+      T.ok(q(f, 'input[name="trad"][value="60jiazi"]').checked, '籤系選六十甲子');
+      T.eq(q(f, '#qt-num').value, '2', '籤號預填');
+      T.ok(!q(f, 'input[name="match"]:checked'), '「是否一致」不預選');
+      T.ok(!q(f, '#qt-match').hidden, '要問是否一致');
+      T.eq(q(f, '#qt-temple').value, ocr.temple, '廟名預填');
+      T.ok(!W.document.getElementById('xss'), '辨識稿不得成為 HTML');
+      const side = q(f, '.qp-side[data-slip="2"]');
+      T.ok(side, '要並排辨識稿與本工具版本');
+      T.ok(side.textContent.indexOf(s2.lines[0]) >= 0, '並排要有本工具原文');
+      T.eq(side.querySelectorAll('.qp-diff').length, 0, '完全相同時沒有差異標示');
+      noHScroll(f, '辨識結果（consistent）');
+      pick(f, 'match', 'yes');
+      q(f, '#save').click();
+      await waitFor(f, '#qian-poem');
+      const made = newIds(GG, before);
+      T.eq(made.length, 1, '確認後才建立一筆');
+      const r = GG.store.create().get(made[0]);
+      T.ok(r.slip.photo, '紀錄要有 photo');
+      T.deepEq(Object.keys(r.slip.photo).sort(), ['matchKind', 'ocr', 'recognizedAt'], 'photo 只有三個鍵');
+      T.eq(r.slip.photo.matchKind, 'consistent', 'matchKind');
+      T.deepEq(r.slip.photo.ocr, ocr, 'ocr 照存');
+      T.ok(!isNaN(Date.parse(r.slip.photo.recognizedAt)), 'recognizedAt');
+      T.eq(r.slip.slipId, 2, 'slipId');
+      T.eq(r.slip.textSource, 'canonical', 'textSource');
+      noPhotoInStorage(W, req.image.data);
+    } finally { cleanup(GG, before); f.remove(); }
+  });
+
+  await T.check('拍照辨識 conflict：逐條列出矛盾點、籤號不填、沒有採用按鈕；並排以 class 標出不同的字；只讀到干支時候選分數為 null 也能顯示', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, PT = GG.PHOTO_TEXT;
+    const before = idsOf(GG);
+    const s3 = GG.qian.find('60jiazi', 'std-60', 3), s7 = GG.qian.find('60jiazi', 'std-60', 7), s9 = GG.qian.find('60jiazi', 'std-60', 9);
+    try {
+      GG.CONFIG.aiSlipPhoto = true;
+      const lines = s7.lines.slice();
+      lines[0] = '□' + Array.from(lines[0]).slice(1).join('');
+      const ocr = ocrOf({ slipNumber: 2, ganzhi: s3.ganzhi, lines });
+      fakeFetch(W, 200, { ocr, model: 'test' });
+      q(f, '#enter').click();
+      ask(f, '測試：拍照辨識矛盾', 'qian', 'temple');
+      await recognize(f);
+      const m = GG.photo.match(ocr);
+      T.eq(m.kind, 'conflict', '測試資料應為 conflict');
+      T.ok(m.notes.length >= 2, '測試資料應有多條矛盾');
+      T.ok(resultBox(f).textContent.indexOf(PT.results.conflict) >= 0, '結果說明');
+      T.deepEq(noteTexts(f), m.notes, '矛盾點逐條列出（每條一行）');
+      T.eq(q(f, '#qt-num').value, '', '籤號不填');
+      T.ok(!q(f, '.qp-pick'), 'conflict 沒有採用按鈕');
+      const side = q(f, '.qp-side[data-slip="7"]');
+      T.ok(side, '要並排最接近的候選');
+      const marks = side.querySelectorAll('.qp-diff');
+      T.eq(marks.length, 1, '不同的字要標出');
+      T.eq(marks[0].textContent, '□', '標出的是讀不到的那個字');
+      T.ok(![...side.querySelectorAll('*')].some(x => x.getAttribute('style')), '不用 inline 樣式');
+      // 再拍一張：只讀到干支
+      const ocr2 = ocrOf({ ganzhi: s9.ganzhi });
+      fakeFetch(W, 200, { ocr: ocr2, model: 'test' });
+      await recognize(f, true);
+      const m2 = GG.photo.match(ocr2);
+      T.eq(m2.kind, 'conflict', '只讀到干支是 conflict');
+      T.eq(m2.candidates[0].score, null, '候選分數為 null');
+      T.deepEq(noteTexts(f), m2.notes, '換成新結果的說明');
+      T.ok(q(f, '.qp-side[data-slip="9"]'), '只讀到干支也列出對應的那一首');
+      T.ok(!q(f, '.qp-side[data-slip="7"]'), '舊結果要清掉');
+      T.ok(q(f, '.qp-side[data-slip="9"]').textContent.indexOf(PT.noLines) >= 0, '沒有詩句時照實說');
+      T.eq(q(f, '#qt-num').value, '', '籤號仍不填');
+      T.eq(newIds(GG, before).length, 0, '辨識不該自動建立紀錄');
+    } finally { cleanup(GG, before); f.remove(); }
+  });
+
+  await T.check('拍照辨識 poemMatch：籤號不預填，候選按鈕標「由詩句比對推得」，點了才填；確認後紀錄 matchKind 為 poemMatch', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, PT = GG.PHOTO_TEXT;
+    const before = idsOf(GG);
+    const s5 = GG.qian.find('60jiazi', 'std-60', 5);
+    try {
+      GG.CONFIG.aiSlipPhoto = true;
+      const ocr = ocrOf({ lines: s5.lines.slice() });
+      fakeFetch(W, 200, { ocr, model: 'test' });
+      q(f, '#enter').click();
+      ask(f, '測試：拍照辨識詩句比對', 'qian', 'temple');
+      await recognize(f);
+      const m = GG.photo.match(ocr);
+      T.eq(m.kind, 'poemMatch', '測試資料應為 poemMatch');
+      T.eq(q(f, '#qt-num').value, '', '點選前籤號不填');
+      T.ok(resultBox(f).textContent.indexOf(PT.results.poemMatch) >= 0, '結果說明');
+      T.ok(resultBox(f).textContent.indexOf(PT.fromPoem) >= 0, '標「由詩句比對推得」');
+      T.deepEq([...W.document.querySelectorAll('.qp-pick')].map(b => +b.dataset.n), m.candidates.map(c => c.slipId), '每個候選一個按鈕');
+      q(f, '.qp-pick[data-n="5"]').click();
+      T.eq(q(f, '#qt-num').value, '5', '點了才填籤號');
+      T.ok(q(f, 'input[name="trad"][value="60jiazi"]').checked, '籤系六十甲子');
+      T.ok(q(f, '#qt-version').textContent.indexOf(s5.lines[0]) >= 0, '顯示本工具版本');
+      T.ok(!q(f, 'input[name="match"]:checked'), '「是否一致」不預選');
+      T.eq(newIds(GG, before).length, 0, '點候選不建立紀錄');
+      pick(f, 'match', 'yes');
+      q(f, '#save').click();
+      await waitFor(f, '#qian-poem');
+      const made = newIds(GG, before);
+      T.eq(made.length, 1, '確認後建立一筆');
+      const r = GG.store.create().get(made[0]);
+      T.eq(r.slip.slipId, 5, 'slipId');
+      T.eq(r.slip.photo.matchKind, 'poemMatch', 'matchKind');
+    } finally { cleanup(GG, before); f.remove(); }
+  });
+
+  await T.check('拍照辨識 other：籤系選其他、詩句填入自貼原文並標未確認，辨識稿經 escape；確認後存 photo', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, PT = GG.PHOTO_TEXT;
+    const before = idsOf(GG);
+    try {
+      GG.CONFIG.aiSlipPhoto = true;
+      const ocr = ocrOf({ traditionLabel: '觀音<i id="xss3">', lines: ['<b id="xss">測試詩句</b>第一行', '第二行內容'], temple: '測試寺' });
+      fakeFetch(W, 200, { ocr, model: 'test' });
+      q(f, '#enter').click();
+      ask(f, '測試：拍照辨識其他籤系', 'qian', 'temple');
+      await recognize(f);
+      const m = GG.photo.match(ocr);
+      T.eq(m.kind, 'other', '測試資料應為 other');
+      T.ok(resultBox(f).textContent.indexOf(PT.results.other) >= 0, '結果說明');
+      T.deepEq(noteTexts(f), m.notes, 'notes 逐條');
+      T.ok(q(f, 'input[name="trad"][value="other"]').checked, '籤系選其他');
+      T.ok(q(f, '#qt-num-wrap').hidden, '其他籤系不需要籤號');
+      T.eq(q(f, '#qt-text').value, ocr.lines.join('\n'), '詩句填入自貼原文');
+      T.eq(q(f, '#qt-temple').value, '測試寺', '廟名預填');
+      T.ok([...resultBox(f).querySelectorAll('.tag')].some(x => x.textContent === PT.unconfirmed), '標「未確認」');
+      T.ok(!W.document.getElementById('xss') && !W.document.getElementById('xss3'), '辨識稿與 notes 不得成為 HTML');
+      noHScroll(f, '辨識結果（other）');
+      T.eq(newIds(GG, before).length, 0, '辨識不該自動建立紀錄');
+      q(f, '#save').click();
+      await waitFor(f, '.qian-user');
+      const made = newIds(GG, before);
+      T.eq(made.length, 1, '確認後建立一筆');
+      const r = GG.store.create().get(made[0]);
+      T.eq(r.slip.tradition, null, 'tradition');
+      T.eq(r.slip.userText, ocr.lines.join('\n'), 'userText');
+      T.eq(r.slip.photo.matchKind, 'other', 'matchKind');
+      T.ok(!W.document.getElementById('xss'), '判讀頁原文也不得成為 HTML');
+    } finally { cleanup(GG, before); f.remove(); }
+  });
+
+  await T.check('拍照辨識 unreadable 與錯誤：429 顯示用量說明、表單不清空、可再送；unreadable 提示補拍且不動表單', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, PT = GG.PHOTO_TEXT;
+    const before = idsOf(GG);
+    try {
+      GG.CONFIG.aiSlipPhoto = true;
+      const calls = fakeFetch(W, 429, {});
+      q(f, '#enter').click();
+      ask(f, '測試：拍照辨識讀不到', 'qian', 'temple');
+      setVal(f, '#qt-num', '7');
+      q(f, '#qp-start').click();
+      q(f, '#qp-agree').click();
+      await choosePhoto(f);
+      (await waitFor(f, '#qp-send')).click();
+      await until(() => q(f, '#qp-msg').textContent === PT.errors.quota);
+      T.eq(calls.length, 1, '送出一次');
+      T.ok(!q(f, '#qp-send').disabled, '錯誤後可以再送');
+      T.eq(q(f, '#qt-num').value, '7', '表單不清空');
+      T.ok(!shown(f, '#qt-photo-result'), '沒有結果');
+      fakeFetch(W, 200, { ocr: ocrOf({ readable: false }), model: 'test' });
+      q(f, '#qp-send').click();
+      await waitFor(f, '#qp-again');
+      T.ok(resultBox(f).textContent.indexOf(PT.results.unreadable) >= 0, '讀不到的說明');
+      T.ok(resultBox(f).textContent.indexOf(PT.retakeTips) >= 0, '補拍提示');
+      T.eq(q(f, '#qt-num').value, '7', 'unreadable 不動表單');
+      T.eq(newIds(GG, before).length, 0, '不該存下紀錄');
+    } finally { cleanup(GG, before); f.remove(); }
+  });
+
+  await T.check('拍照辨識：一問一席內的實體籤也能用，確認後紀錄有 photo 並記進席', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG;
+    const before = idsOf(GG), sBefore = sidsOf(GG);
+    const s2 = GG.qian.find('60jiazi', 'std-60', 2);
+    try {
+      GG.CONFIG.aiSlipPhoto = true;
+      const ss = GG.sessionStore.create();
+      const s = GG.session.create({ question: '測試：席內拍照辨識', timezone: 'Asia/Taipei', plannedMethods: [{ id: 'qian', castOption: 'temple' }] });
+      T.ok(ss.add(s).ok, '測試席沒有存入');
+      const calls = fakeFetch(W, 200, { ocr: ocrOf({ slipNumber: 2, ganzhi: s2.ganzhi }), model: 'test' });
+      q(f, '#logo').click();
+      q(f, `[data-resume="${s.id}"]`).click();
+      T.ok(q(f, '.seat') && q(f, '#qp-start'), '席內實體籤要有拍照辨識按鈕');
+      await recognize(f);
+      T.eq(q(f, '#qt-num').value, '2', '籤號預填');
+      T.eq(newIds(GG, before).length, 0, '辨識不該自動建立紀錄');
+      pick(f, 'match', 'yes');
+      q(f, '#save').click();
+      await waitFor(f, '#qian-poem');
+      const made = newIds(GG, before);
+      T.eq(made.length, 1, '確認後建立一筆');
+      T.eq(GG.store.create().get(made[0]).slip.photo.matchKind, 'consistent', 'matchKind');
+      T.eq(ss.get(s.id).status, 'complete', '記進席');
+      noPhotoInStorage(W, JSON.parse(calls[0].body).image.data);
+    } finally { cleanup(GG, before); cleanupS(GG, sBefore); f.remove(); }
+  });
 });

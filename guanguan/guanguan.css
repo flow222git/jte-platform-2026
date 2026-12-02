@@ -322,3 +322,28 @@ details.rules p{margin-top:6px}
   .intro{flex-direction:row;justify-content:center;gap:22px}
   .ic-mountain{order:0;width:136px}
 }
+
+/* 拍照辨籤（3c）：實體籤表單上方的拍照流程與辨識結果。預覽旋轉與差異底色都用 class，不用 inline 樣式 */
+.qp{display:flex;flex-direction:column;gap:10px}
+.qp input[type="file"]{max-width:100%;font:inherit;font-size:14px}
+.ic-camera{display:inline-block;width:22px;margin:0 6px 0 0;vertical-align:-5px}
+.qp-preview{display:flex;align-items:center;justify-content:center;height:260px;background:var(--card);
+  border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.qp-preview img{max-width:240px;max-height:240px;transition:transform .2s}
+.qp-rot-90{transform:rotate(90deg)}
+.qp-rot-180{transform:rotate(180deg)}
+.qp-rot-270{transform:rotate(270deg)}
+.qp-result{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:12px 0}
+.qp-result[hidden]{display:none}
+.qp-kind{margin:0;font-size:14px;color:var(--ink)}
+.qp-notes{margin:0;padding-left:18px;font-size:14px;color:var(--ink-soft)}
+.qp-notes li{overflow-wrap:anywhere}
+.qp-side{border-left:2px solid var(--line);padding-left:12px;display:flex;flex-direction:column;gap:6px}
+.qp-side h3{font-size:13px;font-weight:400;color:var(--ink-soft);letter-spacing:.06em;margin:0}
+.qp-cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.qp-cols>div{min-width:0}
+.qp-cols .qian-poem{margin:0}
+.qp-cols .qian-line{font-size:15px;line-height:1.8}
+.qp-col-h{font-size:12px;color:var(--ink-faint);letter-spacing:.14em;margin:0 0 2px}
+mark.qp-diff{background:var(--warn-soft);color:var(--warn);border-radius:2px;padding:0 1px}
+.qp-pick[aria-pressed="true"]{background:var(--accent);color:var(--card)}

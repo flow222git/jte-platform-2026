@@ -180,8 +180,32 @@
   // 拍照辨籤（3c）的畫面文案。籤號只由前端確定性比對判定（core/photo.js），AI 只照抄籤紙文字；
   // 辨識結果一律只預填，使用者確認才建立紀錄。notes 與 conflictFields 由 GG.photo.match 組成說明句。
   GG.PHOTO_TEXT = {
-    buttons: { photo: '拍照辨識', rotate: '轉 90 度', send: '送出辨識', retake: '重拍', cancel: '取消' },
+    buttons: { photo: '拍照辨識', rotate: '轉 90 度', send: '送出辨識', retake: '重拍', cancel: '取消',
+      agree: '我了解，選擇照片', again: '再拍一張' },
     status: { processing: '處理照片中', recognizing: '辨識中，請稍候' },
+    // 畫面（ui-photo.js 與實體籤表單）的其餘文字。
+    fileLabel: '拍攝或選擇籤紙照片',
+    previewAlt: '籤紙照片預覽',
+    previewNote: '照片還沒送出。方向不對可以先轉正，確認後再按「送出辨識」。',
+    doneNote: '辨識完成，結果已預填到下方表單；照片沒有保存。請對照籤紙確認後再按原本的按鈕建立紀錄。',
+    retakeTips: '重拍時讓籤紙填滿畫面、對準焦距，避開反光與陰影。',
+    // 辨識稿讀到的欄位摘要（籤號、干支、籤系、廟名、神明），沒讀到的不列。
+    read: o => {
+      const x = o || {};
+      const parts = [].concat(x.slipNumber ? ['第 ' + x.slipNumber + ' 籤'] : [], x.ganzhi ? [x.ganzhi] : [],
+        x.traditionLabel ? [x.traditionLabel] : [], x.temple ? [x.temple] : [], x.deity ? [x.deity] : []);
+      return '籤紙上讀到：' + (parts.length ? parts.join('・') : '沒有讀到籤號、干支或籤系');
+    },
+    unclear: '看不清的地方：',
+    sideTitle: n => '辨識稿與本工具版本第 ' + n + ' 籤並排',
+    sideOcr: '辨識稿',
+    sideCanon: '本工具版本',
+    noLines: '沒有讀到詩句',
+    diffNote: '底色標出與本工具版本不同的字，只供核對，不會自動改字。',
+    score: s => '詩句相似度 ' + Math.round(s * 100) + '%',
+    reference: '僅供參考',
+    pick: n => '採用第 ' + n + ' 籤',
+    picked: n => '已採用第 ' + n + ' 籤，請對照籤紙確認是否一致。',
     // 五種比對結果的說明（畫面標題下的一段話）。
     results: {
       // 不列舉欄位：實際核對了哪些，由 notes 依情況說明。
