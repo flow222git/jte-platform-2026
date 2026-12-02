@@ -5,3 +5,6 @@ Integral_Philosophy_Triangle.pdf
 
 # 真實素材(含人名/機密),不入 repo——判讀用
 materials/
+
+# 本機開發預覽頁(含白名單 email,不 commit、不部署)
+octenso/_dev-preview.html

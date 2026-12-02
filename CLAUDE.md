@@ -22,3 +22,4 @@
 - 測試:無 node;`python3 -m http.server` + headless chromium 讀 title 的 `RESULT pass=X fail=Y`;頁面不可有外部絕對網址 script。
 - 視覺:`octenso/DESIGN-PRINCIPLES.md`(宣紙/墨/松綠、細線分段、不用 emoji)。
 - 文件:設計決策進 `docs/superpowers/specs/`;總覽查 `octenso/COMPENDIUM.md`;文件網頁版在 `docs/octenso/`(入口 index.html)。
+- **跨環境記憶**:雲端/網頁版 session 讀不到本機 auto-memory——開工前先讀 `octenso/MEMORY-SNAPSHOT.md`(專案狀態快照+待辦);本機 session 結束重要工作時同步更新該檔。
