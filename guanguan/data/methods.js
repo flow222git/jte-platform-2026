@@ -177,6 +177,51 @@
     noAi: 'AI 解讀目前只開放六爻，梅花易數的紀錄還不能請 AI 解讀。'
   };
 
+  // 拍照辨籤（3c）的畫面文案。籤號只由前端確定性比對判定（core/photo.js），AI 只照抄籤紙文字；
+  // 辨識結果一律只預填，使用者確認才建立紀錄。notes 與 conflictFields 由 GG.photo.match 組成說明句。
+  GG.PHOTO_TEXT = {
+    buttons: { photo: '拍照辨識', rotate: '轉 90 度', send: '送出辨識', retake: '重拍', cancel: '取消' },
+    status: { processing: '處理照片中', recognizing: '辨識中，請稍候' },
+    // 五種比對結果的說明（畫面標題下的一段話）。
+    results: {
+      consistent: '籤號、干支與詩句一致，已預填籤號。請對照籤紙確認後再建立紀錄。',
+      conflict: '籤紙上的籤號、干支與詩句有對不上的地方，籤號欄先留空，請對照籤紙自己填。',
+      poemMatch: '沒有讀到籤號，以下是由詩句比對找到的候選，點選與籤紙相符的一首才會採用。',
+      other: '這張籤看起來不是本工具收錄的六十甲子籤 60 首版本，會以「其他籤系」記錄，詩句標為未確認。',
+      unreadable: '這張照片讀不出籤號或詩句。可以重拍一張，或直接手動填寫。'
+    },
+    fromPoem: '由詩句比對推得',
+    unconfirmed: '未確認',
+    errors: {
+      decode: '這張照片無法開啟，請換一張或重拍。',
+      tooLarge: '照片縮小後仍然太大，請重拍一張畫面單純一點的。',
+      unreadable: '辨識服務讀不出這張照片的內容，請重拍或手動填寫。',
+      network: '連不上辨識服務，請稍後再試，或直接手動填寫。'
+    },
+    // GG.photo.match 的 notes：每種結果的固定說明句。
+    notes: {
+      consistent: n => '籤紙印第 ' + n + ' 籤，與本工具版本的籤號、干支與詩句一致。',
+      conflictBlank: '籤號欄先留空，請對照籤紙自己填。',
+      poemMatch: n => '沒有讀到籤號；詩句與第 ' + n + ' 籤相符，' + GG.PHOTO_TEXT.fromPoem + '，點選後才採用。',
+      otherLabel: label => '籤紙寫的是「' + label + '」，不是本工具收錄的六十甲子籤。',
+      otherNumber: n => '籤紙印第 ' + n + ' 籤，超出六十甲子籤的 60 首。',
+      otherPoem: '詩句與本工具收錄的 60 首都不相符。',
+      otherFillUser: '辨識出的詩句會填入自貼原文，標未確認。',
+      unreadable: '讀不出籤號或詩句，請重拍或手動填寫。'
+    },
+    // 列出矛盾點用的模板函式（conflict 時逐條列出）。
+    conflictFields: {
+      ganzhi: (n, ganzhi, m) => '籤紙印第 ' + n + ' 籤，但干支' + ganzhi + '對應的是第 ' + m + ' 籤',
+      ganzhiInvalid: (n, ganzhi) => '籤紙印第 ' + n + ' 籤，但讀到的干支「' + ganzhi + '」不是合法的干支',
+      // ganzhiAgrees：true＝干支與籤號一致；false＝干支也不合；null＝沒讀到干支。
+      poem: (n, ganzhiAgrees) => (ganzhiAgrees === true ? '籤號與干支一致，但詩句與第 ' + n + ' 籤差異很大'
+        : ganzhiAgrees === false ? '詩句也與第 ' + n + ' 籤差異很大'
+          : '籤紙印第 ' + n + ' 籤，但詩句與第 ' + n + ' 籤差異很大'),
+      poemCloser: m => '詩句較接近第 ' + m + ' 籤',
+      nearest: m => '沒有讀到籤號；詩句與第 ' + m + ' 籤最接近，但差異不小，不能確定是哪一首'
+    }
+  };
+
   // 首頁兩個入口（畫面一、畫面二）。
   GG.ENTRY_TEXT = {
     single: { title: '單一卜卦', sub: '一個問題，選一種方法起一卦', desc: '寫下想問的事，選六爻（銅錢或蓍草）、梅花易數、擲筊或六十甲子籤，靜心後起卦或求籤，再對照經文、籤詩或擲筊的傳統意義。' },
