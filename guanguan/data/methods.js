@@ -4,7 +4,7 @@
   const GG = window.GG = window.GG || {};
   GG.METHODS = [
     {
-      id: 'liuyao', name: '六爻', family: '周易',
+      id: 'liuyao', name: '六爻', family: '周易', icon: 'yarrow',
       goodFor: [
         '看一件事的來龍去脈：本卦是現況，之卦是走向，動爻標出變動的位置。',
         '起卦後可依納甲排出六親、世應與空亡，把一件事拆成幾個角色來看。'
@@ -13,7 +13,7 @@
       status: 'live'
     },
     {
-      id: 'meihua', name: '梅花易數', family: '周易',
+      id: 'meihua', name: '梅花易數', family: '周易', icon: 'plum',
       goodFor: [
         '看「我」與「事」的相對位置：體卦為我、用卦為事，只看五行是生是克。',
         '不必擲錢，以起卦當下的時間或兩個數字取卦，一次起出本卦、互卦與變卦。'
@@ -22,7 +22,7 @@
       status: 'live'
     },
     {
-      id: 'jiaobei', name: '擲筊', family: '民間信仰',
+      id: 'jiaobei', name: '擲筊', family: '民間信仰', icon: 'jiaobei',
       goodFor: [
         '只回答可或不可：一問一筊，聖筊為允、陰筊為否、笑筊為不明。',
         '適合已經想清楚、能寫成是非題的問題。'
@@ -31,7 +31,7 @@
       status: 'live'
     },
     {
-      id: 'qian', name: '六十甲子籤', family: '籤詩',
+      id: 'qian', name: '六十甲子籤', family: '籤詩', icon: 'qianSlip',
       goodFor: [
         '以一首四句籤詩看一件事的處境；抽到後擲得一個聖筊才揭曉。',
         '詩文照錄並標出對校狀態，不附白話解說與吉凶等第。'

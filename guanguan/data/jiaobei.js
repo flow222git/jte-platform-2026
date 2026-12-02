@@ -4,9 +4,9 @@
   const GG = window.GG = window.GG || {};
   GG.JIAOBEI = {
     results: [
-      { id: 'sheng', name: '聖筊', faces: '一平一凸', meaning: '允、同意' },
-      { id: 'xiao', name: '笑筊', faces: '兩平', meaning: '不明，或請再想清楚' },
-      { id: 'yin', name: '陰筊', faces: '兩凸', meaning: '否、不允' }
+      { id: 'sheng', name: '聖筊', faces: '一平一凸', meaning: '允、同意', icon: 'jiaobeiSheng' },
+      { id: 'xiao', name: '笑筊', faces: '兩平', meaning: '不明，或請再想清楚', icon: 'jiaobeiXiao' },
+      { id: 'yin', name: '陰筊', faces: '兩凸', meaning: '否、不允', icon: 'jiaobeiYin' }
     ],
     oddsNote: '程式依傳統假設：聖筊 1/2、笑筊與陰筊各 1/4；實體筊杯受形狀與地面影響，未見實測研究。',
     yesNoHint: '擲筊只回答可或不可，請把問題寫成是非題。',

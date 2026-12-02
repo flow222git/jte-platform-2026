@@ -86,7 +86,10 @@ T.suite('page', async () => {
       T.ok(!q(f, '#enter-multi') && !E.single && !E.multi, '舊的單一／多法入口與文案應移除');
       T.ok(!/單一卜卦|多法合參/.test(q(f, '#app').textContent), '首頁不該再出現兩種入口的名稱');
       T.ok(q(f, '#hist'), '要有「我的問事紀錄」');
-      icons(f, ['eye', 'mountain-path', 'qian-coins'], '首頁');
+      icons(f, ['eye', 'mountain-path', 'qian-coins', 'journal'], '首頁');
+      const GGi = W.GG;
+      GGi.METHODS.forEach(m => T.ok(GGi.ICONS[m.icon], '方法 ' + m.id + ' 的圖示鍵不在 GG.ICONS：' + m.icon));
+      GGi.JIAOBEI.results.forEach(x => T.ok(GGi.ICONS[x.icon], '擲筊結果 ' + x.id + ' 的圖示鍵不在 GG.ICONS：' + x.icon));
       noHScroll(f, '首頁');
     } finally { f.remove(); }
   });
@@ -232,7 +235,8 @@ T.suite('page', async () => {
       T.eq(A.eyebrow, '問事');
       T.ok(!/多法合參/.test(appText(f)), '標題不該再寫多法合參');
       ['liuyao', 'meihua', 'jiaobei', 'qian'].forEach(id => T.ok(q(f, `.hs-method[data-m="${id}"] input[type="checkbox"]`), '問事頁缺方法 ' + id));
-      icons(f, ['gua-card'], '問事頁');
+      icons(f, ['gua-card', 'yarrow', 'plum', 'jiaobei', 'qian-slip'], '問事頁');
+      T.ok(q(f, '.hs-method[data-m="meihua"] .hs-pick img.ic-row') && q(f, '.hs-method[data-m="meihua"] .hs-name').textContent === '梅花易數', '方法圖示放在名稱旁，名稱文字照舊');
       check(f, []);
       T.eq(q(f, '#modenote').textContent, A.modeNone, '都沒勾的說明');
       q(f, '#q').value = '測試：都沒勾方法';
@@ -393,7 +397,7 @@ T.suite('page', async () => {
       // 紀錄頁：雲朵圖案
       q(f, '#logo').click();
       q(f, '#hist').click();
-      icons(f, ['cloud'], '紀錄頁');
+      icons(f, ['journal'], '紀錄頁');
       noHScroll(f, '紀錄頁');
     } finally { cleanup(GG, before); cleanupS(GG, sBefore); f.remove(); }
   });
@@ -431,8 +435,11 @@ T.suite('page', async () => {
       ask(f, '測試：擲筊線上這件事可以嗎', 'jiaobei', 'online');
       q(f, '#start').click();
       T.eq(W.document.querySelectorAll('.jb-piece').length, 2, '擲筊頁應有兩片筊杯');
+      icons(f, ['jiaobei'], '擲筊頁');
       q(f, '#toss').click();
       const box = await waitFor(f, '#jb-result');
+      icons(f, ['jiaobei-sheng'], '擲筊結果頁');
+      T.eq(box.querySelector('h2').textContent, '聖筊', '結果名稱文字照舊（圖示不取代文字）');
       const made = newIds(GG, before);
       T.eq(made.length, 1, '應存下一筆紀錄');
       const r = GG.store.create().get(made[0]);
@@ -528,6 +535,7 @@ T.suite('page', async () => {
       GG.CONFIG.aiQian = false; // 只改 iframe 內的記憶體：驗證關閉時揭曉頁不出現 AI 解籤按鈕（設定檔現為開啟）
       q(f, '#confirm').click();
       const poem = await waitFor(f, '#qian-poem');
+      icons(f, ['qian-slip'], '籤詩頁');
       T.ok(poem.textContent.indexOf(slip5.lines[0] + '，' + slip5.lines[1] + '。') >= 0, '詩句要加全形標點：' + poem.textContent);
       T.ok(poem.textContent.indexOf(slip5.lines[2] + '，' + slip5.lines[3] + '。') >= 0, '詩句後兩句');
       const made = newIds(GG, before);
@@ -1047,6 +1055,8 @@ T.suite('page', async () => {
       const urls = spyURL(W);
       q(f, '#enter').click();
       ask(f, '測試：拍照辨識一致', 'qian', 'temple');
+      icons(f, ['phone-scan'], '拍照辨識按鈕');
+      T.ok(q(f, '#qp-start img.ic-camera') && q(f, '#qp-start').textContent === PT.buttons.photo, '拍照圖示在按鈕裡，按鈕文字照舊');
       await recognize(f);
       T.eq(calls.length, 1, '送出一次');
       const req = JSON.parse(calls[0].body);
@@ -1228,6 +1238,7 @@ T.suite('page', async () => {
       await waitFor(f, '#qp-again');
       T.ok(resultBox(f).textContent.indexOf(PT.results.unreadable) >= 0, '讀不到的說明');
       T.ok(resultBox(f).textContent.indexOf(PT.retakeTips) >= 0, '補拍提示');
+      icons(f, ['cloud-sun'], '讀不到字的說明');
       T.eq(q(f, '#qt-num').value, '7', 'unreadable 不動表單');
       T.ok(!q(f, 'input[name="match"]:checked'), '重新辨識要清掉上一輪的「一致／不一致」');
       T.eq(newIds(GG, before).length, 0, '不該存下紀錄');

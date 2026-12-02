@@ -99,6 +99,11 @@
     const x = IC[key];
     return x ? `<img src="assets/icons/${esc(x.file)}?v=${esc(IC.v)}" alt="" aria-hidden="true" width="${+x.w}" height="${+x.h}" loading="lazy" decoding="async" class="ic ${cls}">` : '';
   };
+  // 擲筊結果文字（名稱＋筊面）前加該結果的小圖；文字照舊 escape。
+  const jbResultHTML = x => iconHTML(x.icon, 'ic-jb') + esc(x.name + '（' + x.faces + '）');
+  // DOM 組的狀態訊息與 AI 按鈕：在元素開頭插入小圖（文字仍以 textContent 設定）。
+  const withIcon = (node, key, cls) => { node.insertAdjacentHTML('afterbegin', iconHTML(key, cls)); return node; };
+  const aiLabelHTML = t => iconHTML('aiCompanion', 'ic-btn') + esc(t);
   function showHome() {
     const E = GG.ENTRY_TEXT || { title: '開始問事', sub: '', desc: '' };
     render(`${iconHTML('eye', 'ic-eye')}<p class="intro-motto">觀己，觀勢，觀其變</p>
@@ -109,7 +114,7 @@
       ${resumeHTML()}
       <button type="button" class="entry" id="enter">${iconHTML('qianCoins', 'ic-entry')}<div class="entry-title">${esc(E.title)}</div><div class="entry-sub">${esc(E.sub)}</div>
         <p class="entry-desc">${esc(E.desc)}</p><span class="entry-go">進入 →</span></button>
-      <button type="button" class="hist-entry-link" id="hist">我的問事紀錄 →</button>`);
+      <button type="button" class="hist-entry-link" id="hist">${iconHTML('journal', 'ic-btn')}我的問事紀錄 →</button>`);
     by('enter').onclick = () => showAsk();
     by('hist').onclick = showHistory;
     bindResume();
@@ -149,7 +154,7 @@
       const m = GG.methods.get(id);
       const cur = m.castOptions.some(o => o.id === opt[id]) ? opt[id] : m.castOptions[0].id;
       return `<li class="hs-method" data-m="${esc(id)}">
-        <div class="hs-top"><label class="hs-pick"><input type="checkbox" value="${esc(id)}" ${checked[id] ? 'checked' : ''}> <span class="hs-name">${esc(m.name)}</span></label>
+        <div class="hs-top"><label class="hs-pick"><input type="checkbox" value="${esc(id)}" ${checked[id] ? 'checked' : ''}> ${iconHTML(m.icon, 'ic-row')}<span class="hs-name">${esc(m.name)}</span></label>
           <button type="button" class="link hs-up" ${i === 0 ? 'disabled' : ''} aria-label="把${esc(m.name)}往上移">往上移</button></div>
         <ul class="hs-good">${m.goodFor.map(g => `<li>${esc(g)}</li>`).join('')}</ul>
         <fieldset class="method"><legend>起卦方式</legend>
@@ -158,7 +163,7 @@
         <p class="fine hs-reason" ${reasons[id] ? '' : 'hidden'}>${esc(reasons[id] ? T.suggestBy + reasons[id] : '')}</p></li>`;
     };
     const aiHTML = GG.CONFIG.aiSuggest === true && GG.ai && GG.ai.suggest ? `<div class="hs-ai"><p class="fine">${esc(GG.CONFIG.aiSuggestConsent)}</p>
-        <div class="actions"><button type="button" id="ai-suggest">請 AI 建議</button></div><p class="fine" id="ai-msg" role="status"></p></div>` : '';
+        <div class="actions"><button type="button" id="ai-suggest">${aiLabelHTML('請 AI 建議')}</button></div><p class="fine" id="ai-msg" role="status"></p></div>` : '';
     render(`${backLink()}${head(esc(A.eyebrow), esc(A.title), esc(A.hint))}
       <textarea id="q" rows="4" maxlength="300" aria-label="想問的事" placeholder="例如：我該不該在年底前接下這個合作？">${esc(p.question)}</textarea>
       ${aiHTML}
@@ -255,11 +260,11 @@
       const b = by('ai-suggest'), msg = by('ai-msg');
       const q = by('q').value.trim();
       if (!q) { refocus(by('q')); msg.textContent = '請先寫下要問的事。'; return; }
-      b.disabled = true; b.textContent = '建議中…'; msg.textContent = '';
+      b.disabled = true; b.innerHTML = aiLabelHTML('建議中…'); msg.textContent = '';
       const v = view;
       const res = await GG.ai.suggest(q);
       if (v !== view) return;
-      b.disabled = false; b.textContent = '請 AI 建議';
+      b.disabled = false; b.innerHTML = aiLabelHTML('請 AI 建議');
       if (!res.ok) { msg.textContent = T.suggestFail + res.error + '。' + T.suggestFallback; return; }
       suggestion = { by: 'ai', items: res.items };
       // 建議的方法勾起來並排到前面（照 AI 給的順序）；理由一律以 textContent 顯示。
@@ -391,7 +396,7 @@
     const last = draft.yarrow[n - 1];
     const hint = done ? '這就是這次的卦。看清楚了，再進入判讀。' : '由下而上，一爻一爻分。每按一次「分二」，就照大衍筮法走完三變，得出一爻。';
     const result = last ? UI.yarrowResultText(n, last) : '按下方按鈕，分開四十九策';
-    render(`${backLink()}${seatHTML()}${head(`卜易 · 分蓍（${n}/6）`, done ? '六爻已成' : `分第 ${n + 1} 爻`, hint)}
+    render(`${backLink()}${seatHTML()}${iconHTML('yarrow', 'ic-head')}${head(`卜易 · 分蓍（${n}/6）`, done ? '六爻已成' : `分第 ${n + 1} 爻`, hint)}
       ${UI.stackHTML(values, { slots: true })}
       <div class="ys-wrap">${n ? `<p class="ys-cap">第 ${n} 爻的三變</p>` : ''}${UI.yarrowHTML(last, !!fresh)}<div class="coin-result" id="result" role="status">${esc(result)}</div></div>
       <p class="fine">${esc(GG.YARROW_ODDS_LINE)}</p>
@@ -556,8 +561,8 @@
     const body = online
       ? QUI.piecesHTML(null, 'jb-cast')
       : `<div class="jb-choices" role="group" aria-label="${esc(JT.pickLegend)}">${GG.JIAOBEI.results.map(x =>
-        `<button type="button" class="jb-pick" data-r="${esc(x.id)}" aria-pressed="false"><span class="jb-name">${esc(x.name)}</span><span class="jb-faces">${esc(x.faces)}</span></button>`).join('')}</div>`;
-    render(`${backLink()}${seatHTML()}${head(esc(GG.methods.get('jiaobei').name) + ' · ' + esc(optionName('jiaobei', online ? 'online' : 'physical')), esc(JT.castTitle), esc(online ? JT.castHintOnline : JT.castHintPhysical))}
+        `<button type="button" class="jb-pick" data-r="${esc(x.id)}" aria-pressed="false"><span class="jb-name">${iconHTML(x.icon, 'ic-jb')}${esc(x.name)}</span><span class="jb-faces">${esc(x.faces)}</span></button>`).join('')}</div>`;
+    render(`${backLink()}${seatHTML()}${iconHTML('jiaobei', 'ic-head')}${head(esc(GG.methods.get('jiaobei').name) + ' · ' + esc(optionName('jiaobei', online ? 'online' : 'physical')), esc(JT.castTitle), esc(online ? JT.castHintOnline : JT.castHintPhysical))}
       <div class="buyi-q">你問：${esc(draft.question)}</div>
       ${body}
       <div class="coin-result" id="result" role="status"></div>
@@ -593,7 +598,7 @@
         svg.classList.add('flip');
         setTimeout(() => { p.outerHTML = QUI.pieceHTML(face); }, 160);
       });
-      by('result').textContent = x.name + '（' + x.faces + '）';
+      by('result').innerHTML = jbResultHTML(x);
       const v = view;
       setTimeout(() => { if (v === view) done(); }, PAUSE_MS);
     };
@@ -632,7 +637,7 @@
       <div class="buyi-q">你問：${esc(draft.question)}</div>
       <div class="qn-drawn"><p class="qn-number" id="qn-number">${esc(QT.slipNo(d.number))}</p><p class="qn-gz">${esc(QUI.ganzhiOf(d.number))}</p></div>
       ${QUI.piecesHTML(c ? c.pieces : null, 'jb-cast')}
-      <div class="coin-result" id="result" role="status">${esc(c ? x.name + '（' + x.faces + '）' : QT.confirmPrompt)}</div>
+      <div class="coin-result" id="result" role="status">${c ? jbResultHTML(x) : esc(QT.confirmPrompt)}</div>
       ${past ? `<details class="more"><summary>${esc(QT.drawsTitle)}</summary><ol class="qn-past">${past}</ol></details>` : ''}
       <p class="fine">${esc(QT.confirmNote)}</p>
       <p class="fine">${esc(QT.skipAskNote)}</p>
@@ -659,7 +664,7 @@
       }
       const saved = draft.saved;
       const x2 = GG.jiaobei.info(toss.result);
-      by('result').textContent = x2.name + '（' + x2.faces + '）';
+      by('result').innerHTML = jbResultHTML(x2);
       $app.querySelectorAll('#jb-cast .jb-piece').forEach((p, i) => { p.outerHTML = QUI.pieceHTML(toss.pieces[i]); });
       const next = () => {
         if (saved) { if (draft && draft.saved === saved) draft = null; renderReading(saved.r, saved.error, saved.seatError); }
@@ -789,7 +794,7 @@
       if (m.kind === 'conflict' && !sides.length && Number.isInteger(o.slipNumber) && o.slipNumber >= 1 && o.slipNumber <= GG.qian.COUNT) sides.push({ slipId: o.slipNumber });
       const box = by('qt-photo-result');
       box.dataset.kind = m.kind;
-      box.innerHTML = `<p class="qp-kind">${esc(PT.results[m.kind])}${m.kind === 'other' ? `<span class="tag warn">${esc(PT.unconfirmed)}</span>` : ''}</p>
+      box.innerHTML = `<p class="qp-kind">${m.kind === 'unreadable' ? iconHTML('cloudSun', 'ic-note') : ''}${esc(PT.results[m.kind])}${m.kind === 'other' ? `<span class="tag warn">${esc(PT.unconfirmed)}</span>` : ''}</p>
         <ul class="qp-notes">${m.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
         ${m.kind === 'unreadable' ? `<p class="fine">${esc(PT.retakeTips)}</p>` : ''}
         <p class="fine">${esc(PT.read(o))}</p>
@@ -1054,7 +1059,7 @@
     by('seat-sum').onclick = () => showSession(x.s.id);
     by('seat-next').onclick = () => (x.next ? showTurn(x.s.id) : showSession(x.s.id));
   }
-  const saveErrorHTML = e => (e ? `<div class="notice warn">這次沒有存下來（${esc(e)}）。<button type="button" class="link" id="copy">複製這筆紀錄</button></div>` : '');
+  const saveErrorHTML = e => (e ? `<div class="notice warn">${iconHTML('cloudSun', 'ic-note')}這次沒有存下來（${esc(e)}）。<button type="button" class="link" id="copy">複製這筆紀錄</button></div>` : '');
   const riskHTML = r => (GG.risk.flags(r.question).length || (r.riskFlags && r.riskFlags.length) ? `<div class="notice warn">${esc(GG.CONFIG.riskNotice)}</div>` : '');
   const ACTIONS_HTML = '<div class="actions"><button type="button" id="new">再問一件事</button><button type="button" id="hist">看紀錄</button></div>';
   const fig = (values, cap) => `<figure class="hexfig">${UI.stackHTML(values)}<figcaption>${cap}</figcaption></figure>`;
@@ -1201,7 +1206,7 @@
       <div class="buyi-q">你問：${esc(r.question)}</div>
       ${timesHTML(r)}
       <section class="anchor jb-result" id="jb-result">${pieces}
-        <h2>${esc(x.name)}</h2><p class="fine">${esc(x.faces)}</p><p class="orig">${esc(x.meaning)}</p></section>
+        <h2>${iconHTML(x.icon, 'ic-jb')}${esc(x.name)}</h2><p class="fine">${esc(x.faces)}</p><p class="orig">${esc(x.meaning)}</p></section>
       <p class="frame-note">${esc(JT.frame)}</p>
       <p class="fine">${esc(JT.noRetoss)}</p>
       <p class="fine">${esc(GG.JIAOBEI.oddsNote)}</p>
@@ -1270,7 +1275,7 @@
     const seatS = r.sessionId && sessions ? sessions.get(r.sessionId) : null;
     const seatDraws = seatS ? startsOf(seatS, 'qian') : 0;
     const seatTotal = seatDraws > draws.length ? `<p class="fine" id="qn-seat-total">${esc(QT.seatDrawTotal(seatDraws, seatDraws - draws.length))}</p>` : '';
-    render(`${backLink()}<p class="q-eyebrow">${esc(qianMethodName(r))} · ${esc(QT.slipEyebrow)}</p>
+    render(`${backLink()}${iconHTML('qianSlip', 'ic-head')}<p class="q-eyebrow">${esc(qianMethodName(r))} · ${esc(QT.slipEyebrow)}</p>
       ${st.html}${saveErrorHTML(saveError)}
       <div class="buyi-q">你問：${esc(r.question)}</div>
       ${timesHTML(r)}
@@ -1366,13 +1371,13 @@
       });
       if (!o.canAsk) return;
       if (state === 'error') {
-        box.appendChild(el('div', 'notice warn', '這次沒有取得 AI 解讀：' + error));
+        box.appendChild(withIcon(el('div', 'notice warn', '這次沒有取得 AI 解讀：' + error), 'cloudSun', 'ic-note'));
         if (errorChartDropped) box.appendChild(el('p', 'fine', CHART_DROPPED));
       }
       box.appendChild(el('p', 'fine', o.consent));
       const actions = el('div', 'actions');
       const label = state === 'loading' ? '解讀中…' : state === 'error' ? '重試' : items.length ? o.redo : o.first;
-      const b = el('button', 'primary', label);
+      const b = withIcon(el('button', 'primary', label), 'aiCompanion', 'ic-btn');
       b.type = 'button'; b.id = 'ai-go';
       if (state === 'loading') { b.disabled = true; b.setAttribute('aria-busy', 'true'); }
       b.onclick = ask;
@@ -1433,7 +1438,7 @@
   function showHeshenConfirm(st) {
     const T = H();
     const plan = st.order.filter(id => st.checked[id]).map(id => ({ id, castOption: st.opt[id] }));
-    render(`${backLink('← 返回修改')}${head('多法合參 · 開席', T.confirmTitle, '')}
+    render(`${backLink('← 返回修改')}${iconHTML('heshen', 'ic-head')}${head('多法合參 · 開席', T.confirmTitle, '')}
       <div class="buyi-q">你問：${esc(st.question)}</div>
       <ol class="hs-plan">${plan.map((p, i) => `<li><span class="hs-n">第 ${i + 1} 種</span>${esc(planLabel(p))}</li>`).join('')}</ol>
       <ul class="hs-rules">${T.confirmRules.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
@@ -1557,7 +1562,7 @@
         <div class="actions"><button type="button" data-open="${esc(rid)}">看這一占的完整判讀</button></div></article>`;
     }).join('');
     const nx = GG.session.next(s);
-    render(`${backLink()}${head('多法合參 · 總結', complete ? '這一席的合參' : '這一席還沒占完', '')}
+    render(`${backLink()}${iconHTML('heshen', 'ic-head')}${head('多法合參 · 總結', complete ? '這一席的合參' : '這一席還沒占完', '')}
       <div class="buyi-q">你問：${esc(s.question)}</div>
       <p class="fine">開席 ${esc(fmt(s.createdAt))}・${s.plannedMethods.length} 種方法・已占 ${rids.length}</p>
       ${complete ? `<p class="frame-note">${esc(T.summaryFrame)}</p>` : `<div class="notice">${esc(T.summaryIncomplete)}</div>`}
@@ -1603,14 +1608,14 @@
       if (pending) { box.appendChild(el('p', 'fine', GG.QIAN_TEXT.synthesisPending)).id = 'syn-pending'; return; }
       if (!canAsk) return;
       if (state === 'error') {
-        box.appendChild(el('div', 'notice warn', '這次沒有取得 AI 合參：' + error));
+        box.appendChild(withIcon(el('div', 'notice warn', '這次沒有取得 AI 合參：' + error), 'cloudSun', 'ic-note'));
         if (errorChartDropped) box.appendChild(el('p', 'fine', CHART_DROPPED));
       }
       box.appendChild(el('p', 'fine', T.synthesisNote));
       box.appendChild(el('p', 'fine', GG.CONFIG.aiSynthesisConsent || GG.CONFIG.aiConsent));
       const actions = el('div', 'actions');
       const label = state === 'loading' ? '合參中…' : state === 'error' ? '重試' : items.length ? T.synthesisRedo : '請 AI 合參';
-      const b = el('button', 'primary', label);
+      const b = withIcon(el('button', 'primary', label), 'aiCompanion', 'ic-btn');
       b.type = 'button'; b.id = 'syn-go';
       if (state === 'loading') { b.disabled = true; b.setAttribute('aria-busy', 'true'); }
       b.onclick = ask;
@@ -1711,7 +1716,7 @@
       })))
       .sort((a, b) => b.t.localeCompare(a.t));
     const any = list.length || ss.length;
-    render(`${backLink()}${iconHTML('cloud', 'ic-cloud')}${head('卜易 · 紀錄', '我的問事紀錄')}
+    render(`${backLink()}${iconHTML('journal', 'ic-head')}${head('卜易 · 紀錄', '我的問事紀錄')}
       ${entries.length ? '<ul class="hist">' + entries.map(x => x.html).join('') + '</ul>' : '<p class="fine">還沒有紀錄。</p>'}
       <div class="actions"><button type="button" id="export" ${any ? '' : 'disabled'}>匯出 JSON</button>
         <button type="button" class="danger" id="clear" ${any ? '' : 'disabled'}>全部刪除</button></div>
