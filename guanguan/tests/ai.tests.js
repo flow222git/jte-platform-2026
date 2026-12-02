@@ -1125,15 +1125,15 @@ T.suite('ai', async () => {
     T.eq(ggValidateSlipPhoto(q), null, String(ggValidateSlipPhoto(q)));
   });
 
-  await T.check('config：aiSlipPhoto 預設關閉；aiSlipPhotoConsent 照設計文件原文', () => {
-    T.eq(GG.CONFIG.aiSlipPhoto, false);
+  await T.check('config：aiSlipPhoto 已開啟（真模型驗收通過）；aiSlipPhotoConsent 照設計文件原文', () => {
+    T.eq(GG.CONFIG.aiSlipPhoto, true);
     T.eq(GG.CONFIG.aiSlipPhotoConsent, '按下『送出辨識』後，這張照片會經 Cloudflare 送到 Anthropic 的 Claude 辨識籤紙上的字。照片在送出前已縮小並移除拍攝資訊（含位置），本工具不保存照片；照片中若有人臉或其他個人資料，請先避開再拍。');
   });
 
   await T.check('recognizeSlip：旗標關閉不送；照片沒處理好不送', async () => {
     let n = 0;
     const f = () => { n += 1; return resp(200, { ocr: ocrOk(), model: 'm' }); };
-    let res = await GG.ai.recognizeSlip(prepFake(), f);
+    let res = await withFlag('aiSlipPhoto', false, () => GG.ai.recognizeSlip(prepFake(), f));
     T.deepEq(res, { ok: false, error: '這項 AI 功能尚未開放' }); T.eq(n, 0);
     await withFlag('aiSlipPhoto', true, async () => {
       for (const p of [null, undefined, { ok: false, error: 'x' }, { ok: true }, { ok: true, data: '' }, { ok: true, data: 5 }]) {

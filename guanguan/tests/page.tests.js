@@ -967,7 +967,7 @@ T.suite('page', async () => {
   const resultBox = f => q(f, '#qt-photo-result');
   const noteTexts = f => [...resultBox(f).querySelectorAll('.qp-notes li')].map(x => x.textContent);
 
-  await T.check('拍照辨識：資料檔預設關閉；關閉時實體籤表單沒有按鈕；index.html 在 app.js 前載入 ui-photo.js', async () => {
+  await T.check('拍照辨識：資料檔已開啟；關閉時實體籤表單沒有按鈕；index.html 在 app.js 前載入 ui-photo.js', async () => {
     const files = (await localRefs()).map(u => u.replace(/\?.*$/, '')).filter(u => /\.js$/.test(u));
     T.ok(files.includes('ui-photo.js'), '沒有載入 ui-photo.js');
     T.ok(files.indexOf('core/photo.js') < files.indexOf('ui-photo.js') && files.indexOf('core/ai.js') < files.indexOf('ui-photo.js')
@@ -976,7 +976,8 @@ T.suite('page', async () => {
     const W = f.contentWindow, GG = W.GG;
     const before = idsOf(GG);
     try {
-      T.eq(GG.CONFIG.aiSlipPhoto, false, '資料檔預設要是 false');
+      T.eq(GG.CONFIG.aiSlipPhoto, true, '資料檔要是 true（已驗收開啟）');
+      GG.CONFIG.aiSlipPhoto = false;
       T.ok(GG.uiPhoto && typeof GG.uiPhoto.mount === 'function', '缺 GG.uiPhoto.mount');
       q(f, '#enter').click();
       ask(f, '測試：開關關閉時的實體籤', 'qian', 'temple');
