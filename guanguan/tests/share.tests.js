@@ -111,10 +111,13 @@ T.suite('share', async () => {
     T.deepEq(parts, [
       { label: S.aiSummary, text: '三種方法語氣不同，可以去，但別把結果當成許可。' },
       { label: '擲筊', text: '回應「可」，是單純的同意。' },
-      { label: '梅花易數', text: '用克體，有壓力，宜謹慎。續寫的一行。' },
+      { label: '梅花易數', text: '用克體，有壓力，宜謹慎。' },
       { label: '求籤', text: '詩句偏正面。' },
       { label: S.aiAdvice, text: '可以去走走，先不要做大決定。' }
     ]);
+    const first = sh.synthesisParts(SYN7.replace('求籤：詩句偏正面。', '求籤：詩句說「莫急。」再看看！後面是依據。'));
+    T.eq(first[3].text, '詩句說「莫急。」', '方法段只取第一句，右引號一起帶走');
+    T.eq(sh.synthesisParts(SYN7.replace('擲筊：回應「可」，是單純的同意。', '擲筊：沒有句末標點的一段'))[1].text, '沒有句末標點的一段');
     T.eq(sh.synthesisParts('【一句定錨】\n舊格式。\n\n【各體系觀點】\n擲筊：可。\n\n【限制】\nx'), null, '沒有結論與建議');
     T.eq(sh.synthesisParts('【一句定錨】\n一句。\n\n【各體系觀點】\n沒有方法名的一段。\n\n【結論與建議】\n建議。'), null, '讀不到方法段落');
     T.eq(sh.synthesisParts(null), null);

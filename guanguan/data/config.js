@@ -44,7 +44,7 @@
   // 裝飾圖案（使用者提供，webp，360px 內）：檔名與原始像素尺寸。顯示大小由 guanguan.css 的 class 控制。
   // v 與 index.html 的 ?v= 發版號一致（page.tests.js 核對）。
   GG.ICONS = {
-    v: '3d12',
+    v: '3d13',
     eye: { file: 'eye.webp', w: 359, h: 360 },
     logo: { file: 'logo.webp', w: 640, h: 637 },
     mountainPath: { file: 'mountain-path.webp', w: 360, h: 338 },
