@@ -34,7 +34,7 @@
 
 ## 3. 照片處理（Q3、Q4）
 
-- 新模組 `guanguan/core/photo.js`，`GG.photo.prepare(file, rotation)` → `Promise<{ok, dataBase64, width, height, bytes} | {ok:false, error}>`。
+- 新模組 `guanguan/core/photo.js`，`GG.photo.prepare(file, rotation)` → `Promise<{ok, data, width, height, bytes} | {ok:false, error}>`。
   - 用 `createImageBitmap`（或 `<img>` 退路）讀入，canvas 縮到長邊最多 1600px（小於就不放大），依 `rotation`（0／90／180／270）旋轉，`toBlob('image/jpeg', 0.85)` 重新編碼。重新編碼會丟掉 EXIF（含 GPS）。
   - 編碼後超過 1.5MB 就把品質降到 0.7 再試一次；仍超過就回錯誤，請使用者換一張。
   - 只接受瀏覽器能解碼的圖片；解碼失敗回錯誤。
@@ -125,7 +125,7 @@ photo: {
 | 情況 | 處理 |
 |---|---|
 | 照片解碼失敗、太大 | 前端直接說明，不送出 |
-| 網路失敗、逾時、429 用量上限 | 沿用 3b 的錯誤訊息；表單內容不清空 |
+| 網路失敗、逾時、429 用量上限 | 網路失敗與 429 用拍照辨識自己的說法（`GG.PHOTO_TEXT.errors`），逾時沿用 3b；表單內容不清空 |
 | Worker 400／502 | 「這張照片沒辦法辨識，請補拍或手動填寫」 |
 | `unreadable` | 同上，並提示對焦、避開反光 |
 | `conflict` | 列出矛盾點，籤號欄留空 |
