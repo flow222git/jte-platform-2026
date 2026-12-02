@@ -187,14 +187,14 @@
     fileLabel: '拍攝或選擇籤紙照片',
     previewAlt: '籤紙照片預覽',
     previewNote: '照片還沒送出。方向不對可以先轉正，確認後再按「送出辨識」。',
-    doneNote: '辨識完成，結果已預填到下方表單；照片沒有保存。請對照籤紙確認後再按原本的按鈕建立紀錄。',
+    doneNote: '辨識完成，照片沒有保存。請看下方說明，對照籤紙確認後再按原本的按鈕建立紀錄。',
     retakeTips: '重拍時讓籤紙填滿畫面、對準焦距，避開反光與陰影。',
     // 辨識稿讀到的欄位摘要（籤號、干支、籤系、廟名、神明），沒讀到的不列。
     read: o => {
       const x = o || {};
       const parts = [].concat(x.slipNumber ? ['第 ' + x.slipNumber + ' 籤'] : [], x.ganzhi ? [x.ganzhi] : [],
         x.traditionLabel ? [x.traditionLabel] : [], x.temple ? [x.temple] : [], x.deity ? [x.deity] : []);
-      return '籤紙上讀到：' + (parts.length ? parts.join('・') : '沒有讀到籤號、干支或籤系');
+      return '籤紙上讀到：' + (parts.length ? parts.join('、') : '沒有讀到籤號、干支或籤系');
     },
     unclear: '看不清的地方：',
     sideTitle: n => '辨識稿與本工具版本第 ' + n + ' 籤並排',

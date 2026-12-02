@@ -1035,7 +1035,7 @@ T.suite('page', async () => {
     } finally { cleanup(GG, before); f.remove(); }
   });
 
-  await T.check('拍照辨識 consistent：預填籤系、籤號與廟名，「是否一致」不預選；辨識不自動建紀錄；確認後紀錄有 photo；照片不進儲存空間', async () => {
+  await T.check('拍照辨識 consistent：預填籤系與籤號、不預填廟名（選一致時廟名存不下），「是否一致」不預選；辨識不自動建紀錄；確認後紀錄有 photo；照片不進儲存空間', async () => {
     const f = await openApp();
     const W = f.contentWindow, GG = W.GG, PT = GG.PHOTO_TEXT;
     const before = idsOf(GG);
@@ -1064,7 +1064,9 @@ T.suite('page', async () => {
       T.eq(q(f, '#qt-num').value, '2', '籤號預填');
       T.ok(!q(f, 'input[name="match"]:checked'), '「是否一致」不預選');
       T.ok(!q(f, '#qt-match').hidden, '要問是否一致');
-      T.eq(q(f, '#qt-temple').value, ocr.temple, '廟名預填');
+      T.eq(q(f, '#qt-temple').value, '', 'consistent 不預填廟名（辨識稿的廟名仍存在 photo.ocr）');
+      T.ok(PT.doneNote.indexOf('預填') < 0, '完成提示不提預填（unreadable／conflict 不預填）');
+      T.ok(PT.read({ slipNumber: 2, ganzhi: s2.ganzhi }).indexOf('、') >= 0 && PT.read({ slipNumber: 2, ganzhi: s2.ganzhi }).indexOf('・') < 0, '讀到的欄位用「、」分隔');
       T.ok(!W.document.getElementById('xss'), '辨識稿不得成為 HTML');
       const side = q(f, '.qp-side[data-slip="2"]');
       T.ok(side, '要並排辨識稿與本工具版本');
@@ -1211,6 +1213,7 @@ T.suite('page', async () => {
       q(f, '#enter').click();
       ask(f, '測試：拍照辨識讀不到', 'qian', 'temple');
       setVal(f, '#qt-num', '7');
+      pick(f, 'match', 'yes');
       q(f, '#qp-start').click();
       q(f, '#qp-agree').click();
       await choosePhoto(f);
@@ -1226,6 +1229,7 @@ T.suite('page', async () => {
       T.ok(resultBox(f).textContent.indexOf(PT.results.unreadable) >= 0, '讀不到的說明');
       T.ok(resultBox(f).textContent.indexOf(PT.retakeTips) >= 0, '補拍提示');
       T.eq(q(f, '#qt-num').value, '7', 'unreadable 不動表單');
+      T.ok(!q(f, 'input[name="match"]:checked'), '重新辨識要清掉上一輪的「一致／不一致」');
       T.eq(newIds(GG, before).length, 0, '不該存下紀錄');
     } finally { cleanup(GG, before); f.remove(); }
   });

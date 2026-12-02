@@ -742,12 +742,12 @@
     const setTrad = v => { const x = $app.querySelector(`input[name="trad"][value="${v}"]`); if (x) x.checked = true; };
     const clearMatch = () => $app.querySelectorAll('input[name="match"]').forEach(x => { x.checked = false; });
     const fillTemple = o => { if (o.temple && !by('qt-temple').value.trim()) by('qt-temple').value = o.temple; };
-    const useSlip = (n, o) => {
+    // 六十甲子籤不預填廟名：選「一致」時紀錄不存廟名，預填會讓人以為有存；辨識稿的廟名仍保存在 photo.ocr。
+    const useSlip = n => {
       setTrad(QUI.TRADITION);
       by('qt-num').value = String(n);
       prefill.num = String(n);
       clearMatch(); // 「是否與本工具版本一致」讓使用者看並排後自己選
-      fillTemple(o);
     };
     // 辨識稿逐字並排：與資料檔原文不同的字用 class 標底色。
     const ocrLinesHTML = (o, slip) => {
@@ -773,10 +773,11 @@
     const applyPhoto = res => {
       const m = res.match, o = res.ocr;
       photo = { recognizedAt: res.recognizedAt, ocr: o, matchKind: m.kind };
+      clearMatch(); // 重新辨識：上一輪的「一致／不一致」不再適用
       if (prefill.num !== null && by('qt-num').value === prefill.num) by('qt-num').value = '';
       if (prefill.text !== null && by('qt-text').value === prefill.text) by('qt-text').value = '';
       prefill = { num: null, text: null };
-      if (m.kind === 'consistent') useSlip(m.slipId, o);
+      if (m.kind === 'consistent') useSlip(m.slipId);
       if (m.kind === 'other') {
         setTrad('other');
         if (o.lines.length && !by('qt-text').value.trim()) { prefill.text = o.lines.join('\n'); by('qt-text').value = prefill.text; }
@@ -800,7 +801,7 @@
       box.querySelectorAll('.qp-pick').forEach(b => {
         b.onclick = () => {
           const n = +b.dataset.n;
-          useSlip(n, o);
+          useSlip(n);
           box.querySelectorAll('.qp-pick').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
           by('qp-picked').textContent = PT.picked(n);
           sync();
