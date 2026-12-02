@@ -49,12 +49,15 @@
   // 線上求籤揭曉前已抽過籤也算起卦到一半：離開就不保存（看不到詩，不構成挑籤）。
   const midCast = () => !!(draft && !draft.saved && ((draft.coins && draft.coins.length) || (draft.yarrow && draft.yarrow.length) || (draft.qp && draft.qp.draws.length)));
   // 擲到一半切走等於重擲，先確認；確定離開就丟掉這次。
+  // 席內線上求籤：問事紀錄不存，但抽過的籤號已記進席，離開確認要照實說。
+  const leaveMsg = () => (draft && draft.seat && draft.qp ? GG.QIAN_TEXT.seatLeaveMsg : LEAVE_MSG);
   function leave() {
-    if (midCast() && !confirm(LEAVE_MSG)) return false;
+    if (midCast() && !confirm(leaveMsg())) return false;
     draft = null;
     return true;
   }
-  window.addEventListener('beforeunload', e => { if (midCast()) { e.preventDefault(); e.returnValue = ''; } });
+  // 多數瀏覽器不顯示自訂文字，只顯示內建的離開提示；仍帶上同一句，支援的瀏覽器會顯示。
+  window.addEventListener('beforeunload', e => { if (midCast()) { e.preventDefault(); e.returnValue = leaveMsg(); return leaveMsg(); } });
   by('logo').addEventListener('click', () => { if (leave()) showHome(); });
 
   // 席內六爻：第一爻顯示時記一筆起卦開始（追加、不刪）；之後中途離開再重起，總結頁就看得到次數。
@@ -534,7 +537,11 @@
     draft.qp.draw();
     if (!draft.seat || draft.seat.methodId !== 'qian' || !sessions) return;
     const ds = draft.qp.draws, d = ds[ds.length - 1];
-    try { sessions.addCastStart(draft.seat.sessionId, { methodId: 'qian', at: d.at, number: d.number }); } catch (e) { /* 存不了也不擋求籤 */ }
+    // 存不了也不擋求籤，但留下紀錄。
+    try {
+      const res = sessions.addCastStart(draft.seat.sessionId, { methodId: 'qian', at: d.at, number: d.number });
+      if (!res || !res.ok) console.error('addCastStart 沒有存下來', res && res.error);
+    } catch (e) { console.error(e); }
   }
   const drawItem = (p, i) => `<li>${esc(GG.QIAN_TEXT.drawItem(i + 1, p.number, QUI.ganzhiOf(p.number), GG.jiaobei.info(p.confirm && p.confirm.result).name))}</li>`;
   function showQianDraw() {
@@ -589,7 +596,8 @@
   // 實體籤：籤系、籤號、比對本工具版本；不一致或其他籤系時貼原文（必填）與廟名（選填）。求籤時間可補錄。
   function showTempleQian() {
     const QT = GG.QIAN_TEXT;
-    render(`${backLink('← 返回修改')}${seatHTML()}${head(esc(qianName()) + ' · ' + esc(optionName('qian', 'temple')), esc(QT.templeTitle), esc(QT.templeHint))}
+    const seated = !!draft.seat;
+    render(`${seated ? backLink() : backLink('← 返回修改')}${seatHTML()}${head(esc(qianName()) + ' · ' + esc(optionName('qian', 'temple')), esc(QT.templeTitle), esc(QT.templeHint))}
       <div class="buyi-q">你問：${esc(draft.question)}</div>
       <fieldset class="method"><legend>${esc(QT.traditionLegend)}</legend>
         <label><input type="radio" name="trad" value="60jiazi" checked> ${esc(qianName())}</label>
@@ -610,12 +618,19 @@
       <p class="fine warn-text" id="qt-msg" role="status"></p>
       <p class="fine">${esc(QT.versionNote)}</p>`,
     `<button type="button" class="btn btn-primary" id="save">${esc(QT.saveLabel)}</button>`);
-    // 席內沒有問事頁可回：回到這一席的輪次頁。
-    by('back').onclick = () => { const d = draft; draft = null; if (d.seat) showTurn(d.seat.sessionId); else showAsk(d); };
+    // 席內比照其他輪次頁回首頁（席仍在「未完成的席」裡）；表單已填內容時先確認，免得白填。
+    const filled = () => ['qt-num', 'qt-text', 'qt-temple'].some(id => by(id).value.trim());
+    by('back').onclick = () => {
+      if (seated) {
+        if (filled() && !confirm(QT.templeLeaveMsg)) return;
+        draft = null; showHome(); return;
+      }
+      const d = draft; draft = null; showAsk(d);
+    };
     const picked = name => { const x = $app.querySelector(`input[name="${name}"]:checked`); return x ? x.value : ''; };
     // 查本工具版本；資料檔缺漏（GG.QIAN 沒載入或查不到這一首）時回 null，由畫面顯示錯誤。
     const lookup = n => { try { return GG.qian.find(QUI.TRADITION, QUI.VERSION, n) || null; } catch (e) { console.error(e); return null; } };
-    const readNum =() => { const v = by('qt-num').value.trim(); return /^\d{1,2}$/.test(v) && +v >= 1 && +v <= 60 ? +v : null; };
+    const readNum = () => { const v = by('qt-num').value.trim(); return /^\d{1,2}$/.test(v) && +v >= 1 && +v <= 60 ? +v : null; };
     let shown = null, missing = false;
     const sync = () => {
       const other = picked('trad') === 'other', n = other ? null : readNum();
@@ -693,7 +708,7 @@
   }
   // 擲筊與籤本來就不收觀察登記，回顧區不提「沒有預先登記」。
   const noWatchForm = r => { const m = GG.methods.methodOf(r); return m === 'jiaobei' || m === 'qian'; };
-  const validReviews = r =>(Array.isArray(r.reviews) ? r.reviews : []).filter(x => x && OUTCOME[x.outcome]);
+  const validReviews = r => (Array.isArray(r.reviews) ? r.reviews : []).filter(x => x && OUTCOME[x.outcome]);
   // 回顧：對照起卦時預先登記的觀察，判定應驗／未應驗／無法判定。只追加，不改原判讀。
   function reviewHTML(r) {
     const items = validReviews(r).slice().reverse().map(x => `<div class="fu"><span class="when">${esc(x.at ? fmt(x.at) : '')}</span>
@@ -1075,6 +1090,10 @@
       </section>`;
     }
     const drawList = draws.map(drawItem).join('');
+    // 席內中途離開過：席記下的抽籤次數多於這筆紀錄的 draws，另起一行寫整席總數（原本那行不改）。
+    const seatS = r.sessionId && sessions ? sessions.get(r.sessionId) : null;
+    const seatDraws = seatS ? startsOf(seatS, 'qian') : 0;
+    const seatTotal = seatDraws > draws.length ? `<p class="fine" id="qn-seat-total">${esc(QT.seatDrawTotal(seatDraws, seatDraws - draws.length))}</p>` : '';
     render(`${backLink()}<p class="q-eyebrow">${esc(qianMethodName(r))} · ${esc(QT.slipEyebrow)}</p>
       ${st.html}${saveErrorHTML(saveError)}
       <div class="buyi-q">你問：${esc(r.question)}</div>
@@ -1082,6 +1101,7 @@
       ${qianBeforeSession(r) ? `<div class="notice warn">${esc(QT.beforeSession)}</div>` : ''}
       <p class="frame-note">${esc(QT.frame)}</p>
       ${body}
+      ${seatTotal}
       ${slip.tradition === null ? '' : `<p class="fine">${esc(QT.versionNote)}</p>`}
       ${online ? `<p class="fine">${esc(QT.confirmNote)}</p><p class="fine">${esc(QT.skipAskNote)}</p>` : ''}
       ${riskHTML(r)}

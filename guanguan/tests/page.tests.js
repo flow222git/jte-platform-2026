@@ -264,7 +264,12 @@ T.suite('page', async () => {
     let reads = 0, calls = 0;
     // GG.QIAN 換成計數的 Proxy：讀取任何內容（traditions 等）都計一次；揭曉前的 typeof 存在檢查不讀內容，不計。
     const QIAN = GG.QIAN, find = GG.qian.find, snapshot = GG.qian.snapshot;
-    const spyQIAN = new Proxy(QIAN, { get(t, k) { reads++; return t[k]; } });
+    const spyQIAN = new Proxy(QIAN, {
+      get(t, k) { reads++; return t[k]; },
+      has(t, k) { reads++; return k in t; },
+      ownKeys(t) { reads++; return Reflect.ownKeys(t); },
+      getOwnPropertyDescriptor(t, k) { reads++; return Reflect.getOwnPropertyDescriptor(t, k); }
+    });
     Object.defineProperty(GG, 'QIAN', { configurable: true, enumerable: true, get() { return spyQIAN; } });
     GG.qian.find = function () { calls++; return find.apply(this, arguments); };
     GG.qian.snapshot = function () { calls++; return snapshot.apply(this, arguments); };
@@ -448,7 +453,8 @@ T.suite('page', async () => {
     try {
       // 擲筊一平一凸＝聖筊；第一支籤 33、陰筊（中途離開）；回來再抽第 5 籤、聖筊。
       rigRandom(W, { 1: [[32], [4]], 2: [[1, 0], [0, 0], [1, 0]] });
-      W.confirm = () => true;
+      const asked = [];
+      W.confirm = m => { asked.push(m); return true; };
       q(f, '#enter-multi').click();
       T.eq(W.document.querySelectorAll('.hs-method').length, 4, '方法清單要有四種');
       q(f, '#q').value = '測試：多法合參含擲筊與籤';
@@ -481,7 +487,9 @@ T.suite('page', async () => {
       T.deepEq(ss.get(sid).castStarts, [{ methodId: 'qian', at: ss.get(sid).castStarts[0].at, number: 33 }], '每次求籤都記一筆（含籤號）');
       q(f, '#confirm').click();
       await waitFor(f, '#redraw');
+      asked.length = 0;
       q(f, '#logo').click();
+      T.deepEq(asked, [QT.seatLeaveMsg], '席內求籤離開要說明籤號已記進席');
       T.eq(newIds(GG, before).length, 2, '中途離開不存這一占');
       const resume = q(f, `[data-resume="${sid}"]`);
       T.ok(resume, '首頁要有未完成的席');
@@ -492,6 +500,8 @@ T.suite('page', async () => {
       await waitFor(f, '#confirm');
       q(f, '#confirm').click();
       await waitFor(f, '#qian-poem');
+      T.ok(q(f, '#qn-seat-total') && q(f, '#qn-seat-total').textContent === QT.seatDrawTotal(2, 1), '揭曉頁另起一行寫整席抽籤總數');
+      T.ok(text(f).indexOf(QT.drawCount(1)) >= 0, '原本那行（這一輪的次數）不改');
       const s = ss.get(sid);
       T.deepEq(s.castStarts.map(x => x.number), [33, 5], '離開前的籤號也留在席紀錄裡');
       T.eq(s.status, 'complete', '三種都占完');
@@ -565,6 +575,39 @@ T.suite('page', async () => {
       q(f, '#save').click();
       await waitFor(f, '#qian-poem');
       T.ok(text(f).indexOf(GG.QIAN_TEXT.beforeSession) < 0, '同一分鐘不算早於開席');
+    } finally { cleanup(GG, before); cleanupS(GG, sBefore); f.remove(); }
+  });
+  await T.check('多法合參：席內實體籤返回鍵回首頁；表單已填時先確認，取消就留在原頁、內容不清掉', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG;
+    const before = idsOf(GG), sBefore = sidsOf(GG);
+    const QT = GG.QIAN_TEXT;
+    try {
+      const ss = GG.sessionStore.create();
+      const s = GG.session.create({ question: '測試：席內實體籤返回', timezone: 'Asia/Taipei', plannedMethods: [{ id: 'qian', castOption: 'temple' }] });
+      T.ok(ss.add(s).ok, '測試席沒有存入');
+      const asked = [];
+      let answer = false;
+      W.confirm = m => { asked.push(m); return answer; };
+      q(f, '#logo').click();
+      q(f, `[data-resume="${s.id}"]`).click();
+      T.ok(/回首頁/.test(q(f, '#back').textContent), '席內返回鍵比照輪次頁：' + q(f, '#back').textContent);
+      // 沒填東西：直接回首頁，不確認
+      q(f, '#back').click();
+      T.eq(asked.length, 0, '沒填內容不需確認');
+      T.ok(q(f, '#enter') && q(f, `[data-resume="${s.id}"]`), '回到首頁，席仍在未完成清單');
+      q(f, `[data-resume="${s.id}"]`).click();
+      setVal(f, '#qt-num', '7');
+      pick(f, 'match', 'no');
+      setVal(f, '#qt-text', '手上的詩');
+      q(f, '#back').click();
+      T.deepEq(asked, [QT.templeLeaveMsg], '已填內容要先確認');
+      T.ok(q(f, '#qt-num') && q(f, '#qt-num').value === '7' && q(f, '#qt-text').value === '手上的詩', '取消後留在原頁，內容不清掉');
+      answer = true;
+      q(f, '#back').click();
+      T.ok(q(f, '#enter'), '確認後回首頁');
+      T.eq(newIds(GG, before).length, 0, '不該存下紀錄');
+      T.eq(ss.get(s.id).readingIds.length, 0, '席沒有占位');
     } finally { cleanup(GG, before); cleanupS(GG, sBefore); f.remove(); }
   });
 });

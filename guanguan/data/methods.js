@@ -112,7 +112,9 @@
     seatDrawNote: '在多法合參裡，每次求籤抽到的籤號都會記進這一席；中途離開再回來，離開前抽過的次數也會計入總結。',
     seatDrawsBefore: n => '這一種之前已抽過 ' + n + ' 次籤後中途離開；這次接著求籤，次數會一併計入總結。',
     seatDrawTotal: (total, before) => '這一席共抽籤 ' + total + ' 次' + (before ? '（含中途離開前的 ' + before + ' 次）' : '') + '。',
-    cardUnconfirmed: '使用者提供原文・未確認'
+    cardUnconfirmed: '使用者提供原文・未確認',
+    seatLeaveMsg: '這一占不會保存；已抽過的籤號會記進這一席。確定要離開嗎？',
+    templeLeaveMsg: '已填寫的籤號與原文不會保存。確定要離開嗎？'
   };
 
   // 擲筊畫面（畫面一）的文案。結果名稱、筊面、意義與機率說明在 GG.JIAOBEI（data/jiaobei.js）。

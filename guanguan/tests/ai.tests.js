@@ -545,7 +545,7 @@ T.suite('ai', async () => {
     const hasAll = (o, keys) => keys.every((k) => Object.prototype.hasOwnProperty.call(o, k));
     // 依碼點計字數（前端以碼點截斷自貼原文，罕用字不會被算成兩字）
     const isText = (v, max) => typeof v === 'string' && v.trim().length >= 1 && Array.from(v).length <= max
-      && !/[\u0000-\u001F\u007F\u2028\u2029]/.test(v);
+      && !/[\u0000-\u001F\u007F\u0085\u2028\u2029]/.test(v);
     const textOrNull = (v, max) => v === null || isText(v, max);
     const isGanzhi = (v) => typeof v === 'string' && v.length === 2 && STEMS.includes(v[0]) && BRANCHES.includes(v[1])
       && STEMS.indexOf(v[0]) % 2 === BRANCHES.indexOf(v[1]) % 2;
@@ -930,7 +930,8 @@ T.suite('ai', async () => {
       p => { F(p).tradition = 'a'.repeat(21); }, p => { F(p).version = 'a'.repeat(41); }, p => { F(p).drawCount = 0; },
       p => { F(p).drawCount = null; }, p => { F(p).drawCount = '3'; },
       p => { F(p).lines[0] += '\n'; }, p => { F(p).allusions = ['典\n故']; }, p => { F(p).tradition = '籤\n系'; },
-      p => { F(p).version = '版\n本'; }, p => { F(p).wuxingNote = '木\n火'; }, p => { F(p).lines[0] = '詩\u2028句'; }
+      p => { F(p).version = '版\n本'; }, p => { F(p).wuxingNote = '木\n火'; }, p => { F(p).lines[0] = '詩\u2028句'; },
+      p => { F(p).lines[0] = '詩\u0085句'; }, p => { F(p).allusions = ['典\u0085故']; }
     ];
     bad.forEach((f, i) => { const p = JSON.parse(base); f(p); T.ok(ggValidateQian(p) !== null, '第 ' + i + ' 種應被擋'); });
     T.eq(ggValidateQian(JSON.parse(base)), null);

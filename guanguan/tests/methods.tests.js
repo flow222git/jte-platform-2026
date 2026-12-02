@@ -248,6 +248,7 @@ T.suite('methods', async () => {
     T.deepEq(u.lines, ['第一句詩', '第二句詩']);
     T.eq(u.ganzhi, null); T.eq(u.wuxingNote, null); T.deepEq(u.allusions, []); T.eq(u.status, null); T.eq(u.drawCount, null);
     noPrivate(u, templeUser());
+    T.deepEq(M.aiFacts(otherUser('一\u0085二\u2028三\r\n四')).lines, ['一', '二', '三', '四'], 'U+0085（NEL）當換行切分');
     const long = '甲'.repeat(45) + '\r\n' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => '第' + i + '行').join('\n');
     const o = M.aiFacts(otherUser(long));
     T.eq(o.tradition, null); T.eq(o.version, null); T.eq(o.slipId, null);
