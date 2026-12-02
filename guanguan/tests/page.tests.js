@@ -1,7 +1,7 @@
 // 首頁 index.html 的發版檢查：本機 script 與樣式表都要帶同一個 ?v= 版本號，避免瀏覽器快取到新舊混搭的檔案。
 // 注意：這個測試檔用的是真實同源 localStorage（會建立並清掉測試資料），請在乾淨的瀏覽器設定檔（無個人資料）下執行。
 T.suite('page', async () => {
-  const VERSION = '3d7';
+  const VERSION = '3d8';
   const localRefs = async () => {
     const html = await (await fetch('../index.html', { cache: 'no-store' })).text();
     const refs = [];
@@ -443,6 +443,40 @@ T.suite('page', async () => {
     } finally { cleanup(GG, before); f.remove(); }
   });
 
+  await T.check('梅花判讀頁：有「請 AI 解讀這一卦」與同意說明；舊的「還不能請 AI」句拿掉；存過的解讀小標白話、後段收合', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, A = GG.MEIHUA_NOTES.ai;
+    const before = idsOf(GG);
+    try {
+      q(f, '#enter').click();
+      q(f, '#q').value = '測試：梅花 AI 解讀 ' + Date.now();
+      check(f, ['meihua']);
+      pick(f, 'opt-meihua', 'numbers');
+      setVal(f, '#n1', '12'); setVal(f, '#n2', '34');
+      q(f, '#next').click();
+      if (q(f, '#force')) q(f, '#force').click();
+      q(f, '#start').click();
+      await waitFor(f, '#ai');
+      T.eq(GG.CONFIG.aiMeihua, true, '設定檔 aiMeihua 已開（Worker #189 已部署）');
+      T.ok(q(f, '#ai-go') && q(f, '#ai-go').textContent.indexOf(A.button) >= 0, '要有請 AI 解讀按鈕');
+      T.ok(text(f).indexOf(GG.CONFIG.aiMeihuaConsent) >= 0, '要顯示同意說明');
+      T.ok(text(f).indexOf('還不能請 AI 解讀') < 0, '舊說明拿掉');
+      const id = newIds(GG, before)[0];
+      const ai = ['【一句定錨】', '重點一句。', '', '【卦象白話】', '卦象。', '', '【與這個問題的對照】', '對照。', '', '【可觀察的訊號】', '訊號。', '', '【限制】', '限制。'].join(String.fromCharCode(10));
+      T.ok(GG.store.create().addAiReading(id, { text: ai, model: 'test' }).ok);
+      q(f, '#hist').click();
+      q(f, `.row[data-id="${id}"]`).click();
+      await waitFor(f, '.ai-item');
+      const item = q(f, '.ai-item');
+      T.eq([...item.querySelectorAll('.ai-h')].map(x => x.textContent).join('|'), '重點|對你問的事|卦象在說什麼|可以留意的事|提醒');
+      const d = item.querySelector('details.ai-more');
+      T.ok(d && !d.open && d.querySelector('summary').textContent === A.plain.aiMore, '其餘收進看完整解讀');
+      W.GG.CONFIG.aiMeihua = false;
+      q(f, '#hist').click(); q(f, `.row[data-id="${id}"]`).click();
+      await waitFor(f, '.ai-item');
+      T.ok(!q(f, '#ai-go'), '旗標關閉時沒有按鈕，但已存的解讀仍顯示');
+    } finally { cleanup(GG, before); f.remove(); }
+  });
   await T.check('擲筊（線上）：擲出兩片筊面；結果頁有名稱、筊面、意義、機率說明，沒有重擲與 AI 按鈕；紀錄頁標擲筊', async () => {
     const f = await openApp();
     const W = f.contentWindow, GG = W.GG;

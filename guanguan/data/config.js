@@ -30,6 +30,9 @@
     aiNewMethods: true,
     // AI 解籤（單支籤，mode:'qian'）。另需 aiNewMethods 為 true 才會送出。
     aiQian: true,
+    // 梅花易數單卦 AI 解讀（mode:'meihua'，Worker PR #189 已部署）。
+    aiMeihua: true,
+    aiMeihuaConsent: '按下後，會把你的問題與這一卦的卦象、體用與經文送到練息場的 AI 服務（經 Cloudflare 轉給 Anthropic 的 Claude）產生解讀。紀錄本身仍只存在這台裝置。',
     aiQianConsent: '按下後，會把你的問題與這一支籤的籤詩（包括你自己貼上的原文）送到練息場的 AI 服務（經 Cloudflare 轉給 Anthropic 的 Claude）產生解讀。紀錄本身仍只存在這台裝置。',
     aiSuggestConsent: '按下「請 AI 建議」後，會在起卦前把你寫下的問題送到練息場的 AI 服務（經 Cloudflare 轉給 Anthropic 的 Claude），只送問題與方法清單，不按就不送。紀錄本身仍只存在這台裝置。',
     aiSynthesisConsent: '按下「請 AI 合參」後，會把這一席的問題、各方法的卦象、經文、排盤事實、籤詩與擲筊結果，以及每一占的起卦時間送到練息場的 AI 服務（經 Cloudflare 轉給 Anthropic 的 Claude）產生合參詮釋。紀錄本身仍只存在這台裝置。',
@@ -41,7 +44,7 @@
   // 裝飾圖案（使用者提供，webp，360px 內）：檔名與原始像素尺寸。顯示大小由 guanguan.css 的 class 控制。
   // v 與 index.html 的 ?v= 發版號一致（page.tests.js 核對）。
   GG.ICONS = {
-    v: '3d7',
+    v: '3d8',
     eye: { file: 'eye.webp', w: 359, h: 360 },
     logo: { file: 'logo.webp', w: 640, h: 637 },
     mountainPath: { file: 'mountain-path.webp', w: 360, h: 338 },

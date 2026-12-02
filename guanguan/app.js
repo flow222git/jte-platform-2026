@@ -1285,7 +1285,7 @@
       ${readingBlock({ hex: c.primaryHex, kind: 'judgment' })}
       <p class="fine">白話為練息場自譯草稿，僅供參考。</p>
       ${riskHTML(r)}
-      <p class="fine">${esc(N.noAi)}</p>
+      <section class="ai" id="ai" aria-labelledby="ai-h"></section>
       ${saveError ? watchHTML(r) : reviewHTML(r)}
       <details class="more"><summary>起卦與規則細節</summary>
         ${meihuaCalcHTML(c)}
@@ -1297,6 +1297,10 @@
       </details>
       ${saveError ? '' : followupHTML(r)}
       ${ACTIONS_HTML}`, st.bar);
+    aiSection(r, by('ai'), {
+      canAsk: GG.CONFIG.aiMeihua === true, ask: () => GG.ai.interpretMeihua(r),
+      consent: GG.CONFIG.aiMeihuaConsent, title: N.ai.title, first: N.ai.button, redo: N.ai.redo, plain: N.ai.plain
+    });
     bindRecord(r);
   }
 
