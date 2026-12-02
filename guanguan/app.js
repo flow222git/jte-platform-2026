@@ -1392,7 +1392,7 @@
       <div class="buyi-q">你問：${esc(r.question)}</div>
       ${timesHTML(r)}
       ${qianBeforeSession(r) ? `<div class="notice warn">${esc(QT.beforeSession)}</div>` : ''}
-      <p class="frame-note">${esc(QT.of(trad, 'frame'))}</p>
+      <p class="frame-note">${esc(slip.textSource === 'user' ? QT.userFrame : QT.of(trad, 'frame'))}</p>
       ${body}
       ${paperHTML(slip)}
       ${seatTotal}

@@ -292,4 +292,23 @@ T.suite('qianMulti', async () => {
     T.ok(all.indexOf('不是預言') < 0 && all.indexOf('照見此刻的處境') < 0 && all.indexOf('照見') < 0);
     T.eq(E.motto, '觀己，觀勢，觀其變');
   });
+
+  // ---- Task 8：文案定稿（設計文件 §8 與審查交接）----
+  await T.check('文案定稿：frameNote、籤 frame（兩套籤系同句）、自貼原文 frame、擲筊與梅花 frame、求籤說明照設計文件 §8', () => {
+    const Q = GG.QIAN_TEXT;
+    T.eq(GG.CONFIG.frameNote, '以下依傳統易學框架解讀；之卦是事情的趨向。');
+    T.eq(Q.frame, '以下照錄籤詩原文與對校狀態。');
+    T.eq(Q.of('60jiazi', 'frame'), Q.frame);
+    T.eq(Q.of('guandi100', 'frame'), Q.frame, '關帝一百籤用同一句定稿');
+    T.eq(Q.userFrame, '以下照錄你貼上的原文。');
+    ['宮位', '籤題', '五行方位', '等第', '來源'].forEach(k => T.ok(Q.userFrame.indexOf(k) < 0, '自貼原文 frame 不提資料檔欄位：' + k));
+    T.eq(GG.JIAOBEI_TEXT.frame, '以下照錄傳統對這個結果的說法。');
+    T.eq(GG.MEIHUA_NOTES.frame, '以下依傳統易學框架解讀；變卦是趨向，體用生克是古人斷事的依據。');
+    T.eq(GG.METHODS.find(m => m.id === 'qian').goodFor[1], '詩文照錄並標出對校狀態；吉凶看籤紙所印與 AI 解籤。');
+  });
+  await T.check('資料檔畫面文案不含免責舊句（不是預言、不是必然結果、不附白話解說與吉凶等第、參考角度）', () => {
+    const all = JSON.stringify([GG.CONFIG, GG.METHODS, GG.METHODS_NOTE, GG.QIAN_TEXT, GG.JIAOBEI_TEXT, GG.MEIHUA_NOTES,
+      GG.ENTRY_TEXT, GG.PHOTO_TEXT, GG.JIAOBEI, GG.CAST_ODDS_NOTE, GG.YARROW_NOTE]);
+    ['不是預言', '不是必然結果', '不附白話解說與吉凶等第', '參考角度', '不另編'].forEach(s => T.ok(all.indexOf(s) < 0, '資料檔仍有：' + s));
+  });
 });

@@ -163,7 +163,7 @@
     // 4a. 沒詩句、只有標記（對得上某一首）：對應的那一首僅供參考，不預填。
     if (!hasLines) {
       const cands = [], notes = [];
-      if (byGanzhi) { cands.push({ tradition: '60jiazi', slipId: byGanzhi.id, score: null }); notes.push(N.ganzhiOnly(read.ganzhi, byGanzhi.id)); }
+      if (byGanzhi) { cands.push({ tradition: '60jiazi', slipId: byGanzhi.id, score: null }); notes.push(N.ganzhiOnly(read.ganzhi, T('60jiazi').name, byGanzhi.id)); }
       if (byPalace) { cands.push({ tradition: 'guandi100', slipId: byPalace.id, score: null }); notes.push(N.palaceOnly(read.palace, T('guandi100').name, byPalace.id)); }
       if (cands.length > 1) notes.unshift(F.bothMarks(read.ganzhi, read.palace));
       return out('conflict', null, null, cands, notes);

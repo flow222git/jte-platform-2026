@@ -192,7 +192,7 @@ T.suite('photo', async () => {
     const r = P.match(ocr({ ganzhi: '乙亥', traditionLabel: '六十甲子籤' }));
     T.eq(r.kind, 'conflict'); T.eq(r.slipId, null);
     T.deepEq(r.candidates, [{ tradition: '60jiazi', slipId: 12, score: null }]);
-    T.ok(hasNote(r, '干支乙亥對應第 12 籤，僅供參考'), JSON.stringify(r.notes));
+    T.ok(hasNote(r, '干支乙亥對應六十甲子籤第 12 籤，僅供參考'), JSON.stringify(r.notes)); // 3d Task 8：補籤系名，與宮位那句對稱
     // 詩句列全是讀不到記號，也算只讀到干支
     const r2 = P.match(ocr({ ganzhi: '乙亥', lines: ['□□□□□□□', '○○◎◎'] }));
     T.eq(r2.kind, 'conflict'); T.deepEq(r2.candidates, [{ tradition: '60jiazi', slipId: 12, score: null }]);

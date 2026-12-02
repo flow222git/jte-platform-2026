@@ -1727,4 +1727,45 @@ T.suite('page', async () => {
       T.deepEq(r.slip.paper, { grade: '上 上', matters: ['求財 秋冬可得', '婚姻：可成'] }, 'tab 換成空白、只有 tab 的行濾掉');
     } finally { cleanup(GG, before); f.remove(); }
   });
+  // ───── 3d Task 8：判讀頁 frame 定稿；畫面與載入的程式不含免責舊句 ─────
+  const OLD_LINES = ['不是預言', '不是必然結果', '不附白話解說與吉凶等第', '參考角度'];
+  await T.check('本機載入的程式檔不含免責舊句（不是預言、不是必然結果、不附白話解說與吉凶等第、參考角度）', async () => {
+    const refs = (await localRefs()).filter(u => /\.js(\?|$)/.test(u));
+    T.ok(refs.length >= 10, '找到的本機程式檔太少：' + refs.length);
+    for (const u of refs) {
+      const src = await (await fetch('../' + u, { cache: 'no-store' })).text();
+      OLD_LINES.forEach(s => T.ok(src.indexOf(s) < 0, u + ' 仍有：' + s));
+    }
+  });
+  await T.check('判讀頁 frame 定稿：六爻、梅花、擲筊照設計文件 §8；六十甲子籤與關帝一百籤同句；自貼原文只講照錄原文；畫面不含免責舊句', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, QT = GG.QIAN_TEXT, R = GG.reading;
+    const before = idsOf(GG);
+    const now = new Date().toISOString();
+    const base = o => Object.assign({ question: '測試：判讀頁文案定稿', askedAt: now, castAt: now, timezone: 'Asia/Taipei', now }, o);
+    const COIN = { 7: [3, 2, 2], 8: [3, 3, 2], 9: [3, 3, 3] };
+    const user = '廟裡的詩第一句\n第二句';
+    try {
+      const cases = [
+        ['六爻', R.create(base({ castMethod: 'crypto', coins: [9, 7, 7, 8, 8, 8].map(v => COIN[v].slice()) })), '以下依傳統易學框架解讀；之卦是事情的趨向。'],
+        ['梅花', R.createMeihua(base({ meihuaInput: { method: 'numbers', numbers: [12, 34] } })), '以下依傳統易學框架解讀；變卦是趨向，體用生克是古人斷事的依據。'],
+        ['擲筊', R.createJiaobei(base({ castMethod: 'manual', toss: GG.jiaobei.fromResult('yin') })), '以下照錄傳統對這個結果的說法。'],
+        ['六十甲子籤', R.createQian(base({ qian: { mode: 'temple', tradition: '60jiazi', slipId: 2, matches: true } })), '以下照錄籤詩原文與對校狀態。'],
+        ['關帝一百籤', R.createQian(base({ qian: { mode: 'temple', tradition: 'guandi100', slipId: 1, matches: true } })), '以下照錄籤詩原文與對校狀態。'],
+        ['六十甲子籤自貼原文', R.createQian(base({ qian: { mode: 'temple', tradition: '60jiazi', slipId: 2, matches: false, userText: user } })), QT.userFrame],
+        ['關帝一百籤自貼原文', R.createQian(base({ qian: { mode: 'temple', tradition: 'guandi100', slipId: 1, matches: false, userText: user } })), QT.userFrame],
+        ['其他籤系自貼原文', R.createQian(base({ qian: { mode: 'temple', tradition: null, userText: user } })), QT.userFrame]
+      ];
+      T.eq(QT.userFrame, '以下照錄你貼上的原文。');
+      cases.forEach(c => T.ok(GG.store.create().add(c[1]).ok, c[0] + ' 存檔'));
+      for (const [name, r, frame] of cases) {
+        q(f, '#hist').click();
+        q(f, '.row[data-id="' + r.id + '"]').click();
+        const fn = await waitFor(f, '.frame-note');
+        T.eq(fn.textContent, frame, name + ' 判讀頁 frame');
+        const t = text(f);
+        OLD_LINES.forEach(s => T.ok(t.indexOf(s) < 0, name + ' 判讀頁仍有：' + s));
+      }
+    } finally { cleanup(GG, before); f.remove(); }
+  });
 });
