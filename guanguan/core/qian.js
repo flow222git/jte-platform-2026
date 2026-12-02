@@ -33,17 +33,6 @@
       if (b < LIMIT) return (b % COUNT) + 1;
     }
   }
-  // 驗證擲筊結果並拷貝；toss 來自 GG.jiaobei.toss 或 fromResult。
-  function checkToss(t) {
-    if (!t || typeof t !== 'object') throw new Error('缺少擲筊結果');
-    GG.jiaobei.info(t.result);
-    let pieces = null;
-    if (t.pieces != null) {
-      if (GG.jiaobei.resultOf(t.pieces) !== t.result) throw new Error('筊杯兩片的面與結果不符');
-      pieces = t.pieces.slice();
-    }
-    return { result: t.result, pieces };
-  }
   const isoNow = now => now === undefined ? new Date().toISOString() : now;
   function process() {
     const draws = [];
@@ -60,7 +49,7 @@
       confirm(toss, now) {
         if (revealed !== null) throw new Error('已揭曉籤詩，不可再確認');
         if (!draws.length || last().confirm !== null) throw new Error('請先抽籤再擲筊確認');
-        const t = checkToss(toss);
+        const t = GG.jiaobei.check(toss);
         const d = last();
         d.confirm = { at: isoNow(now), result: t.result, pieces: t.pieces };
         if (t.result === 'sheng') revealed = d.number;
@@ -71,5 +60,5 @@
     };
     return Object.freeze(api);
   }
-  GG.qian = { COUNT, find, snapshot, drawNumber, process, checkToss };
+  GG.qian = { COUNT, find, snapshot, drawNumber, process };
 })();

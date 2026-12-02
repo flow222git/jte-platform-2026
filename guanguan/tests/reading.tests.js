@@ -201,6 +201,15 @@ T.suite('reading', async () => {
     ['', 'not-a-date', undefined, null, 12345, '2026-13-45T99:00:00Z'].forEach(v => { const i = jbase(); i.castAt = v; T.throws(() => GG.reading.createJiaobei(i), 'castAt ' + v); });
     ['', '   ', undefined, null, 8].forEach(v => { const i = jbase(); i.timezone = v; T.throws(() => GG.reading.createJiaobei(i), 'timezone ' + v); });
   });
+  await T.check('createJiaobei:timePrecision 只接受 exact 或 approx，沒給預設 exact', () => {
+    const a = jbase(); T.eq(GG.reading.createJiaobei(a).timePrecision, 'exact');
+    const b = jbase(); b.timePrecision = 'approx'; T.eq(GG.reading.createJiaobei(b).timePrecision, 'approx');
+    ['rough', '', null, 1].forEach(v => { const i = jbase(); i.timePrecision = v; T.throws(() => GG.reading.createJiaobei(i), 'timePrecision ' + v); });
+  });
+  await T.check('checkTime:非 ISO 字串（如 2026）會被拒絕，帶偏移的 ISO 接受', () => {
+    ['2026', '2026-12-01', '2026-12-01 03:05:00', '2026-12-01T03:05', 'Dec 1 2026'].forEach(v => { const i = jbase(); i.castAt = v; T.throws(() => GG.reading.createJiaobei(i), 'castAt ' + v); });
+    ['2026-12-01T03:05:00Z', '2026-12-01T11:05:00+08:00', '2026-12-01T03:05:00.123Z'].forEach(v => { const i = jbase(); i.castAt = v; T.eq(GG.reading.createJiaobei(i).castAt, v); });
+  });
   // 求籤紀錄
   const fr = GG.jiaobei.fromResult;
   const onlineDraws = () => {
@@ -261,6 +270,11 @@ T.suite('reading', async () => {
     T.eq(r.timePrecision, 'approx');
     ['', '   ', undefined, null, 'x'.repeat(401)].forEach(v => { const x = tbase(); x.qian.matches = false; x.qian.userText = v; T.throws(() => GG.reading.createQian(x), 'userText ' + String(v).length); });
     const ok = tbase(); ok.qian.matches = false; ok.qian.userText = '籤'.repeat(400); T.eq(GG.reading.createQian(ok).slip.userText.length, 400);
+  });
+  await T.check('createQian:timePrecision 只接受 exact 或 approx，沒給預設 exact', () => {
+    const a = tbase(); T.eq(GG.reading.createQian(a).timePrecision, 'exact');
+    const b = qbase(); b.timePrecision = 'approx'; T.eq(GG.reading.createQian(b).timePrecision, 'approx');
+    ['rough', '', null, 1].forEach(v => { const i = tbase(); i.timePrecision = v; T.throws(() => GG.reading.createQian(i), 'timePrecision ' + v); });
   });
   await T.check('createQian 實體其他籤系：tradition、version、slipId 皆 null，user', () => {
     const i = tbase(); i.qian = { mode: 'temple', tradition: null, matches: null, userText: '其他廟的籤詩' };

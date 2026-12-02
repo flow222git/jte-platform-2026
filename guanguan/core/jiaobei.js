@@ -32,5 +32,16 @@
     if (!x) throw new Error('擲筊結果只能是 sheng、xiao 或 yin');
     return x;
   }
-  GG.jiaobei = { FACES, toss, fromResult, info, resultOf };
+  // 驗證擲筊結果並拷貝；toss 來自 toss 或 fromResult。有兩片時，面與結果必須一致。
+  function check(t) {
+    if (!t || typeof t !== 'object') throw new Error('缺少擲筊結果');
+    info(t.result);
+    let pieces = null;
+    if (t.pieces != null) {
+      if (resultOf(t.pieces) !== t.result) throw new Error('筊杯兩片的面與結果不符');
+      pieces = t.pieces.slice();
+    }
+    return { result: t.result, pieces };
+  }
+  GG.jiaobei = { FACES, toss, fromResult, info, resultOf, check };
 })();

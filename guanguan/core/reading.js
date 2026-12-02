@@ -136,8 +136,15 @@
   // 擲筊紀錄。一問一筊，不重擲；沒有卦，所以不寫 primaryHex 等卦欄位（讀紀錄的程式依 GG.methods.methodOf 分流）。
   // toss 來自 GG.jiaobei.toss（線上，帶兩片的面）或 GG.jiaobei.fromResult（實體筊杯，pieces 為 null）。
   // 擲筊與求籤共用：castAt 必須是可解析的 ISO 時間字串，timezone 必須是非空字串。
+  const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+  // 擲筊與求籤的時間精度只有 exact 與 approx，沒給就是 exact。
+  function precisionOf(v) {
+    if (v === undefined) return 'exact';
+    if (v !== 'exact' && v !== 'approx') throw new Error('timePrecision 只能是 exact 或 approx');
+    return v;
+  }
   function checkTime(castAt, timezone) {
-    if (typeof castAt !== 'string' || !castAt || Number.isNaN(Date.parse(castAt))) throw new Error('castAt 必須是可解析的 ISO 時間字串');
+    if (typeof castAt !== 'string' || !ISO_RE.test(castAt) || Number.isNaN(Date.parse(castAt))) throw new Error('castAt 必須是可解析的 ISO 時間字串');
     if (typeof timezone !== 'string' || !timezone.trim()) throw new Error('timezone 必須是非空字串');
   }
   function createJiaobei(input) {
@@ -145,14 +152,7 @@
     if (!question) throw new Error('請先寫下要問的事');
     if (input.castMethod !== 'crypto' && input.castMethod !== 'manual') throw new Error('castMethod 只能是 crypto 或 manual');
     checkTime(input.castAt, input.timezone);
-    const t = input.toss;
-    if (!t || typeof t !== 'object') throw new Error('缺少擲筊結果');
-    GG.jiaobei.info(t.result);
-    let pieces = null;
-    if (t.pieces != null) {
-      if (GG.jiaobei.resultOf(t.pieces) !== t.result) throw new Error('筊杯兩片的面與結果不符');
-      pieces = t.pieces.slice();
-    }
+    const t = GG.jiaobei.check(input.toss);
     const r = {
       id: input.id || newId(),
       schema: 1,
@@ -161,9 +161,9 @@
       askedAt: input.askedAt,
       castAt: input.castAt,
       timezone: input.timezone,
-      timePrecision: input.timePrecision || 'exact',
+      timePrecision: precisionOf(input.timePrecision),
       castMethod: input.castMethod,
-      jiaobei: { result: t.result, pieces },
+      jiaobei: { result: t.result, pieces: t.pieces },
       riskFlags: GG.risk.flags(question),
       watch: {},
       followups: [],
@@ -198,7 +198,7 @@
     const draws = q.draws.map((d, i) => {
       if (!d || typeof d !== 'object') throw new Error('抽籤紀錄格式錯誤');
       if (!d.confirm) throw new Error('第 ' + (i + 1) + ' 支籤還沒擲筊確認');
-      const t = GG.qian.checkToss(d.confirm);
+      const t = GG.jiaobei.check(d.confirm);
       const last = i === q.draws.length - 1;
       if (last && t.result !== 'sheng') throw new Error('最後一支籤必須是聖筊');
       if (!last && t.result === 'sheng') throw new Error('聖筊即揭曉，之後不可再抽');
@@ -249,7 +249,7 @@
       askedAt: input.askedAt,
       castAt: input.castAt,
       timezone: input.timezone,
-      timePrecision: input.timePrecision || 'exact',
+      timePrecision: precisionOf(input.timePrecision),
       castMethod,
       slip,
       riskFlags: GG.risk.flags(question),
