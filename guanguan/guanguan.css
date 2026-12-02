@@ -316,6 +316,7 @@ details.rules p{margin-top:6px}
 /* 裝飾圖案（使用者提供，webp）：只做記號，alt 空、不讀出；顯示大小只在這裡設定 */
 .ic{display:block;height:auto;max-width:100%}
 .ic-eye{width:72px;margin:8px auto -12px}
+.ic-logo{width:220px;margin:4px auto 0}
 .ic-moon{width:96px;margin:0 auto -6px}
 /* 畫面標頭（擲筊、分蓍、籤詩、合參、紀錄）：置中 56px */
 .ic-head{width:56px;margin:0 auto -6px}
