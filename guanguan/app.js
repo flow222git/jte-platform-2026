@@ -72,6 +72,8 @@
   // 換畫面：內文進 #app，主按鈕進固定在底部的 #bar（沒有就收起）。
   function render(html, barHTML) {
     view++;
+    // 首頁有大 logo，品牌列只在其他畫面出現（showHome 會再加回 is-home）。
+    document.body.classList.remove('is-home');
     // 拍照辨識的預覽網址與照片只活在實體籤畫面；換畫面就收掉。
     if (GG.uiPhoto) GG.uiPhoto.release();
     $app.innerHTML = `<div class="step">${html}</div>`;
@@ -116,6 +118,7 @@
       <button type="button" class="entry" id="enter">${iconHTML('qianCoins', 'ic-entry')}<div class="entry-title">${esc(E.title)}</div><div class="entry-sub">${esc(E.sub)}</div>
         <p class="entry-desc">${esc(E.desc)}</p><span class="entry-go">進入 →</span></button>
       <button type="button" class="hist-entry-link" id="hist">${iconHTML('journal', 'ic-btn')}我的問事紀錄 →</button>`);
+    document.body.classList.add('is-home');
     by('enter').onclick = () => showAsk();
     by('hist').onclick = showHistory;
     bindResume();
