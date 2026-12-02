@@ -8,6 +8,7 @@
 - 子專案三 3a 設計（多法合參）：`docs/superpowers/specs/2026-12-02-guanguan-heshen-3a-design.md`
 - 子專案三 3b 設計（擲筊與六十甲子籤）：`docs/superpowers/specs/2026-12-02-guanguan-qian-3b-design.md`
 - 子專案三 3c 設計（拍照辨籤）：`docs/superpowers/specs/2026-12-02-guanguan-photo-3c-design.md`
+- 子專案三 3d 設計（多籤系與吉凶）：`docs/superpowers/specs/2026-12-02-guanguan-multi-3d-design.md`
 - 原典查證：`guanguan/docs/`（`text-verification.md`、`zhuxi-v1-verification.md`、`jieqi-verification.md`、`najia-verification.md`、`lunar-verification.md`、`meihua-verification.md`、`qian-verification.md`）
 - 需求檢查清單與審查結果：`guanguan/docs/requirements-checklist.md`
 
@@ -55,8 +56,15 @@
   - 照片只在記憶體，不保存、不寫入任何本機儲存；送出前重新編碼為 JPEG（長邊 1600px 內），藉此去掉 EXIF（含位置），送出前再驗一次。
   - AI 只照抄籤紙上的字；籤號、干支、詩句由前端與資料檔確定性比對，結果只預填表單，使用者確認後才建立紀錄，不會自動建檔。
   - 紀錄的 `slip.photo` 只存辨識稿與比對結果，不存照片，也不送 AI 解籤或合參。
-  - 旗標 `aiSlipPhoto` 現為 false，真模型驗收（只有合成籤紙圖）後才打開；多籤系留 3d。詳見 `docs/requirements-checklist.md` 的「3c」一節。
-- 沒有：納甲判讀（用神、旺衰、應期，2b）、其他籤系（觀音籤、關帝籤、64 首版本）、梅花字數起卦、登入、雲端。
+  - 旗標 `aiSlipPhoto` 已在真模型驗收（只有合成籤紙圖）後打開，v=3c1 上線。詳見 `docs/requirements-checklist.md` 的「3c」一節。
+- 3d 多籤系與籤紙吉凶（已完成，分支 `guanguan-multi`，待真模型驗收後上線，v=3d1）：
+  - 求籤可選兩套籤系：六十甲子籤（60 首）與關帝一百籤（`data/qian-guandi100.js`，100 首，宮位、籤題、詩四句、各來源等第）。方法清單仍是一個「求籤」，籤系與起卦方式並列；線上求籤、實體籤、拍照辨識、AI 解籤與一問一席合參都支援兩套。
+  - 關帝一百籤底本台灣好廟網、獨立對校流年知否，status verified 63、disputed 37；覓光與底本同源，查過但不作為 verified 依據。各來源等第照原樣並列並標出處，不擇一、不換算。對校結果見 `docs/qian-verification.md`。
+  - 籤紙吉凶：實體籤多兩個選填欄「籤紙上的吉凶」與「事項判語」，照手上的籤紙寫，存在紀錄 `slip.paper`，判讀頁標「籤紙所印」。資料檔不自編等第；六十甲子籤的等第只靠籤紙照抄。
+  - 拍照辨識改為照抄 12 個欄位（多了等第、事項判語、宮位、籤題），兩套籤系一起比對，辨識到的等第與判語預填進籤紙兩欄，使用者可改。
+  - AI 解籤與合參可依詩意、籤紙等第與事項判語、所問之事談吉凶，不給機率數字，不冒充神明或天意（Worker PR #177 已部署）。
+  - 觀觀不套用「鏡子非算命」（屬玄學）：首頁開場與各判讀頁的「不是預言」「不是必然結果」類免責句已改寫，見 `docs/requirements-checklist.md` 的「3d」一節。
+- 沒有：納甲判讀（用神、旺衰、應期，2b）、其他籤系（觀音籤後補、64 首版本）、六十甲子籤等第資料庫、梅花字數起卦、登入、雲端。
 - 查證狀態：
   - 經文原文：對照 ctext 與維基文庫兩個來源，23 卦 `verified`、41 卦 `disputed`。`disputed` 畫面上顯示為「來源有異文」，多半是異體字，詳見查證報告。
   - 勘誤：隨卦上爻爻題依兩個來源改為「上六」，寫在 `data/corrections.json`，產生資料時套用並記在該卦 `corrections`。`ven-i/` 沒改，原站仍顯示「上九」，另案處理。

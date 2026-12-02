@@ -1,7 +1,7 @@
 # 觀觀 子專案三 3d：多籤系（關帝一百籤）與吉凶 設計文件
 
 - 日期：2026-12-02
-- 狀態：設計待使用者審閱
+- 狀態：已實作（分支 guanguan-multi），待真模型驗收後上線
 - 上位文件：`guanguan/guanguan-spec.html` 第 07 章；3b `2026-12-02-guanguan-qian-3b-design.md`；3c `2026-12-02-guanguan-photo-3c-design.md`
 - 分支：`guanguan-multi`（從 main fb55823 切出，3c 已上線 v=3c1）
 - 決定紀錄：使用者 2026-12-02 定案（見 §1）
@@ -87,7 +87,7 @@ slip.paper: {
 
 ## 7. 控制字元
 
-- 所有送 AI 與辨識稿的字串，在既有拒收集合 `[\u0000-\u001F\u007F\u0085  ]` 外，再拒收 bidi 控制字元 `‪-‮⁦-⁩`；前端與 Worker canonical 同步。
+- 所有送 AI 與辨識稿的字串，在既有拒收集合 `[\u0000-\u001F\u007F\u0085\u2028\u2029]` 外，再拒收 bidi 控制字元 `\u202A-\u202E\u2066-\u2069`；前端與 Worker canonical 同步。
 
 ## 8. 誠實邊界與文案（D4、D5）
 
