@@ -86,6 +86,11 @@
 
   // 問事：問題、擲錢方式；時間精度與觀察登記收在次要展開區。prev 用於從靜心頁返回修改。
   function showAsk(prev) {
+    if (!castReady()) {
+      render(`${backLink()}${head('卜易 · 問事', '想問什麼事？', '')}<div class="notice warn">頁面檔案版本不一致，請重新整理後再起卦。</div>`, '');
+      by('back').onclick = showHome;
+      return;
+    }
     const p = prev || {};
     const w = p.watch || {};
     const zi = ZI_LABEL[p.ziRule] ? p.ziRule : loadSettings().ziRule;
@@ -123,9 +128,12 @@
           <select id="ip"><option value="approx">大約</option><option value="exact" ${p.intentPrecision === 'exact' ? 'selected' : ''}>精確</option></select></label>
         <p class="fine">只記錄下來，不參與排盤。</p>
         <p class="fine warn-text" id="itmsg" role="status"></p>
+        <div id="tfields">
         <label class="field"><span>起卦時間</span><input id="t" type="datetime-local" value="${esc(p.castAtInput || toLocalInput(new Date()))}"></label>
         <label class="field inline"><span>時間精度</span>
           <select id="p"><option value="exact">精確</option><option value="approx" ${p.timePrecision === 'approx' ? 'selected' : ''}>大約</option></select></label>
+        </div>
+        <p class="fine" id="tlock" hidden>梅花易數的起卦時間固定為按下起卦的那一刻，不能自行修改。</p>
         <label class="field inline"><span>子時換日</span>
           <select id="zi">${Object.keys(ZI_LABEL).map(k => `<option value="${k}" ${zi === k ? 'selected' : ''}>${ZI_OPTION[k]}</option>`).join('')}</select></label>
         <p class="fine" id="zimsg" role="status">目前設定：${esc(ZI_LABEL[zi])}。這是本機設定，之後起卦都照這個排盤。</p>
@@ -142,6 +150,8 @@
       by('pmgood').textContent = mm && mm.goodFor.length ? mm.goodFor[0] : '';
       by('ly').hidden = m !== 'liuyao';
       by('mh').hidden = m !== 'meihua';
+      by('tfields').hidden = m === 'meihua';
+      by('tlock').hidden = m !== 'meihua';
       by('mset').hidden = picked('tool') !== 'coins';
       by('odds').hidden = picked('tool') !== 'yarrow';
       const numbers = picked('mhm') === 'numbers';
@@ -160,12 +170,13 @@
     let timeEdited = !!p.timeEdited;
     // 起心動念晚於起卦時間時只提醒，不擋。
     const checkIntent = () => {
-      const it = by('it').value, t = timeEdited && by('t').value ? by('t').value : toLocalInput(new Date());
+      const it = by('it').value, t = timeEdited && picked('pm') !== 'meihua' && by('t').value ? by('t').value : toLocalInput(new Date());
       by('itmsg').textContent = it && it > t ? '掛在心上的時間晚於起卦時間，請確認是否填錯（不影響起卦）。' : '';
     };
     by('t').addEventListener('input', () => { timeEdited = true; checkIntent(); });
     by('it').addEventListener('input', checkIntent);
     checkIntent();
+    $app.querySelectorAll('input[name="pm"]').forEach(x => x.addEventListener('change', checkIntent));
     by('zi').addEventListener('change', () => {
       const ok = saveSettings(Object.assign(loadSettings(), { ziRule: by('zi').value }));
       by('zimsg').textContent = '目前設定：' + ZI_LABEL[by('zi').value] + '。' + (ok ? '這是本機設定，之後起卦都照這個排盤。' : '這個瀏覽器無法保存設定，只用在這次起卦。');
@@ -210,7 +221,7 @@
     const how = meihua
       ? (draft.mhMethod === 'numbers'
         ? `你寫下的數字：${draft.numbers.join('、')}。按下起卦後，以這兩個數與起卦的時辰起出本卦、互卦與變卦。`
-        : (draft.timeEdited && draft.castAtInput ? '以你填的起卦時間 ' + fmt(draft.castAtInput) + ' 的' : '按下起卦的那一刻就是起卦時間，以當下的') + '農曆年、月、日與時辰起出本卦、互卦與變卦。')
+        : '按下起卦的那一刻就是起卦時間，以當下的農曆年、月、日與時辰起出本卦、互卦與變卦。')
       : yarrow ? '接下來分六次蓍草，每一爻按一次「分二」，三變得一爻，由下往上排成一卦。分出的結果不重分。'
         : (manual ? '準備好三枚銅錢。每一爻擲一次，再照實點出三枚的正反面。' : '接下來擲六次，每次三枚古錢，由下往上排成一卦。') + '擲出的結果不重擲。';
     const eyebrow = meihua ? '梅花易數 · 靜心' : '卜易 · 靜心';
@@ -229,8 +240,10 @@
   function castMeihua() {
     let r;
     try {
-      const castAt = draft.timeEdited && draft.castAtInput ? new Date(draft.castAtInput).toISOString() : new Date().toISOString();
+      // 梅花的卦由起卦當下的時間決定，鎖定按下的那一刻，不接受問事頁改過的時間。
+      const castAt = new Date().toISOString();
       r = GG.reading.createMeihua(Object.assign(recordBase(castAt), {
+        timePrecision: 'exact',
         meihuaInput: draft.mhMethod === 'numbers' ? { method: 'numbers', numbers: draft.numbers } : { method: 'time' }
       }));
     } catch (e) {
@@ -255,6 +268,7 @@
     render(`${backLink()}${head(`卜易 · 分蓍（${n}/6）`, done ? '六爻已成' : `分第 ${n + 1} 爻`, hint)}
       ${UI.stackHTML(values, { slots: true })}
       <div class="ys-wrap">${n ? `<p class="ys-cap">第 ${n} 爻的三變</p>` : ''}${UI.yarrowHTML(last, !!fresh)}<div class="coin-result" id="result" role="status">${esc(result)}</div></div>
+      <p class="fine">${esc(GG.YARROW_ODDS_LINE)}</p>
       <details class="rules"><summary>大衍筮法規則</summary><p class="fine">${esc(GG.YARROW_NOTE)}</p><p class="fine">${esc(GG.CAST_ODDS_NOTE)}</p></details>`,
     `<button type="button" class="btn btn-primary" id="toss">${done ? '看卦象' : '分二'}</button>`);
     if (n && fresh) $app.querySelectorAll('.yao-stack .yao')[6 - n].classList.add('fresh');
@@ -428,7 +442,7 @@
   // castAt 在曆法表支援範圍內才可能補排成功；超出範圍時補排只會得到同樣的錯誤。
   const modulesReady = () => !!(GG.cal && GG.najia && GG.reading && GG.reading.najiaSnapshot);
   // 起卦頁需要的 3a 模組（蓍草、梅花、方法註冊表）。
-  const castReady = () => modulesReady() && !!(GG.methods && GG.yarrow && GG.meihua && GG.MEIHUA && GG.reading.createMeihua && GG.MEIHUA_NOTES);
+  const castReady = () => modulesReady() && !!(GG.methods && GG.yarrow && GG.meihua && GG.MEIHUA && GG.reading.createMeihua && GG.MEIHUA_NOTES && GG.METHODS && GG.CAST_ODDS_NOTE && GG.YARROW_ODDS_LINE);
   // 排盤與存檔的錯誤轉成給使用者看的說明；原始訊息只留在紀錄 JSON 裡。
   function najiaErrText(e) {
     const s = String(e || '');

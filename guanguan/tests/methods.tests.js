@@ -25,6 +25,11 @@ T.suite('methods', async () => {
     T.ok(/1\/16/.test(GG.CAST_ODDS_NOTE) && /3\/16/.test(GG.CAST_ODDS_NOTE) && /1\/8/.test(GG.CAST_ODDS_NOTE) && /3\/8/.test(GG.CAST_ODDS_NOTE));
   });
 
+  await T.check('梅花時間說明：起卦時間鎖定按下當下；蓍草有一行機率對照', () => {
+    T.ok(!/改了起卦時間|改過的時間/.test(GG.MEIHUA_NOTES.time) && /按下起卦的那一刻/.test(GG.MEIHUA_NOTES.time));
+    T.ok(/1\/16/.test(GG.YARROW_ODDS_LINE) && /1\/8/.test(GG.YARROW_ODDS_LINE) && !/靈驗|準確/.test(GG.YARROW_ODDS_LINE));
+  });
+
   await T.check('文案不講靈驗', () => {
     const all = GG.METHODS.flatMap(m => m.goodFor).concat([GG.METHODS_NOTE, GG.CAST_ODDS_NOTE]).join('');
     T.ok(!/靈驗|準確|必然|一定會/.test(all));
