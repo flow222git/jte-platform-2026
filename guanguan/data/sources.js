@@ -244,6 +244,47 @@
       excerpt: '',
       rights: '',
       verifiedAt: null
+    },
+    // ---- 關帝一百籤（qian-guandi100）對校來源，3d Task 3，取得日期皆為 2026-12-02 ----
+    {
+      id: 'temple01-guandi100',
+      title: '台灣好廟網〈關帝靈籤〉一百籤逐籤頁（底本）',
+      edition: '網站逐籤頁 100 頁（索引頁 https://qiangua.temple01.com/qianshi.php?t=fs100 ）。每頁列宮位、等第、籤題、詩四句。2026-12-02 逐頁抓原始 HTML 以程式抽取。注意：第 14 籤宮位誤植為「乙下」、第 46 籤誤植為「戈己」（索引頁與逐籤頁皆同）',
+      locator: 'https://qiangua.temple01.com/qianshi.php?t=fs100&s=N（N＝1–100，一籤一頁；籤號、籤題、宮位、等第在頁首籤詩框，詩四句在同框與「籤詩」段，兩處一致）',
+      url: 'https://qiangua.temple01.com/qianshi.php?t=fs100',
+      excerpt: '甲甲　大吉　漢高祖入關；巍巍獨步向雲間／玉殿千官第一班／富貴榮華天付汝／福如東海壽如山（第一籤，取得日期 2026-12-02）',
+      rights: '籤詩為民間流傳公版文本；網站解說受著作權保護，本專案不取',
+      verifiedAt: '2026-12-02'
+    },
+    {
+      id: 'mikuang-guandi100',
+      title: '覓光〈關聖帝君一百籤〉單頁',
+      edition: '個人網站單頁收一百首，只有詩四句，無宮位、等第欄位與籤題。注意：「第 N 籤」小標題錯位一首（第一首與第二首都標第一籤，其後各首標號比實際少一），本專案一律以詩句內容對應籤號；與底本同源（含相同誤字，如第 13 籤「萬上頭上」、第 52 籤「寂廖」），不作為 verified 依據；仍列在 checkedAgainst 供查',
+      locator: 'https://temple-in-taiwan.com/guansheng-100（全頁）',
+      url: 'https://temple-in-taiwan.com/guansheng-100',
+      excerpt: '巍巍獨步向雲間、玉殿千官第一班、富貴榮華天付汝、福如東海壽如山。（第一首，取得日期 2026-12-02）',
+      rights: '籤詩為民間流傳公版文本；網站解說受著作權保護，本專案不取',
+      verifiedAt: '2026-12-02'
+    },
+    {
+      id: 'goodfate-guandi100',
+      title: '流年知否〈關帝靈籤〉一百籤',
+      edition: '總覽頁列籤號、等第、首句；逐籤頁列等第與詩四句，無宮位，標題只寫「關帝靈籤第 N 籤」。字形多見簡轉繁痕跡（如裡、隻、複、曆），比對時以字形對照表視為同字（見 qian-verification.md）。2026-12-02 逐頁抓原始 HTML 以程式抽取；本籤系唯一獨立對校來源',
+      locator: 'https://goodfate.tw/oracle/guansheng/N（N＝1–100，一籤一頁；等第在頁首標題括號內，詩四句在「籤詩原文」框，原始 HTML 即有，非前端渲染；總覽 https://goodfate.tw/oracle/poems/guandi-100 ）',
+      url: 'https://goodfate.tw/oracle/poems/guandi-100',
+      excerpt: '上上；巍巍獨步向雲間，玉殿千官第一班；富貴榮華天付汝，福如東海壽如山。（第一籤，取得日期 2026-12-02）',
+      rights: '籤詩為民間流傳公版文本；網站解說受著作權保護，本專案不取',
+      verifiedAt: '2026-12-02'
+    },
+    {
+      id: 'k366-guandi100',
+      title: 'k366〈关帝灵签〉逐籤頁（簡體字，第三來源）',
+      edition: '簡體字網站逐籤頁，列干支宮位、等第、典故與詩句。只用於個別疑點：第 14、46 籤宮位與第 50 籤第二句（1–50 只讀這三頁）。籤題寫法與底本不同（第 50 籤作「牛宏不听射牛」）',
+      locator: 'https://m.k366.com/qian/lqgd_14.htm、lqgd_46.htm、lqgd_50.htm',
+      url: 'https://m.k366.com/qian/lqgd_50.htm',
+      excerpt: '戊癸　上吉；人说今年胜旧年，也须步步要周旋；一家和气多生福，萋菲谗言莫听偏。（第 50 籤，取得日期 2026-12-02）',
+      rights: '籤詩為民間流傳公版文本；網站解說受著作權保護，本專案不取',
+      verifiedAt: '2026-12-02'
     }
   ];
 })();
