@@ -302,6 +302,12 @@ details.rules p{margin-top:6px}
 .qian-allusions ul,.qian-variants ul{margin:0;padding-left:18px;font-size:14px}
 .qian-allusions .fine{margin:0 0 4px}
 .qian-allusions .tag{margin-left:6px}
+/* 3d：籤紙所印（使用者照籤紙抄的吉凶與事項判語）與實體籤表單的籤紙兩欄 */
+.qian-paper{border-top:1px solid var(--line);margin-top:16px;padding-top:10px}
+.qian-paper h3{margin:0 0 6px}
+.qian-paper .tag{margin-left:0}
+.qian-paper ul{margin:0;padding-left:18px}
+.qian-paper .fine{margin:6px 0 0}
 .qt-version{border-left:2px solid var(--line);padding-left:12px}
 .qt-version .qian-line{font-size:16px}
 .times dt{flex:none;white-space:nowrap}

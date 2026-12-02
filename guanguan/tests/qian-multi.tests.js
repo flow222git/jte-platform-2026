@@ -232,4 +232,43 @@ T.suite('qianMulti', async () => {
     T.eq(Object.keys(f).length, 12); T.eq(f.tradition, null); T.deepEq(f.lines, ['別的籤一', '別的籤二']);
     T.eq(GG.methods.summary(oldOther()).methodName, GG.QIAN_TEXT.otherTraditionName);
   });
+
+  // ---- Task 6：依籤系的畫面文案（資料檔 GG.QIAN_TEXT）----
+  await T.check('QIAN_TEXT.of：關帝 disputed 只講詩句、六十甲子維持含五行方位；versionNote 與各籤系資料檔說明一致；沒列的鍵退回共用', () => {
+    const Q = GG.QIAN_TEXT;
+    T.eq(Q.of('guandi100', 'status').disputed, '詩句有異文，各本寫法不同');
+    T.eq(Q.of('60jiazi', 'status').disputed, '詩句或五行方位有異文，各本寫法不同');
+    T.eq(Q.of(null, 'status'), Q.status, '其他籤系用共用文案');
+    T.eq(Q.of('60jiazi', 'versionNote'), GG.QIAN.traditions[0].versions[0].note);
+    T.eq(Q.of('guandi100', 'versionNote'), GG.QIAN.traditions[1].versions[0].note);
+    ['verified', 'pending'].forEach(k => T.eq(Q.of('guandi100', 'status')[k], Q.status[k], k + ' 兩套相同'));
+    T.eq(Q.of('guandi100', 'confirmNote'), Q.confirmNote, '沒覆寫的鍵退回共用');
+    T.ok(Q.of('guandi100', 'calmOnline').indexOf('干支') < 0 && Q.of('guandi100', 'drawnHint').indexOf('干支') < 0, '關帝揭曉前沒有干支');
+    T.ok(!/不是預言|一面鏡子/.test(Q.frame + Q.of('guandi100', 'frame')), 'frame 不再用鏡子說法');
+    T.eq(Q.numberLabel(100), '籤號（1–100）'); T.eq(Q.numberInvalid(60), '籤號要是 1 到 60 的整數。');
+    T.eq(Q.slipTitle('關帝一百籤', 88, '壬辛'), '關帝一百籤 第 88 籤（壬辛）');
+    T.eq(Q.slipTitle('關帝一百籤', 88, null), '關帝一百籤 第 88 籤', '沒有括號內容就不加括號');
+    T.eq(Q.drawItem(1, 88, '', '陰筊'), '第 1 次：第 88 籤・陰筊');
+    T.eq(Q.drawItem(1, 33, '己巳', '陰筊'), '第 1 次：第 33 籤（己巳）・陰筊');
+    T.eq(Q.withTradition('求籤・線上求籤', '關帝一百籤'), '求籤・線上求籤・關帝一百籤');
+    T.eq(Q.paperHint, '照你手上的籤紙寫，沒有就留空。');
+    T.eq(Q.paperTag, '籤紙所印');
+    const one = GG.qian.find('guandi100', 'std-100', 1);
+    T.eq(one.grades.map(g => Q.gradeItem(Q.gradeSource[g.sourceId], g.text)).join(Q.gradeSep), '台灣好廟網：大吉；流年知否：上上');
+  });
+  await T.check('summary 對校狀態依籤系：關帝 disputed 用「詩句有異文」；六十甲子照舊', () => {
+    const dis = make(temple({ slipId: 99 }));
+    T.eq(GG.qian.find('guandi100', 'std-100', 99).status, 'disputed');
+    T.eq(GG.methods.summary(dis).core, '詩句有異文，各本寫法不同');
+    T.eq(GG.methods.summary(dis).anchor.title, '關帝一百籤 第 99 籤（癸壬）');
+    const ok = make(temple());
+    T.eq(GG.methods.summary(ok).core, GG.QIAN_TEXT.status.verified);
+  });
+  await T.check('首頁開場文案在資料檔：新句「來體驗看看科學的盡頭」，不再有「不是預言」「照見此刻的處境」', () => {
+    const E = GG.ENTRY_TEXT;
+    T.deepEq(E.intro[1], ['來體驗看看科學的盡頭，', '再決定你要怎麼走。']);
+    const all = E.intro.map(b => b.join('')).join('');
+    T.ok(all.indexOf('不是預言') < 0 && all.indexOf('照見此刻的處境') < 0 && all.indexOf('照見') < 0);
+    T.eq(E.motto, '觀己，觀勢，觀其變');
+  });
 });

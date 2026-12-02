@@ -12,6 +12,9 @@
     return STEMS[s] + BRANCHES[(s % 2) + 2 * ((n - 1) % 6)];
   }
 
+  // 依籤系取揭曉前可顯示的干支：只有六十甲子籤有（公式算出）；關帝一百籤的宮位要讀籤詩資料，揭曉前不顯示，回空字串。
+  const ganzhiFor = (traditionId, n) => (traditionId === '60jiazi' ? ganzhiOf(n) : '');
+
   // 一片筊杯（細線月牙）：flat＝平面朝上（留白）、round＝凸面朝上（填色）、其他＝還沒擲（虛線）。
   const SHAPE = 'M8 34 C 20 6, 60 6, 72 34 C 56 25, 24 25, 8 34 Z';
   function pieceSVG(face) {
@@ -37,5 +40,5 @@
     return ls.map((l, i) => `<p class="qian-line">${esc(l)}${i % 2 === 0 ? '，' : '。'}</p>`).join('');
   }
 
-  GG.uiQian = { ganzhiOf, pieceSVG, pieceHTML, piecesHTML, poemHTML, TRADITION: GG.qian.TRADITION, VERSION: GG.qian.VERSION };
+  GG.uiQian = { ganzhiOf, ganzhiFor, pieceSVG, pieceHTML, piecesHTML, poemHTML, TRADITION: GG.qian.TRADITION, VERSION: GG.qian.VERSION };
 })();

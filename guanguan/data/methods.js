@@ -33,7 +33,7 @@
     {
       id: 'qian', name: '求籤', family: '籤詩', icon: 'qianSlip',
       goodFor: [
-        '以一首四句籤詩看一件事的處境；抽到後擲得一個聖筊才揭曉。',
+        '以一首四句籤詩看一件事的處境，可選六十甲子籤或關帝一百籤兩套籤系；線上抽到後擲得一個聖筊才揭曉。',
         '詩文照錄並標出對校狀態；吉凶看籤紙所印與 AI 解籤。'
       ],
       castOptions: [{ id: 'online', name: '線上求籤' }, { id: 'temple', name: '實體籤（手動輸入）' }],
@@ -41,7 +41,7 @@
     }
   ];
 
-  GG.METHODS_NOTE = '目前有六爻、梅花易數、擲筊與六十甲子籤四種方法，同一件事換一種方法來看，只是多一個角度，不代表哪個比較準；這個建議偏示範性質，往後會依研究再調整。';
+  GG.METHODS_NOTE = '目前有六爻、梅花易數、擲筊與求籤（六十甲子籤或關帝一百籤）四種方法，同一件事換一種方法來看，只是多一個角度，不代表哪個比較準；這個建議偏示範性質，往後會依研究再調整。';
 
   // 求籤與實體籤畫面的文案。前三段為參考值原文（constraints.md），versionNote 與 GG.QIAN 版本說明相同（測試核對）。
   // status 是籤詩查證狀態的說法，只講對校結果，不講吉凶。
@@ -68,8 +68,12 @@
     // 典故區說明：多數典故標題只見底本一處（pending），逐條另掛「待查證」。
     allusionsNote: '典故標題多數只見底本一處，尚未對校；只見一處的標「待查證」。',
     slipNo: n => '第 ' + n + ' 籤',
-    slipTitle: (name, n, ganzhi) => name + ' 第 ' + n + ' 籤（' + ganzhi + '）',
-    templeVersion: (n, ganzhi) => '本工具版本：第 ' + n + ' 籤（' + ganzhi + '）',
+    // 標題括號依籤系：六十甲子籤放干支、關帝一百籤放宮位（mark）；沒有就不加括號。
+    slipTitle: (name, n, mark) => name + ' 第 ' + n + ' 籤' + (mark ? '（' + mark + '）' : ''),
+    // 實體籤對照本工具版本：關帝一百籤另附籤題（title）。
+    templeVersion: (n, mark, title) => '本工具版本：第 ' + n + ' 籤' + (mark ? '（' + mark + '）' : '') + (title ? '・' + title : ''),
+    // 方法與起卦方式之後補上籤系名稱（紀錄列、判讀頁時間列、開席頁計畫）：例「求籤・線上求籤・關帝一百籤」。
+    withTradition: (label, name) => label + '・' + name,
     drawCount: n => (n === 1 ? '抽 1 次即得聖筊' : '抽了 ' + n + ' 次才得聖筊'),
     // 席中含擲筊或籤、但 AI 服務尚未支援（CONFIG.aiNewMethods 不為 true）時，AI 合參的說明。
     synthesisPending: '這一席含擲筊或籤詩，AI 合參待服務更新後開放。',
@@ -86,14 +90,31 @@
     notShengHint: '照傳統重抽一支。這次抽到的籤號與擲筊結果都會照實記下。',
     confirmPrompt: '按下方按鈕擲筊確認',
     drawsTitle: '抽籤經過',
-    frame: '以下照錄籤詩原文、五行方位與典故人物標題，不附白話解說與吉凶等第；籤詩是一面鏡子，不是預言。',
-    labels: { wuxing: '五行方位', status: '對校', draws: '抽籤', allusions: '典故人物', variants: '異文' },
+    frame: '以下照錄籤詩原文、五行方位與典故人物標題，不附白話解說；本工具不另編吉凶等第。',
+    labels: { wuxing: '五行方位', status: '對校', draws: '抽籤', allusions: '典故人物', variants: '異文', palace: '宮位', title: '籤題', grades: '各來源等第' },
+    // 關帝一百籤的各來源等第：一站一則「來源：等第」，以「；」相連，照原樣並列、不擇一、不換算。
+    // 來源簡稱只在這裡；沒列的來源退回 GG.SOURCES 的 title。
+    gradeSource: { 'temple01-guandi100': '台灣好廟網', 'goodfate-guandi100': '流年知否' },
+    gradeItem: (source, text) => source + '：' + text,
+    gradeSep: '；',
+    gradesNote: '各來源印的等第寫法不同，照原樣並列，不擇一、不換算。',
+    // 籤紙所印（slip.paper，只在實體籤）：使用者照手上籤紙抄的吉凶與事項判語，畫面一律標「籤紙所印」。
+    paperTag: '籤紙所印',
+    paperGradeLabel: '籤紙上的吉凶',
+    paperMattersLabel: '事項判語',
+    paperHint: '照你手上的籤紙寫，沒有就留空。',
+    paperGradeField: '籤紙上的吉凶（選填，8 字內，例如：上上、中吉）',
+    paperMattersField: '事項判語（選填，一行一則，最多 15 則、每則 40 字內）',
+    paperGradeInvalid: '籤紙上的吉凶最多 8 字。',
+    paperMattersInvalid: '事項判語最多 15 則，每則 40 字內。',
+    paperNote: '這是你照籤紙抄錄的內容，本工具沒有比對，照原樣記下。',
     templeTitle: '記下你抽到的籤',
     templeHint: '選籤系、輸入籤號，再對照本工具的版本；求籤時間可以補錄。',
     traditionLegend: '籤系',
     otherTradition: '其他或不確定',
-    numberLabel: '籤號（1–60）',
-    numberInvalid: '籤號要是 1 到 60 的整數。',
+    // 籤號範圍隨籤系首數（六十甲子籤 60、關帝一百籤 100）。
+    numberLabel: n => '籤號（1–' + n + '）',
+    numberInvalid: n => '籤號要是 1 到 ' + n + ' 的整數。',
     matchYes: '一致',
     matchNo: '不一致',
     matchNone: '請選擇與你手上的籤詩是否一致。',
@@ -114,7 +135,8 @@
     aiRedo: '再解一次',
     slipEyebrow: '籤詩',
     drawNth: n => '第 ' + n + ' 次抽籤',
-    drawItem: (i, number, ganzhi, result) => '第 ' + i + ' 次：第 ' + number + ' 籤（' + ganzhi + '）・' + result,
+    // ganzhi 為空字串（關帝一百籤揭曉前不顯示宮位）時不加括號。
+    drawItem: (i, number, ganzhi, result) => '第 ' + i + ' 次：第 ' + number + ' 籤' + (ganzhi ? '（' + ganzhi + '）' : '') + '・' + result,
     precision: { exact: '精確', approx: '大約' },
     // 揭曉前只用 typeof 確認籤詩資料檔在不在（不讀內容）；實體籤查版本時資料缺漏也要說清楚。
     dataMissing: '籤詩資料沒有載入，現在不能求籤；請重新整理頁面後再試。',
@@ -125,7 +147,27 @@
     seatDrawTotal: (total, before) => '這一席共抽籤 ' + total + ' 次' + (before ? '（含中途離開前的 ' + before + ' 次）' : '') + '。',
     cardUnconfirmed: '使用者提供原文・未確認',
     seatLeaveMsg: '這一占不會保存；已抽過的籤號會記進這一席。確定要離開嗎？',
-    templeLeaveMsg: '已填寫的籤號與原文不會保存。確定要離開嗎？'
+    templeLeaveMsg: '已填寫的籤號、原文與籤紙內容不會保存。確定要離開嗎？',
+    // ---- 以下為依籤系不同的文案（3d）：byTradition 只列與上面不同的鍵，畫面用 GG.QIAN_TEXT.of(籤系 id, 鍵) 取 ----
+    // 關帝一百籤揭曉前只看籤號（宮位要讀籤詩資料，揭曉前不讀）；disputed 只有詩句異文（沒有五行方位）。
+    // versionNote 與 GG.QIAN 該籤系版本說明相同（測試核對）。
+    byTradition: {
+      guandi100: {
+        calmOnline: '按「求籤」抽出一支籤，先只看到籤號；再擲筊確認，聖筊才揭曉籤詩，不是聖筊就重抽。看到詩之前的重抽會照實記下。',
+        drawnHint: '先只看籤號。擲一次筊確認：聖筊才揭曉籤詩。',
+        frame: '以下照錄籤詩原文、宮位、籤題與各來源印的等第，不附白話解說；本工具不另編等第。',
+        versionNote: '本工具採關帝一百籤（雷雨師一百籤）通行本；各廟籤詩、籤題與等第寫法可能略有差異，等第照各來源原樣列出。',
+        status: {
+          verified: '詩文已與對校來源逐字一致',
+          disputed: '詩句有異文，各本寫法不同',
+          pending: '詩文只見底本，尚未對校'
+        }
+      }
+    },
+    of: (tradition, key) => {
+      const o = GG.QIAN_TEXT.byTradition[tradition];
+      return o && Object.prototype.hasOwnProperty.call(o, key) ? o[key] : GG.QIAN_TEXT[key];
+    }
   };
 
   // 擲筊畫面（畫面一）的文案。結果名稱、筊面、意義與機率說明在 GG.JIAOBEI（data/jiaobei.js）。
@@ -274,9 +316,15 @@
   // 首頁唯一入口與問事頁（2026-12-02 合併單一卜卦與多法合參）。只勾一種方法時，問事頁不出現「席」「合參」字樣；
   // 勾兩種以上才說明開席。
   GG.ENTRY_TEXT = {
+    // 首頁開場（2026-12-02 使用者定案）：每段一個陣列、一行一個字串，畫面逐行換行。
+    motto: '觀己，觀勢，觀其變',
+    intro: [
+      ['心裡有一關過不去的時候，', '先停下來，靜心擲一卦，', '借古人的框架看看自己站在哪裡。'],
+      ['來體驗看看科學的盡頭，', '再決定你要怎麼走。']
+    ],
     title: '開始問事',
     sub: '寫下想問的事，選一種或幾種方法',
-    desc: '可用的方法：六爻（銅錢或蓍草）、梅花易數、擲筊、六十甲子籤。',
+    desc: '可用的方法：六爻（銅錢或蓍草）、梅花易數、擲筊、求籤（六十甲子籤或關帝一百籤）。',
     ask: {
       eyebrow: '問事',
       title: '想問什麼事？',

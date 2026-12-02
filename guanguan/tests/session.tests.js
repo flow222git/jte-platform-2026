@@ -129,6 +129,30 @@ T.suite('session', async () => {
     T.eq(cs.length, 11);
     cs.slice(4).forEach(x => T.ok(!('number' in x), '無效 number 要丟棄：' + JSON.stringify(x)));
   });
+  // ---- 3d Task 6：一問一席的籤系 ----
+  await T.check('create：求籤可帶籤系（60jiazi／guandi100）並由 next 帶出；不帶照舊（讀作六十甲子籤）；未知籤系或非求籤帶籤系丟錯', () => {
+    const plan = [{ id: 'qian', castOption: 'online', tradition: 'guandi100' }, { id: 'jiaobei', castOption: 'online' }];
+    const s = mkSession({ plannedMethods: plan });
+    T.deepEq(s.plannedMethods, plan);
+    T.deepEq(GG.session.next(s), { id: 'qian', castOption: 'online', tradition: 'guandi100' });
+    const s6 = mkSession({ plannedMethods: [{ id: 'qian', castOption: 'temple', tradition: '60jiazi' }] });
+    T.deepEq(GG.session.next(s6), { id: 'qian', castOption: 'temple', tradition: '60jiazi' });
+    T.deepEq(mkSession({ plannedMethods: [{ id: 'qian', castOption: 'temple' }] }).plannedMethods, [{ id: 'qian', castOption: 'temple' }], '不帶籤系照舊');
+    T.throws(() => mkSession({ plannedMethods: [{ id: 'qian', castOption: 'online', tradition: 'guanyin100' }] }), '未知籤系');
+    T.throws(() => mkSession({ plannedMethods: [{ id: 'qian', castOption: 'online', tradition: null }] }), 'null 籤系');
+    T.throws(() => mkSession({ plannedMethods: [{ id: 'jiaobei', castOption: 'online', tradition: '60jiazi' }] }), '擲筊沒有籤系');
+  });
+  await T.check('addCastStart 籤號範圍依該筆籤系首數：關帝 1–100 照存、101 丟棄；六十甲子與不帶籤系 61 丟棄；未知籤系丟棄號碼、仍記一筆', () => {
+    const { st } = mk();
+    const q = GG.session.create({ question: '測試：席內關帝求籤', timezone: 'Asia/Taipei', plannedMethods: [{ id: 'qian', castOption: 'online', tradition: 'guandi100' }] });
+    T.ok(st.add(q).ok);
+    const add = (number, tradition) => T.ok(st.addCastStart(q.id, Object.assign({ methodId: 'qian', at: 't', number }, tradition === undefined ? {} : { tradition })).ok);
+    add(88, 'guandi100'); add(100, 'guandi100'); add(101, 'guandi100'); add(61, '60jiazi'); add(61); add(60); add(7, 'guanyin100');
+    const cs = st.get(q.id).castStarts;
+    T.eq(cs.length, 7, '每次都記一筆');
+    T.deepEq(cs.map(x => x.number), [88, 100, undefined, undefined, undefined, 60, undefined]);
+    T.deepEq(cs[0], { methodId: 'qian', at: 't', number: 88 }, '紀錄形狀不變（不另存籤系）');
+  });
   await T.check('addSynthesis 不完整時拒絕、完整後只追加', () => {
     const { s: raw, st } = mk(); const s = mkSession(); st.add(s);
     st.attachReading(s.id, 'gg-1', 'liuyao');

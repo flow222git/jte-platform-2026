@@ -48,9 +48,10 @@
     const checked = Array.isArray(snap.checkedAgainst) ? snap.checkedAgainst : data ? data.checkedAgainst : [];
     return {
       methodName: name, castAt: r.castAt,
-      // 標題括號：六十甲子籤放干支；關帝一百籤沒有干支，放宮位（3d Task 5 暫定，畫面定稿見 Task 6）。
+      // 標題括號：六十甲子籤放干支；關帝一百籤沒有干支，放宮位（3d Task 6 定稿，與判讀頁標題一致）。
       anchor: { title: Q.slipTitle(t ? t.name : name, slip.slipId, snap.ganzhi != null ? snap.ganzhi : snap.palace), label: snap.lines[0], original: punctuate(snap.lines) },
-      core: (Q.status[snap.status] || snap.status) + (n ? '；' + Q.drawCount(n) : ''),
+      // 對校狀態文案依籤系（關帝一百籤沒有五行方位，disputed 只講詩句異文）。
+      core: (Q.of(slip.tradition, 'status')[snap.status] || snap.status) + (n ? '；' + Q.drawCount(n) : ''),
       sources: checked.slice()
     };
   }

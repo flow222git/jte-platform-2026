@@ -10,7 +10,10 @@
   }
   const copy = x => JSON.parse(JSON.stringify(x));
 
+  // 求籤的籤系（3d）：只收 GG.qian.traditions() 裡的 id。舊席沒有 tradition，讀作六十甲子籤。
+  const qianTraditionOk = t => !!(GG.qian && GG.qian.traditions && GG.qian.traditions().some(x => x.id === t));
   // 只接受 live 方法，且起卦方式必須是該方法的 castOptions 之一；不符就丟錯。
+  // 求籤可帶 tradition（'60jiazi'／'guandi100'），有帶才存；其他方法帶 tradition 丟錯。
   function checkPlanned(list) {
     if (!Array.isArray(list) || list.length < 1) throw new Error('席至少要選一種方法');
     const seen = [];
@@ -22,7 +25,13 @@
       if (seen.indexOf(id) >= 0) throw new Error('方法重複：' + id);
       if (!m.castOptions.some(o => o.id === p.castOption)) throw new Error('起卦方式不屬於' + m.name + '：' + p.castOption);
       seen.push(id);
-      return { id, castOption: p.castOption };
+      const out = { id, castOption: p.castOption };
+      if (p.tradition !== undefined) {
+        if (id !== 'qian') throw new Error(m.name + '沒有籤系');
+        if (!qianTraditionOk(p.tradition)) throw new Error('不認得的籤系：' + String(p.tradition));
+        out.tradition = p.tradition;
+      }
+      return out;
     });
   }
 
@@ -49,7 +58,10 @@
   function next(session) {
     const n = (session.readingIds || []).length;
     const p = session.plannedMethods[n];
-    return p ? { id: p.id, castOption: p.castOption } : null;
+    if (!p) return null;
+    const o = { id: p.id, castOption: p.castOption };
+    if (p.tradition !== undefined) o.tradition = p.tradition;
+    return o;
   }
 
   GG.session = { create, next };
