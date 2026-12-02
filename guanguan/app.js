@@ -579,7 +579,7 @@
   function seatOf(r) {
     if (!r.sessionId || !sessions) return null;
     const s = sessions.get(r.sessionId);
-    const k = s ? s.readingIds.indexOf(r.id) : -1;
+    const k = s && Array.isArray(s.readingIds) ? s.readingIds.indexOf(r.id) : -1;
     return k < 0 ? null : { s, k, next: GG.session.next(s) };
   }
   function seatStrip(r, seatError) {
@@ -855,7 +855,7 @@
     const rows = open.map(s => {
       const nx = GG.session.next(s);
       return `<li><button type="button" class="row resume-row" data-resume="${esc(s.id)}">
-        <span class="when">${esc(fmt(s.createdAt))}・多法合參・已占 ${s.readingIds.length}／${s.plannedMethods.length}</span>
+        <span class="when">${esc(fmt(s.createdAt))}・多法合參・已占 ${(s.readingIds || []).length}／${s.plannedMethods.length}</span>
         <span class="hq">${esc(s.question)}</span><span class="gua">繼續：${esc(methodName(nx.id))} →</span></button></li>`;
     }).join('');
     return `<section class="resume" aria-labelledby="rs-h"><h3 id="rs-h">${esc(H().resumeTitle)}</h3>
@@ -993,7 +993,7 @@
     const nx = GG.session.next(s);
     if (!nx) { showSession(id); return; }
     const T = H();
-    const n = s.readingIds.length + 1, total = s.plannedMethods.length;
+    const n = (s.readingIds || []).length + 1, total = s.plannedMethods.length;
     draft = {
       question: s.question, askedAt: new Date().toISOString(), timeEdited: false, castAtInput: '',
       timePrecision: 'exact', intentAtInput: '', intentPrecision: 'approx', ziRule: loadSettings().ziRule,
@@ -1011,7 +1011,7 @@
           <label><input type="radio" name="m" value="crypto" checked> 線上擲古錢</label>
           <label><input type="radio" name="m" value="manual"> 用實體銅錢自己擲</label></fieldset>
           <p class="fine">接下來擲六次，每次三枚，由下往上排成一卦。擲出的結果不重擲。</p>`;
-    const done = s.readingIds.map((rid, i) => planLabel(s.plannedMethods[i])).join('、');
+    const done = (s.readingIds || []).map((rid, i) => planLabel(s.plannedMethods[i])).join('、');
     const label = meihua ? (numbers ? '靜好了，起卦' : '靜好了，以此刻起卦') : yarrow ? '靜好了，開始分蓍' : '靜好了，開始擲錢';
     render(`${backLink()}${seatHTML()}${head('多法合參 · 靜心', '先靜下來，想著你的問題', T.turnHint)}
       <div class="buyi-q">你問：${esc(s.question)}</div>
@@ -1041,11 +1041,12 @@
     if (!s || !GG.HESHEN_TEXT) { showHistory(); return; }
     draft = null;
     const T = H();
-    const recs = s.readingIds.map(rid => store.get(rid));
+    const rids = Array.isArray(s.readingIds) ? s.readingIds : [];
+    const recs = rids.map(rid => store.get(rid));
     const complete = s.status === 'complete';
     const cards = s.plannedMethods.map((p, i) => {
       const title = `<h3><span class="hs-n">第 ${i + 1} 種</span>${esc(planLabel(p))}</h3>`;
-      const rid = s.readingIds[i], r = recs[i];
+      const rid = rids[i], r = recs[i];
       if (!rid) return `<article class="hs-card pending">${title}<p class="fine">還沒占。</p></article>`;
       if (!r) return `<article class="hs-card">${title}<p class="fine">${esc(T.missingReading)}</p></article>`;
       let sm;
@@ -1062,7 +1063,7 @@
     const nx = GG.session.next(s);
     render(`${backLink()}${head('多法合參 · 總結', complete ? '這一席的合參' : '這一席還沒占完', '')}
       <div class="buyi-q">你問：${esc(s.question)}</div>
-      <p class="fine">開席 ${esc(fmt(s.createdAt))}・${s.plannedMethods.length} 種方法・已占 ${s.readingIds.length}</p>
+      <p class="fine">開席 ${esc(fmt(s.createdAt))}・${s.plannedMethods.length} 種方法・已占 ${rids.length}</p>
       ${complete ? `<p class="frame-note">${esc(T.summaryFrame)}</p>` : `<div class="notice">${esc(T.summaryIncomplete)}</div>`}
       <div class="hs-cards">${cards}</div>
       ${riskHTML({ question: s.question })}
@@ -1142,7 +1143,7 @@
   function deleteSession(s, after) {
     const T = H();
     if (!confirm(T.deleteSession)) return;
-    const own = s.readingIds.filter(rid => { const r = store.get(rid); return r && r.sessionId === s.id; });
+    const own = (s.readingIds || []).filter(rid => { const r = store.get(rid); return r && r.sessionId === s.id; });
     const alsoReadings = own.length ? confirm(T.deleteSessionReadings(own.length)) : false;
     const res = sessions.remove(s.id);
     if (!res.ok) { alert('沒有刪除成功：' + storeErrText(res.error)); return; }
