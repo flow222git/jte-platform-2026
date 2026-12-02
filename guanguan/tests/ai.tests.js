@@ -573,7 +573,8 @@ T.suite('ai', async () => {
       return '抽籤次數不對。';
     }
     if (f.textSource === 'canonical') {
-      if (f.tradition === null || f.slipId === null || f.ganzhi === null) return '籤詩資料缺漏。';
+      if (f.tradition === null || f.version === null || f.slipId === null || f.ganzhi === null
+        || f.wuxingNote === null || f.status === null) return '籤詩資料缺漏。';
       if (f.ganzhi !== ganzhiOf(f.slipId)) return '籤號與干支不一致。';
     } else if (f.ganzhi !== null || f.wuxingNote !== null || f.status !== null) {
       return '自貼籤詩不應有干支、五行說明或查證狀態。';
@@ -931,7 +932,8 @@ T.suite('ai', async () => {
       p => { F(p).drawCount = null; }, p => { F(p).drawCount = '3'; },
       p => { F(p).lines[0] += '\n'; }, p => { F(p).allusions = ['典\n故']; }, p => { F(p).tradition = '籤\n系'; },
       p => { F(p).version = '版\n本'; }, p => { F(p).wuxingNote = '木\n火'; }, p => { F(p).lines[0] = '詩\u2028句'; },
-      p => { F(p).lines[0] = '詩\u0085句'; }, p => { F(p).allusions = ['典\u0085故']; }
+      p => { F(p).lines[0] = '詩\u0085句'; }, p => { F(p).allusions = ['典\u0085故']; },
+      p => { F(p).version = null; }, p => { F(p).wuxingNote = null; }, p => { F(p).status = null; }
     ];
     bad.forEach((f, i) => { const p = JSON.parse(base); f(p); T.ok(ggValidateQian(p) !== null, '第 ' + i + ' 種應被擋'); });
     T.eq(ggValidateQian(JSON.parse(base)), null);
