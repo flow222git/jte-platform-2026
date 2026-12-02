@@ -14,6 +14,8 @@
       try { await fn(); pass++; log('PASS ' + name); }
       catch (e) { fail++; log('FAIL ' + name + ' :: ' + (e && e.message || e)); }
     },
+    // 略過的項目:只記一行,不計入 pass 也不計入 fail
+    skip(name, reason) { log('SKIP ' + name + ' :: ' + reason); },
     eq(a, b, m) { if (a !== b) throw new Error((m || 'eq') + ' got[' + a + '] want[' + b + ']'); },
     deepEq(a, b, m) {
       const x = JSON.stringify(a), y = JSON.stringify(b);

@@ -62,7 +62,8 @@
     const movingInUpper = movingPos >= 4;
     const yong = movingInUpper ? upper : lower;
     const ti = movingInUpper ? lower : upper;
-    trace.push(step('ti-yong', { moving: movingPos, movingIn: movingInUpper ? 'upper' : 'lower' }, { ti, yong }));
+    const yongPosition = movingInUpper ? 'upper' : 'lower', tiPosition = movingInUpper ? 'lower' : 'upper';
+    trace.push(step('ti-yong', { moving: movingPos, movingIn: yongPosition }, { ti, yong, tiPosition, yongPosition }));
     const E = GG.MEIHUA, te = E.trigramElement[ti], ye = E.trigramElement[yong];
     let rel;
     if (te === ye) rel = 'bi-he';
@@ -75,7 +76,7 @@
     return {
       method, inputs, upper, lower, moving: movingPos,
       primaryHex: primary.number, mutualHex: mutual.number, changedHex: changed.number,
-      ti, yong, tiElement: te, yongElement: ye, relation: rel,
+      ti, yong, tiPosition, yongPosition, tiElement: te, yongElement: ye, relation: rel,
       lines, ruleSetVersion: RULESET, ruleTrace: trace
     };
   }
@@ -103,7 +104,7 @@
   function fromTime(utcMs, timeZone, ziRule) {
     const l = GG.cal.lunarDate(utcMs, timeZone, ziRule);
     const c = fromTimeParts({ yearBranch: l.yearBranch, lunarMonth: l.month, lunarDay: l.day, hourBranch: l.hourBranch, leap: l.leap });
-    c.inputs.utcMs = utcMs; c.inputs.timeZone = timeZone; c.inputs.ziRule = ziRule === undefined ? '23' : ziRule;
+    c.inputs.utcMs = utcMs; c.inputs.timeZone = timeZone; if (ziRule !== undefined) c.inputs.ziRule = ziRule; // 未指定時由 GG.cal.lunarDate 用自己的預設，這裡不重複寫死
     c.ruleTrace.unshift(
       step('year-lunar', { lunarYear: l.year }, { yearBranch: l.yearBranch }),
       step('lunar-month-day', { leap: l.leap }, { month: l.month, day: l.day, leapNote: l.leap ? '閏月沿用該月月數' : null })

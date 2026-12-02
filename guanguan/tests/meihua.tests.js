@@ -52,7 +52,7 @@ T.suite('meihua', async () => {
   });
 
   for (const ex of A.filter(x => x.input.method === 'text')) {
-    await T.check('SKIP 字占驗收例 ' + ex.id + '（3a 不做 fromText，略過）', () => { T.ok(!MH.fromText, 'fromText 不應存在'); });
+    T.skip('字占驗收例 ' + ex.id, '3a 不做 fromText，略過');
   }
 
   await T.check('64 卦 × 6 動爻：互卦變卦可查、體用在上下卦且不同、五種關係皆出現、lines 與 analyze 一致', () => {
@@ -67,8 +67,12 @@ T.suite('meihua', async () => {
         T.eq(c.moving, mv, h.fullName + ' 動爻'); T.eq(c.primaryHex, h.number, h.fullName + ' 本卦');
         T.ok(H.byNumber(c.mutualHex) && H.byNumber(c.changedHex), '互變可查');
         T.ok([c.upper, c.lower].indexOf(c.ti) >= 0 && [c.upper, c.lower].indexOf(c.yong) >= 0, '體用在上下卦');
-        T.ok(c.ti !== c.yong || c.upper === c.lower, '體用不同（重卦除外為同名經卦）');
-        T.eq(c.yong, mv >= 4 ? c.upper : c.lower);
+        T.eq(c.yongPosition, mv >= 4 ? 'upper' : 'lower', '用位置');
+        T.eq(c.tiPosition, mv >= 4 ? 'lower' : 'upper', '體位置');
+        T.eq(c.yong, c[c.yongPosition], '用＝該位置經卦');
+        T.eq(c.ti, c[c.tiPosition], '體＝該位置經卦');
+        const ty = c.ruleTrace.filter(t => t.ruleId === 'ti-yong')[0];
+        T.eq(ty.output.tiPosition, c.tiPosition, 'trace 體位置'); T.eq(ty.output.yongPosition, c.yongPosition, 'trace 用位置');
         const a = H.analyze(c.lines);
         T.eq(a.primary, c.primaryHex); T.eq(a.changed, c.changedHex); T.deepEq(a.moving, [mv]);
         seen[c.relation] = 1; n++;
@@ -109,6 +113,27 @@ T.suite('meihua', async () => {
     T.eq(c.primaryHex, p.primaryHex); T.eq(c.moving, p.moving); T.eq(c.inputs.leap, l.leap);
     T.ok(c.ruleTrace.some(t => t.ruleId === 'year-lunar' && t.status === 'pending'));
     T.ok(c.ruleTrace.some(t => t.ruleId === 'lunar-month-day'));
+  });
+
+  await T.check('乾為天體用位置：動初爻用在下、動上爻用在上，體用同名但位置互換', () => {
+    const BR = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
+    const pick = mv => { for (const b of BR) { const c = MH.fromNumbers(1, 1, b); if (c.moving === mv) return c; } throw new Error('找不到動爻 ' + mv); };
+    const c1 = pick(1), c6 = pick(6);
+    T.eq(c1.ti, c1.yong); T.eq(c6.ti, c6.yong);
+    T.eq(c1.yongPosition, 'lower'); T.eq(c1.tiPosition, 'upper');
+    T.eq(c6.yongPosition, 'upper'); T.eq(c6.tiPosition, 'lower');
+  });
+
+  await T.check('fromTime 閏月：2023 閏二月沿用月數 2、leap 為 true、未指定 ziRule 不寫死', () => {
+    const ms = Date.UTC(2023, 2, 25, 4, 0, 0); // 2023-03-25 12:00 Asia/Taipei，閏二月初四
+    const l = GG.cal.lunarDate(ms, 'Asia/Taipei');
+    T.eq(l.leap, true); T.eq(l.month, 2);
+    const c = MH.fromTime(ms, 'Asia/Taipei');
+    T.eq(c.inputs.leap, true); T.eq(c.inputs.lunarMonth, 2);
+    T.ok(!('ziRule' in c.inputs), '未指定則不記');
+    T.eq(MH.fromTime(ms, 'Asia/Taipei', '00').inputs.ziRule, '00');
+    const lm = c.ruleTrace.filter(t => t.ruleId === 'lunar-month-day')[0];
+    T.eq(lm.output.month, 2); T.ok(lm.output.leapNote);
   });
 
   await T.check('非法輸入主動丟錯', () => {
