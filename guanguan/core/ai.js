@@ -55,30 +55,34 @@
   }
   const hexRef = n => { const h = GG.hex.byNumber(n); return { number: h.number, name: h.name, fullName: h.fullName }; };
 
-  function buildRequest(r) {
+  // 一則經文讀法：六爻與梅花共用，欄位與送給 Worker 的 readings 項目相同。
+  function readingFact(hex, kind, position, role, isPrimary) {
+    const t = GG.hex.text(hex, kind, position);
+    const h = GG.hex.byNumber(hex);
+    const st = h.provenance && h.provenance.original && h.provenance.original.status;
+    return {
+      hexName: h.name,
+      label: t.label,
+      role: role === '貞' || role === '悔' ? role : null,
+      primary: !!isPrimary,
+      original: clip(t.original, LIMIT.original),
+      literal: clip(t.literal, LIMIT.literal),
+      textStatus: STATUS.indexOf(st) >= 0 ? st : 'pending'
+    };
+  }
+
+  // 六爻的 AI 事實（cast、readings、選配 najia）：buildRequest 與 GG.methods.aiFacts 共用。
+  function liuyaoFacts(r) {
     const trace = r.ruleTrace;
     const meta = GG.rules.ZHUXI_V1_META.find(m => m.id === trace.ruleId);
     const moving = (r.movingLines || []).slice();
-    const question = clip(String(r.question || '').trim(), LIMIT.question);
     let seen = false;
     const readings = trace.readings.slice(0, 2).map(x => {
-      const t = GG.hex.text(x.hex, x.kind, x.position);
-      const h = GG.hex.byNumber(x.hex);
-      const st = h.provenance && h.provenance.original && h.provenance.original.status;
       const primary = !!x.primary && !seen;
       if (primary) seen = true;
-      return {
-        hexName: h.name,
-        label: t.label,
-        role: x.role === '貞' || x.role === '悔' ? x.role : null,
-        primary,
-        original: clip(t.original, LIMIT.original),
-        literal: clip(t.literal, LIMIT.literal),
-        textStatus: STATUS.indexOf(st) >= 0 ? st : 'pending'
-      };
+      return readingFact(x.hex, x.kind, x.position, x.role, primary);
     });
-    const req = {
-      question,
+    const out = {
       cast: {
         primary: hexRef(r.primaryHex),
         changed: moving.length && r.changedHex ? hexRef(r.changedHex) : null,
@@ -86,17 +90,29 @@
         ruleId: trace.ruleId,
         ruleText: clip(meta ? meta.text : '', LIMIT.ruleText)
       },
-      readings,
-      // 依問題重算，不只信存檔裡的 riskFlags（舊紀錄字表較短）。
-      riskFlags: GG.risk.flags(r.question).slice(0, LIMIT.flags).map(f => clip(f, LIMIT.flag))
+      readings
     };
     // 排盤事實只在 CONFIG.aiSendNajia 開啟時送。舊版 Worker 會忽略不認得的頂層欄位（照常 200、只是沒有 <chart>），
     // 所以要先部署 Worker，開旗標才有效果；Worker 只在 najia 內部嚴格拒收不認得的欄位，
     // 因此日後 najia 新增欄位，一律先上 Worker 再上前端。
     if (GG.CONFIG && GG.CONFIG.aiSendNajia === true) {
       const nj = najiaFacts(r);
-      if (nj) req.najia = nj;
+      if (nj) out.najia = nj;
     }
+    return out;
+  }
+
+  function buildRequest(r) {
+    const question = clip(String(r.question || '').trim(), LIMIT.question);
+    const f = liuyaoFacts(r);
+    const req = {
+      question,
+      cast: f.cast,
+      readings: f.readings,
+      // 依問題重算，不只信存檔裡的 riskFlags（舊紀錄字表較短）。
+      riskFlags: GG.risk.flags(r.question).slice(0, LIMIT.flags).map(x => clip(x, LIMIT.flag))
+    };
+    if (f.najia) req.najia = f.najia;
     return req;
   }
 
@@ -141,5 +157,5 @@
       clearTimeout(timer);
     }
   }
-  GG.ai = { buildRequest, interpret, clip, LIMIT, MSG };
+  GG.ai = { buildRequest, interpret, clip, LIMIT, MSG, liuyaoFacts, readingFact };
 })();
