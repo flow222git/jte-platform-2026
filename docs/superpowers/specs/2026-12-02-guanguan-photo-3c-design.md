@@ -1,7 +1,7 @@
 # 觀觀 子專案三 3c：拍照辨籤 設計文件
 
 - 日期：2026-12-02
-- 狀態：設計待使用者審閱
+- 狀態：已實作（分支 guanguan-photo），待真模型驗收後上線
 - 上位文件：`guanguan/guanguan-spec.html` 第 07 章「籤詩拍照、搜尋與解籤」；3b 設計 `2026-12-02-guanguan-qian-3b-design.md`
 - 分支：`guanguan-photo`（從 main 5837956 切出，3b 已上線 v=3b2）
 - 決定紀錄：Q1–Q11 使用者於 2026-12-02 全部照建議
