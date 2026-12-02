@@ -369,3 +369,9 @@ details.rules p{margin-top:6px}
 .qp-col-h{font-size:12px;color:var(--ink-faint);letter-spacing:.14em;margin:0 0 2px}
 mark.qp-diff{background:var(--warn-soft);color:var(--warn);border-radius:2px;padding:0 1px}
 .qp-pick[aria-pressed="true"]{background:var(--accent);color:var(--card)}
+
+/* 分享圖卡預覽（ui-share.js）：圖在本機產生，預覽縮到版面寬度。 */
+.share-panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;display:flex;flex-direction:column;gap:10px}
+.share-panel h3{font-family:var(--serif);font-weight:500;font-size:17px;margin:0}
+.share-q{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink-soft)}
+.share-img{display:block;width:100%;max-width:360px;height:auto;margin:0 auto;border:1px solid var(--line);border-radius:8px;background:var(--paper)}

@@ -1166,7 +1166,8 @@
   }
   const saveErrorHTML = e => (e ? `<div class="notice warn">${iconHTML('cloudSun', 'ic-note')}這次沒有存下來（${esc(e)}）。<button type="button" class="link" id="copy">複製這筆紀錄</button></div>` : '');
   const riskHTML = r => (GG.risk.flags(r.question).length || (r.riskFlags && r.riskFlags.length) ? `<div class="notice warn">${esc(GG.CONFIG.riskNotice)}</div>` : '');
-  const ACTIONS_HTML = '<div class="actions"><button type="button" id="new">再問一件事</button><button type="button" id="hist">看紀錄</button></div>';
+  // 分享圖卡（2026-12-02）：按鈕放在判讀頁動作列，預覽面板開在 #share-box（見 ui-share.js）。
+  const ACTIONS_HTML = `<div class="actions"><button type="button" id="share">${esc(GG.SHARE_TEXT.button)}</button><button type="button" id="new">再問一件事</button><button type="button" id="hist">看紀錄</button></div><div id="share-box"></div>`;
   const fig = (values, cap) => `<figure class="hexfig">${UI.stackHTML(values)}<figcaption>${cap}</figcaption></figure>`;
   // 蓍草紀錄每爻三變後剩下的策數（由初爻起），例：「44・40・36 → 9」。
   const yarrowTrail = y => (Array.isArray(y) ? y : []).map(l => (l.changes || []).map(c => c.after).join('・') + ' → ' + l.value).join(' / ');
@@ -1463,6 +1464,9 @@
     if (by('copy')) by('copy').onclick = () => copyText(JSON.stringify(r, null, 2), by('copy'));
     by('new').onclick = () => showAsk();
     by('hist').onclick = showHistory;
+    // 分享圖卡取最新存檔（含剛存下的 AI 解讀）；沒存下來就用畫面上這筆。
+    if (by('share')) by('share').onclick = () => GG.shareUI.open(by('share-box'),
+      show => GG.share.cardData((store.get(r.id) || r), { showQuestion: show }), GG.share.fileName(r.castAt));
     if (by('addfu')) by('addfu').onclick = () => {
       const res = store.addFollowup(r.id, by('fu').value);
       if (res.ok) showReading(r.id);
@@ -1757,13 +1761,16 @@
       <div class="hs-cards">${cards}</div>
       ${riskHTML({ question: s.question })}
       <section class="ai" id="syn" aria-labelledby="syn-h"></section>
-      <div class="actions"><button type="button" id="hist">看紀錄</button><button type="button" class="danger" id="sdel">刪除這一席</button></div>`,
+      <div class="actions"><button type="button" id="sshare">${esc(GG.SHARE_TEXT.button)}</button><button type="button" id="hist">看紀錄</button><button type="button" class="danger" id="sdel">刪除這一席</button></div>
+      <div id="share-box"></div>`,
     nx ? `<button type="button" class="btn btn-primary" id="cont">繼續占：${esc(methodName(nx.id))}</button>` : '');
     by('back').onclick = showHome;
     by('hist').onclick = showHistory;
     if (by('cont')) by('cont').onclick = () => showTurn(s.id);
     $app.querySelectorAll('[data-open]').forEach(b => { b.onclick = () => showReading(b.dataset.open); });
     by('sdel').onclick = () => deleteSession(s, showHistory);
+    by('sshare').onclick = () => GG.shareUI.open(by('share-box'),
+      show => GG.share.sessionCardData((sessions.get(s.id) || s), rids.map(rid => store.get(rid)), { showQuestion: show }), GG.share.fileName(s.createdAt));
     synthesisSection(s, recs, by('syn'));
   }
 

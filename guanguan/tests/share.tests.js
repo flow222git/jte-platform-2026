@@ -1,0 +1,110 @@
+// 分享圖卡內容（GG.share）：各方法欄位、問題預設不印、AI【一句定錨】、合參、檔名
+T.suite('share', async () => {
+  const COIN = { 6: [2, 2, 2], 7: [3, 2, 2], 8: [3, 3, 2], 9: [3, 3, 3] };
+  const NOW = '2026-12-01T04:00:00.000Z';
+  const Q = '年底前要不要接合作';
+  const base = { question: Q, askedAt: NOW, castAt: NOW, timezone: 'Asia/Taipei', id: 'gg-share-test', now: NOW };
+  const liuyao = lines => GG.reading.create(Object.assign({ castMethod: 'crypto', coins: lines.map(v => COIN[v].slice()) }, base));
+  const meihua = () => GG.reading.createMeihua(Object.assign({ meihuaInput: { method: 'numbers', numbers: [12, 34] } }, base));
+  const jb = () => GG.reading.createJiaobei(Object.assign({ castMethod: 'crypto', toss: { result: 'sheng', pieces: ['flat', 'round'] } }, base));
+  const qian = q => GG.reading.createQian(Object.assign({ qian: q }, base));
+  const S = GG.SHARE_TEXT, sh = GG.share;
+  const AI = '【一句定錨】\n這件事可以先談，條件說清楚再接。\n\n【當下處境】\n雙方都在觀望。';
+
+  await T.check('SHARE_TEXT 欄位齊全，網址指向觀觀', () => {
+    ['button', 'showQuestion', 'hiddenQuestion', 'share', 'download', 'aiLabel', 'url', 'shareFailed', 'drawFailed'].forEach(k => T.ok(typeof S[k] === 'string' && S[k].length > 0, k));
+    T.ok(/guanguan\/$/.test(S.url));
+  });
+
+  await T.check('aiKey：取【一句定錨】段落；沒有就 null', () => {
+    T.eq(sh.aiKey(AI), '這件事可以先談，條件說清楚再接。');
+    T.eq(sh.aiKey('【一句定錨】\n第一行\n第二行\n【限制】\n不要'), '第一行第二行');
+    T.eq(sh.aiKey('【一句定錨】同一行寫完\n\n【限制】\nx'), '同一行寫完');
+    T.eq(sh.aiKey('沒有小標的一段話'), null);
+    T.eq(sh.aiKey(null), null);
+  });
+
+  await T.check('問題預設不印；showQuestion 才印原問題', () => {
+    const r = liuyao([9, 7, 7, 8, 8, 8]);
+    const d = sh.cardData(r);
+    T.eq(d.question, S.hiddenQuestion); T.eq(d.questionShown, false);
+    T.ok(JSON.stringify(d).indexOf(Q) < 0, '預設不含問題');
+    const d2 = sh.cardData(r, { showQuestion: true });
+    T.eq(d2.question, Q); T.eq(d2.questionShown, true);
+  });
+
+  await T.check('六爻：本卦之卦、兩個卦畫、現況與走向；無動爻寫維持現狀', () => {
+    const r = liuyao([9, 7, 7, 8, 8, 8]);
+    const P = GG.hex.byNumber(r.primaryHex), C = GG.hex.byNumber(r.changedHex);
+    const d = sh.cardData(r);
+    T.eq(d.kind, 'liuyao'); T.eq(d.methodName, '六爻');
+    T.eq(d.title, P.fullName + ' 之 ' + C.fullName);
+    T.eq(d.hexes.length, 2); T.deepEq(d.hexes[0].lines, r.lines);
+    T.deepEq(d.plain.slice(0, 2), [{ label: S.now, text: P.fullName }, { label: S.toward, text: C.fullName }]);
+    T.eq(d.aiKey, null, '沒有 AI 解讀');
+    T.ok(d.date === new Date(NOW).getFullYear() + '/' + (new Date(NOW).getMonth() + 1) + '/' + new Date(NOW).getDate());
+    const still = sh.cardData(liuyao([7, 7, 7, 8, 8, 8]));
+    T.eq(still.hexes.length, 1); T.eq(still.plain[1].text, S.noChange);
+  });
+
+  await T.check('AI 重點取最新一則有【一句定錨】的解讀', () => {
+    const r = liuyao([9, 7, 7, 8, 8, 8]);
+    r.aiReadings = [{ at: NOW, text: AI }, { at: NOW, text: '【一句定錨】\n新的一則。' }, { at: NOW, text: '沒有小標' }];
+    T.eq(sh.cardData(r).aiKey, '新的一則。');
+  });
+
+  await T.check('梅花：本卦之變卦、體用白話，不放原文', () => {
+    const r = meihua(), c = r.meihua;
+    const P = GG.hex.byNumber(c.primaryHex), C = GG.hex.byNumber(c.changedHex);
+    const d = sh.cardData(r);
+    T.eq(d.methodName, '梅花易數'); T.eq(d.title, P.fullName + ' 之 ' + C.fullName);
+    T.eq(d.hexes.length, 2);
+    T.eq(d.plain[2].label, S.relation); T.eq(d.plain[2].text, GG.MEIHUA_NOTES.plain.relations[c.relation]);
+    T.ok(JSON.stringify(d).indexOf(GG.hex.text(c.primaryHex, 'judgment').original) < 0, '不含卦辭原文');
+  });
+
+  await T.check('擲筊：名稱、筊面、傳統意義', () => {
+    const r = jb(), x = GG.jiaobei.info('sheng');
+    const d = sh.cardData(r);
+    T.eq(d.title, x.name); T.eq(d.subtitle, x.faces); T.deepEq(d.plain, [{ label: '', text: x.meaning }]);
+  });
+
+  await T.check('求籤：關帝籤題與各來源吉凶；籤紙吉凶優先；不放詩句', () => {
+    const r = qian({ mode: 'temple', tradition: 'guandi100', slipId: 99, matches: true });
+    const s = r.slip.textSnapshot;
+    const d = sh.cardData(r);
+    T.eq(d.title, '關帝一百籤 第 99 籤'); T.eq(d.subtitle, s.title);
+    const gs = [...new Set(s.grades.map(g => g.text))];
+    T.deepEq(d.plain, [{ label: S.grade, text: gs.join('、') }]);
+    T.ok(JSON.stringify(d).indexOf(s.lines[0]) < 0, '不含詩句');
+    const p = sh.cardData(qian({ mode: 'temple', tradition: 'guandi100', slipId: 99, matches: true, paper: { grade: '中吉', matters: ['求財：秋冬可得', '出行：宜緩'] } }));
+    T.deepEq(p.plain, [{ label: S.grade, text: '中吉' }, { label: S.matters, text: '求財：秋冬可得；出行：宜緩' }]);
+  });
+
+  await T.check('求籤：六十甲子沒有等第時不寫吉凶；自貼原文標未確認', () => {
+    const d = sh.cardData(qian({ mode: 'temple', tradition: '60jiazi', slipId: 60, matches: true }));
+    T.eq(d.title, '六十甲子籤 第 60 籤'); T.deepEq(d.plain, []);
+    const u = sh.cardData(qian({ mode: 'temple', tradition: null, userText: '別的籤系一\n別的籤系二' }));
+    T.eq(u.tag, GG.QIAN_TEXT.unconfirmed); T.eq(u.methodName, GG.QIAN_TEXT.otherTraditionName);
+    T.ok(JSON.stringify(u).indexOf('別的籤系一') < 0, '不含自貼原文');
+  });
+
+  await T.check('合參：每個方法一行、合參 AI 重點、問題預設不印', () => {
+    const a = liuyao([9, 7, 7, 8, 8, 8]), b = jb();
+    const s = { question: Q, createdAt: NOW, synthesis: [{ at: NOW, text: '【一句定錨】\n兩種方法都說可以談。\n【限制】\nx' }] };
+    const d = sh.sessionCardData(s, [a, null, b]);
+    T.eq(d.kind, 'session'); T.eq(d.methodName, S.sessionMethod);
+    T.deepEq(d.plain.map(x => x.label), ['六爻', '擲筊']);
+    T.eq(d.plain[1].text, GG.jiaobei.info('sheng').name);
+    T.eq(d.aiKey, '兩種方法都說可以談。');
+    T.eq(d.question, S.hiddenQuestion);
+    T.eq(sh.sessionCardData(s, [a], { showQuestion: true }).question, Q);
+  });
+
+  await T.check('頁尾標語與網址；檔名 guanguan-YYYYMMDD-HHmm.png', () => {
+    const d = sh.cardData(jb());
+    T.eq(d.footer.motto, GG.ENTRY_TEXT.motto); T.eq(d.footer.url, S.url);
+    T.ok(/^guanguan-\d{8}-\d{4}\.png$/.test(sh.fileName(NOW)));
+    T.ok(/^guanguan-\d{8}-\d{4}\.png$/.test(sh.fileName('壞掉的時間')));
+  });
+});
