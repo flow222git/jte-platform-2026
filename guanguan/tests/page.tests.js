@@ -156,6 +156,17 @@ T.suite('page', async () => {
     before('core/qian.js', 'core/reading.js');
     before('ui-qian.js', 'app.js');
   });
+  await T.check('index.html 載入關帝一百籤資料檔（3d）：在 qian-60jiazi.js 之後、core/qian.js 之前；頁內籤系清單有兩套', async () => {
+    const files = (await localRefs()).map(u => u.replace(/\?.*$/, '')).filter(u => /\.js$/.test(u));
+    const at = f => files.indexOf(f);
+    T.ok(at('data/qian-guandi100.js') >= 0, '沒有載入 data/qian-guandi100.js');
+    T.ok(at('data/qian-60jiazi.js') < at('data/qian-guandi100.js'), 'qian-guandi100.js 要在 qian-60jiazi.js 之後');
+    T.ok(at('data/qian-guandi100.js') < at('core/qian.js'), 'qian-guandi100.js 要在 core/qian.js 之前');
+    const f = await openApp();
+    try {
+      T.deepEq(f.contentWindow.GG.qian.traditions().map(t => t.id + ':' + t.count), ['60jiazi:60', 'guandi100:100']);
+    } finally { f.remove(); }
+  });
 
   const waitFor = (f, sel, ms = 5000) => new Promise((resolve, reject) => {
     const t0 = Date.now();

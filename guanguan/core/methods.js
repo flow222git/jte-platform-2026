@@ -48,26 +48,41 @@
     const checked = Array.isArray(snap.checkedAgainst) ? snap.checkedAgainst : data ? data.checkedAgainst : [];
     return {
       methodName: name, castAt: r.castAt,
-      anchor: { title: Q.slipTitle(t ? t.name : name, slip.slipId, snap.ganzhi), label: snap.lines[0], original: punctuate(snap.lines) },
+      // 標題括號：六十甲子籤放干支；關帝一百籤沒有干支，放宮位（3d Task 5 暫定，畫面定稿見 Task 6）。
+      anchor: { title: Q.slipTitle(t ? t.name : name, slip.slipId, snap.ganzhi != null ? snap.ganzhi : snap.palace), label: snap.lines[0], original: punctuate(snap.lines) },
       core: (Q.status[snap.status] || snap.status) + (n ? '；' + Q.drawCount(n) : ''),
       sources: checked.slice()
     };
   }
 
+  // 籤的 AI 事實：既有 12 鍵必填；tradition／version 送資料檔的顯示名稱（「六十甲子籤」「關帝一百籤」）。
+  // 選填鍵（3d）：快照有宮位的籤系（關帝一百籤，只在 canonical）帶 palace、title、grades；
+  // 實體籤有 slip.paper 時帶 paperGrade、paperMatters。沒有就不帶，舊紀錄仍是 12 鍵。
+  const orNull = v => v == null ? null : v;
   function qianFacts(r) {
     const slip = r.slip, t = traditionOf(slip), v = versionOf(slip);
     const snap = isUserText(slip) ? null : slip.textSnapshot;
-    return {
+    const f = {
       method: 'qian', castBy: r.castMethod === 'crypto' ? 'online' : 'temple',
       tradition: t ? t.name : null, version: v ? v.name : null, slipId: slip.slipId == null ? null : slip.slipId,
-      ganzhi: snap ? snap.ganzhi : null,
+      ganzhi: snap ? orNull(snap.ganzhi) : null,
       lines: snap ? snap.lines.slice() : userLines(slip.userText),
-      wuxingNote: snap ? snap.wuxingNote : null,
+      wuxingNote: snap ? orNull(snap.wuxingNote) : null,
       allusions: snap ? (snap.allusions || []).map(a => a.title) : [],
       status: snap ? snap.status : null,
       textSource: slip.textSource,
       drawCount: drawCountOf(r)
     };
+    if (snap && snap.palace != null) {
+      f.palace = snap.palace;
+      f.title = orNull(snap.title);
+      f.grades = (snap.grades || []).map(g => ({ sourceId: g.sourceId, text: g.text }));
+    }
+    if (slip.paper) {
+      f.paperGrade = orNull(slip.paper.grade);
+      f.paperMatters = (slip.paper.matters || []).slice();
+    }
+    return f;
   }
 
   function summary(r) {

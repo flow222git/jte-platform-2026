@@ -1131,6 +1131,73 @@ T.suite('ai', async () => {
     T.eq(ggValidateQian(p), null, String(ggValidateQian(p)));
   });
 
+  // ── 3d Task 5：實際紀錄組出的 facts 過標準版驗證（關帝一百籤、籤紙 paper）──
+  const gdTemple = (n, over) => qianRec(Object.assign({ mode: 'temple', tradition: 'guandi100', slipId: n, matches: true, temple: '某宮' }, over || {}));
+  const gdOnline = () => {
+    const p = GG.qian.process('guandi100'), fr = GG.jiaobei.fromResult;
+    p.draw(() => Uint8Array.from([186]), NOW); p.confirm(fr('yin'), NOW);
+    p.draw(() => Uint8Array.from([99]), NOW); p.confirm(fr('sheng'), NOW);
+    return qianRec({ mode: 'online', tradition: 'guandi100', draws: p.draws });
+  };
+  await T.check('3d facts：關帝一百籤 100 首實體 canonical 都過 ggValidateQian；帶 palace、title、grades，干支與五行為 null', () => {
+    const bad = [];
+    for (let n = 1; n <= 100; n += 1) {
+      const p = clone(GG.ai.buildQianRequest(gdTemple(n)));
+      const v = ggValidateQian(p);
+      if (v) bad.push(n + ':' + v);
+    }
+    T.eq(bad.length, 0, bad.slice(0, 5).join(' '));
+    const s = GG.qian.find('guandi100', 'std-100', 88), f = clone(GG.ai.buildQianRequest(gdTemple(88)).facts);
+    T.deepEq(Object.keys(f).sort(), ['allusions', 'castBy', 'drawCount', 'ganzhi', 'grades', 'lines', 'method', 'palace', 'slipId',
+      'status', 'textSource', 'title', 'tradition', 'version', 'wuxingNote'].sort());
+    T.eq(f.tradition, '關帝一百籤'); T.eq(f.version, GG.QIAN.traditions[1].versions[0].name);
+    T.eq(f.slipId, 88); T.eq(f.castBy, 'temple'); T.eq(f.drawCount, null); T.eq(f.textSource, 'canonical');
+    T.eq(f.ganzhi, null); T.eq(f.wuxingNote, null); T.deepEq(f.allusions, []);
+    T.eq(f.palace, s.palace); T.eq(f.title, s.title); T.deepEq(f.lines, s.lines); T.eq(f.status, s.status);
+    T.deepEq(f.grades, s.grades.map(g => ({ sourceId: g.sourceId, text: g.text })));
+    T.ok(JSON.stringify(f).indexOf('某宮') < 0, '不含個資');
+  });
+  await T.check('3d facts：關帝線上求籤過驗證（castBy online、drawCount、籤號 100）', () => {
+    const p = clone(GG.ai.buildQianRequest(gdOnline()));
+    T.eq(ggValidateQian(p), null, String(ggValidateQian(p)));
+    T.eq(p.facts.castBy, 'online'); T.eq(p.facts.drawCount, 2); T.eq(p.facts.slipId, 100); T.eq(p.facts.palace, '癸癸');
+    T.ok(!('paperGrade' in p.facts) && !('paperMatters' in p.facts), '線上沒有籤紙鍵');
+  });
+  await T.check('3d facts：關帝自貼原文不帶 palace、title、grades；六十甲子與其他籤系不帶宮位鍵；都過驗證', () => {
+    const u = clone(GG.ai.buildQianRequest(gdTemple(61, { matches: false, userText: '廟裡的詩一\n廟裡的詩二' })));
+    T.eq(ggValidateQian(u), null, String(ggValidateQian(u)));
+    T.eq(u.facts.tradition, '關帝一百籤'); T.eq(u.facts.slipId, 61); T.eq(u.facts.textSource, 'user');
+    ['palace', 'title', 'grades'].forEach(k => T.ok(!(k in u.facts), '自貼不帶 ' + k));
+    [qOnline(), qTemple(33), qOther()].forEach(r => {
+      const f = GG.methods.aiFacts(r);
+      T.eq(Object.keys(f).length, 12, '沒有 paper 時仍是 12 鍵');
+    });
+  });
+  await T.check('3d facts：實體籤 paper 帶 paperGrade、paperMatters，三種籤系都過驗證；沒有 paper 不帶這兩鍵', () => {
+    const paper = { grade: '中平', matters: ['求財：秋冬可得', '婚姻：成'] };
+    const cases = [
+      ['六十甲子', qianRec({ mode: 'temple', tradition: '60jiazi', slipId: 33, matches: true, paper })],
+      ['六十甲子自貼', qianRec({ mode: 'temple', tradition: '60jiazi', slipId: 5, matches: false, userText: '詩一\n詩二', paper })],
+      ['關帝', gdTemple(1, { paper })],
+      ['其他籤系', qianRec({ mode: 'temple', tradition: null, userText: '別的籤', paper })],
+      ['只有判語', qianRec({ mode: 'temple', tradition: null, userText: '別的籤', paper: { grade: null, matters: ['求財：可得'] } })],
+      ['只有等第', gdTemple(2, { paper: { grade: '上上', matters: [] } })],
+      ['邊界', gdTemple(3, { paper: { grade: '吉'.repeat(8), matters: new Array(15).fill('事'.repeat(40)) } })]
+    ];
+    cases.forEach(([name, r]) => {
+      const p = clone(GG.ai.buildQianRequest(r));
+      T.eq(ggValidateQian(p), null, name + '：' + ggValidateQian(p));
+      T.eq(p.facts.paperGrade, r.slip.paper.grade, name);
+      T.deepEq(p.facts.paperMatters, r.slip.paper.matters, name);
+    });
+    const r = cases[0][1], f = GG.methods.aiFacts(r);
+    f.paperMatters.push('改了'); T.eq(r.slip.paper.matters.length, 2, 'paperMatters 是拷貝');
+    const sixty = clone(GG.ai.buildQianRequest(cases[0][1]).facts);
+    ['palace', 'title', 'grades'].forEach(k => T.ok(!(k in sixty), '六十甲子不帶 ' + k));
+    const none = GG.methods.aiFacts(gdTemple(4));
+    T.ok(!('paperGrade' in none) && !('paperMatters' in none), '沒有 paper 不帶籤紙鍵');
+  });
+
   // ── 3c slipPhoto（拍照辨籤）：請求與辨識稿的標準版驗證 ──
   const photoReq = data => ({ mode: 'slipPhoto', image: { mediaType: 'image/jpeg', data } });
   const JPEG_B64 = '/9j/4AAQSkZJRgABAQ==';
