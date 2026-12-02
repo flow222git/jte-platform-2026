@@ -27,9 +27,9 @@
     aiSynthesis: true,
     // Worker 支援擲筊與籤之前不送新方法。false 時送 AI 的方法只有六爻與梅花易數（見 GG.ai.aiMethodIds）：
     // 建議清單不送擲筊與籤，含擲筊或籤的席不送 AI 合參，AI 解籤也不送。Worker 部署 3b 驗證後才改 true。
-    aiNewMethods: false,
+    aiNewMethods: true,
     // AI 解籤（單支籤，mode:'qian'）。另需 aiNewMethods 為 true 才會送出。
-    aiQian: false,
+    aiQian: true,
     aiQianConsent: '按下後，會把你的問題與這一支籤的籤詩（包括你自己貼上的原文）送到練息場的 AI 服務（經 Cloudflare 轉給 Anthropic 的 Claude）產生解讀。紀錄本身仍只存在這台裝置。',
     aiSuggestConsent: '按下「請 AI 建議」後，會在起卦前把你寫下的問題送到練息場的 AI 服務（經 Cloudflare 轉給 Anthropic 的 Claude），只送問題與方法清單，不按就不送。紀錄本身仍只存在這台裝置。',
     aiSynthesisConsent: '按下「請 AI 合參」後，會把這一席的問題、各方法的卦象、經文、排盤事實、籤詩與擲筊結果，以及每一占的起卦時間送到練息場的 AI 服務（經 Cloudflare 轉給 Anthropic 的 Claude）產生合參詮釋。紀錄本身仍只存在這台裝置。',

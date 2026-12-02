@@ -617,7 +617,7 @@ T.suite('ai', async () => {
   });
 
   // ── suggest ──
-  await T.check('buildSuggestRequest：mode、問題截斷、方法清單取自註冊表，通過驗證', () => {
+  await T.check('buildSuggestRequest：mode、問題截斷、方法清單取自註冊表，通過驗證', () => withFlag('aiNewMethods', false, () => {
     const p = JSON.parse(JSON.stringify(GG.ai.buildSuggestRequest('  ' + 'a'.repeat(298) + '\u{2000B}尾尾  ')));
     T.eq(p.mode, 'suggest'); T.ok(p.question.length <= 300);
     T.deepEq(Object.keys(p).sort(), ['methods', 'mode', 'question']);
@@ -625,8 +625,8 @@ T.suite('ai', async () => {
     T.deepEq(p.methods[0], { id: 'liuyao', name: '六爻', goodFor: GG.METHODS[0].goodFor });
     T.eq(ggValidateSuggest(p), null);
     T.eq(ggValidateSuggest(JSON.parse(JSON.stringify(GG.ai.buildSuggestRequest('要不要換工作？')))), null);
-  });
-  await T.check('aiNewMethods 為 false：建議請求只有六爻與梅花易數，通過 canonical 驗證；suggest 濾掉新方法', async () => {
+  }));
+  await T.check('aiNewMethods 為 false：建議請求只有六爻與梅花易數，通過 canonical 驗證；suggest 濾掉新方法', () => withFlag('aiNewMethods', false, async () => {
     T.eq(GG.CONFIG.aiNewMethods, false);
     T.ok(GG.METHODS.some(m => m.id === 'jiaobei') && GG.METHODS.some(m => m.id === 'qian'), '註冊表已有新方法');
     T.deepEq(GG.ai.aiMethodIds(), ['liuyao', 'meihua']);
@@ -638,7 +638,7 @@ T.suite('ai', async () => {
       const res = await GG.ai.suggest('要不要換工作？', () => resp(200, { model: 'm', items: [{ id: 'qian', reason: '看籤詩。' }, { id: 'jiaobei', reason: '問可否。' }, { id: 'meihua', reason: '看體用。' }] }));
       T.eq(res.ok, true); T.deepEq(res.items.map(x => x.id), ['meihua']);
     });
-  });
+  }));
   await T.check('suggest：旗標關閉時不送出', async () => {
     let n = 0;
     const res = await withFlag('aiSuggest', false, () => GG.ai.suggest('要不要換工作？', () => { n += 1; return resp(200, {}); }));
@@ -859,8 +859,8 @@ T.suite('ai', async () => {
     ['xiao online', jbRec({ toss: { result: 'xiao', pieces: ['flat', 'flat'] } })]];
   const clone = x => JSON.parse(JSON.stringify(x));
 
-  await T.check('config：aiQian 預設關閉；aiQianConsent 說明送出問題與籤詩（含自貼原文）、紀錄只在這台裝置；合參同意文補上籤詩與擲筊結果', () => {
-    T.eq(GG.CONFIG.aiQian, false); T.eq(GG.CONFIG.aiNewMethods, false);
+  await T.check('config：aiQian 與 aiNewMethods 已開啟（3b）；aiQianConsent 說明送出問題與籤詩（含自貼原文）、紀錄只在這台裝置；合參同意文補上籤詩與擲筊結果', () => {
+    T.eq(GG.CONFIG.aiQian, true); T.eq(GG.CONFIG.aiNewMethods, true);
     const t = GG.CONFIG.aiQianConsent;
     T.ok(typeof t === 'string' && /按下/.test(t) && /問題/.test(t) && /籤詩/.test(t) && /貼/.test(t) && /原文/.test(t) && /這台裝置/.test(t), t);
     T.ok(!/[,;:?!()]/.test(t), '全形標點');
@@ -964,21 +964,27 @@ T.suite('ai', async () => {
     const r = qOnline();
     let n = 0;
     const f = () => { n += 1; return resp(200, { reading: 'x', model: 'm' }); };
-    let res = await GG.ai.interpretQian(r, f);
-    T.eq(res.ok, false); T.ok(res.error.length > 0); T.eq(n, 0, '預設關閉');
-    await withFlag('aiQian', true, async () => {
+    let res;
+    await withFlag('aiQian', false, () => withFlag('aiNewMethods', false, async () => {
+      res = await GG.ai.interpretQian(r, f);
+      T.eq(res.ok, false); T.ok(res.error.length > 0); T.eq(n, 0, '兩旗標都關閉');
+    }));
+    await withFlag('aiQian', true, () => withFlag('aiNewMethods', false, async () => {
       res = await GG.ai.interpretQian(r, f);
       T.eq(res.ok, false); T.eq(n, 0, 'aiNewMethods 關閉時 Worker 還不支援');
-      await withFlag('aiNewMethods', true, async () => {
-        res = await GG.ai.interpretQian(jbRec(), f); T.eq(res.ok, false, '擲筊紀錄');
-        res = await GG.ai.interpretQian(liuyaoRec([7, 7, 7, 7, 7, 7]), f); T.eq(res.ok, false, '六爻紀錄');
-        res = await GG.ai.interpretQian(null, f); T.eq(res.ok, false);
-      });
-    });
-    await withFlag('aiNewMethods', true, async () => {
+    }));
+    await withFlag('aiQian', true, () => withFlag('aiNewMethods', true, async () => {
+      res = await GG.ai.interpretQian(jbRec(), f); T.eq(res.ok, false, '擲筊紀錄');
+      res = await GG.ai.interpretQian(liuyaoRec([7, 7, 7, 7, 7, 7]), f); T.eq(res.ok, false, '六爻紀錄');
+      res = await GG.ai.interpretQian(null, f); T.eq(res.ok, false);
+    }));
+    await withFlag('aiQian', false, () => withFlag('aiNewMethods', true, async () => {
       res = await GG.ai.interpretQian(r, f); T.eq(res.ok, false, 'aiQian 關閉');
-    });
+    }));
     T.eq(n, 0, '以上都不該送出');
+    await withFlag('aiQian', true, () => withFlag('aiNewMethods', true, async () => {
+      res = await GG.ai.interpretQian(r, f); T.eq(res.ok, true, '兩旗標都開啟才送出'); T.eq(n, 1);
+    }));
   });
 
   await T.check('interpretQian：組請求丟例外時回前端專用訊息，不送出', async () => {
@@ -1067,13 +1073,16 @@ T.suite('ai', async () => {
       const s2 = mkSession([{ id: 'qian', castOption: 'online' }]);
       let n = 0;
       const f = () => { n += 1; return resp(200, { reading: '合參', model: 'm' }); };
-      let res = await GG.ai.synthesize(s1, [a, jbRec()], f);
-      T.deepEq(res, { ok: false, error: GG.QIAN_TEXT.synthesisPending });
-      res = await GG.ai.synthesize(s2, [qOnline()], f);
-      T.deepEq(res, { ok: false, error: GG.QIAN_TEXT.synthesisPending });
-      T.eq(n, 0, '不該送出');
-      res = await GG.ai.synthesize(mkSession([{ id: 'liuyao', castOption: 'coins' }]), [a], f);
-      T.eq(res.ok, true, '只有六爻照常'); T.eq(n, 1);
+      let res;
+      await withFlag('aiNewMethods', false, async () => {
+        res = await GG.ai.synthesize(s1, [a, jbRec()], f);
+        T.deepEq(res, { ok: false, error: GG.QIAN_TEXT.synthesisPending });
+        res = await GG.ai.synthesize(s2, [qOnline()], f);
+        T.deepEq(res, { ok: false, error: GG.QIAN_TEXT.synthesisPending });
+        T.eq(n, 0, '不該送出');
+        res = await GG.ai.synthesize(mkSession([{ id: 'liuyao', castOption: 'coins' }]), [a], f);
+        T.eq(res.ok, true, '只有六爻照常'); T.eq(n, 1);
+      });
       await withFlag('aiNewMethods', true, async () => {
         let sent = null;
         res = await GG.ai.synthesize(s1, [a, jbRec()], (url, init) => { sent = init; return resp(200, { reading: '合參', model: 'm' }); });

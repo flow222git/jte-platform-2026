@@ -1,7 +1,7 @@
 // 首頁 index.html 的發版檢查：本機 script 與樣式表都要帶同一個 ?v= 版本號，避免瀏覽器快取到新舊混搭的檔案。
 // 注意：這個測試檔用的是真實同源 localStorage（會建立並清掉測試資料），請在乾淨的瀏覽器設定檔（無個人資料）下執行。
 T.suite('page', async () => {
-  const VERSION = '3b1';
+  const VERSION = '3b2';
   const localRefs = async () => {
     const html = await (await fetch('../index.html', { cache: 'no-store' })).text();
     const refs = [];
@@ -298,6 +298,7 @@ T.suite('page', async () => {
       noPoem(slip5, '重抽後');
       T.eq(reads, 0, '揭曉前讀了 GG.QIAN ' + reads + ' 次');
       T.eq(calls, 0, '揭曉前呼叫了 GG.qian.find／snapshot ' + calls + ' 次');
+      GG.CONFIG.aiQian = false; // 只改 iframe 內的記憶體：驗證關閉時揭曉頁不出現 AI 解籤按鈕（設定檔現為開啟）
       q(f, '#confirm').click();
       const poem = await waitFor(f, '#qian-poem');
       T.ok(poem.textContent.indexOf(slip5.lines[0] + '，' + slip5.lines[1] + '。') >= 0, '詩句要加全形標點：' + poem.textContent);
@@ -573,8 +574,9 @@ T.suite('page', async () => {
       T.deepEq(s.castStarts.map(x => x.number), [33, 5], '離開前的籤號也留在席紀錄裡');
       T.eq(s.status, 'complete', '三種都占完');
       T.ok(/看合參總結/.test(q(f, '#seat-next').textContent), '最後一種的主按鈕是看合參總結');
-      T.eq(GG.CONFIG.aiNewMethods, false, '設定檔的 aiNewMethods 應為 false');
+      T.eq(GG.CONFIG.aiNewMethods, true, '設定檔的 aiNewMethods 應為 true');
       T.eq(GG.CONFIG.aiSynthesis, true, '設定檔的 aiSynthesis 應為 true');
+      GG.CONFIG.aiNewMethods = false; // 只改 iframe 內的記憶體：驗證關閉時的說明句
       q(f, '#seat-next').click();
       T.eq(W.document.querySelectorAll('.hs-card').length, 3, '總結卡三張');
       T.ok(text(f).indexOf(QT.seatDrawTotal(2, 1)) >= 0, '總結卡要顯示抽籤總次數（含離開前）');
@@ -595,6 +597,7 @@ T.suite('page', async () => {
       q(f, '#hist').click();
       q(f, `[data-sid="${sid}"]`).click();
       T.ok(q(f, '#syn-go'), 'aiNewMethods 開啟後應出現 AI 合參按鈕');
+      T.ok(text(f).indexOf(QT.synthesisPending) < 0, 'aiNewMethods 開啟後不該有待開放說明句');
     } finally { cleanup(GG, before); cleanupS(GG, sBefore); f.remove(); }
   });
 
