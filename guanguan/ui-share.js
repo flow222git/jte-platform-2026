@@ -33,10 +33,10 @@
   function layout(ctx, d, lim) {
     const blocks = [];
     const width = W - 2 * M;
-    const text = (str, size, w, fam, color, maxLines, gapAfter, label) => {
-      // label：左側小字標籤（松綠、黑體），內文從標籤右邊起排。
-      let indent = 0;
-      if (label) { ctx.font = font(26, 500, SANS); indent = Math.ceil(ctx.measureText(label).width) + 24; }
+    const labelW = l => { ctx.font = font(26, 500, SANS); return Math.ceil(ctx.measureText(l).width) + 24; };
+    const text = (str, size, w, fam, color, maxLines, gapAfter, label, fixedIndent) => {
+      // label：左側小字標籤（松綠、黑體），內文從標籤右邊起排；fixedIndent 讓同一組段落對齊同一欄。
+      const indent = label ? (fixedIndent || labelW(label)) : 0;
       ctx.font = font(size, w, fam);
       const lines = wrapLines(s => ctx.measureText(s).width, str, width - indent, maxLines);
       const lh = Math.round(size * 1.5);
@@ -52,8 +52,18 @@
     if (d.subtitle) text(d.subtitle, 32, 400, SANS, C.soft, 1, 4);
     if (lim.hexes && d.hexes && d.hexes.length) blocks.push({ t: 'hexes', hexes: d.hexes, h: 252 });
     else if (d.title) blocks.push({ t: 'gap', h: 18 });
-    (d.plain || []).forEach(p => text(p.text, 36, 500, SERIF, C.ink, lim.plain, 14, p.label));
-    if (d.aiKey && lim.ai) {
+    if (d.aiParts) {
+      // 合參三段版：各方法結果縮成一兩行小字（放不下就省略），AI 區分綜合結論、各方法、結論建議。
+      if (lim.rows && d.plain && d.plain.length) text(d.plain.map(p => p.label + '：' + p.text).join('、'), 28, 400, SANS, C.soft, 2, 6);
+      if (lim.parts) {
+        rule();
+        text(S.aiLabel, 26, 500, SANS, C.accent, 1, 0);
+        const last = d.aiParts.length - 1;
+        const col = Math.max.apply(null, d.aiParts.map(p => labelW(p.label)));
+        d.aiParts.forEach((p, i) => text(p.text, 32, 500, SERIF, C.ink, i === 0 ? lim.parts[0] : i === last ? lim.parts[2] : lim.parts[1], 12, p.label, col));
+      }
+    } else (d.plain || []).forEach(p => text(p.text, 36, 500, SERIF, C.ink, lim.plain, 14, p.label));
+    if (!d.aiParts && d.aiKey && lim.ai) {
       rule();
       text(S.aiLabel, 26, 500, SANS, C.accent, 1, 0);
       text(d.aiKey, 36, 500, SERIF, C.ink, lim.ai, 0);
@@ -63,6 +73,11 @@
   const LIMITS = [
     { plain: 3, ai: 5, hexes: true }, { plain: 2, ai: 4, hexes: true }, { plain: 2, ai: 3, hexes: false },
     { plain: 1, ai: 3, hexes: false }, { plain: 1, ai: 2, hexes: false }, { plain: 1, ai: 0, hexes: false }
+  ];
+  // 合參三段版的限制：parts 為［綜合結論、每種方法、結論建議］的行數上限；rows 為要不要列各方法結果。
+  const PART_LIMITS = [
+    { rows: true, parts: [3, 2, 3] }, { rows: true, parts: [2, 2, 2] }, { rows: false, parts: [3, 2, 3] },
+    { rows: false, parts: [2, 2, 2] }, { rows: false, parts: [2, 1, 2] }, { rows: false, parts: [1, 1, 1] }, { rows: false, parts: null }
   ];
 
   function drawHexes(ctx, hexes, y) {
@@ -91,8 +106,9 @@
     ctx.strokeStyle = C.line; ctx.lineWidth = 2; ctx.strokeRect(40, 40, W - 80, H - 80);
     ctx.textBaseline = 'alphabetic';
     const footTop = H - 236;
-    let L = null, lim = LIMITS[LIMITS.length - 1];
-    for (const x of LIMITS) { const l = layout(ctx, d, x); if (M + l.h <= footTop - 20) { L = l; lim = x; break; } }
+    const list = d.aiParts ? PART_LIMITS : LIMITS;
+    let L = null, lim = list[list.length - 1];
+    for (const x of list) { const l = layout(ctx, d, x); if (M + l.h <= footTop - 20) { L = l; lim = x; break; } }
     if (!L) L = layout(ctx, d, lim);
     let y = M;
     L.blocks.forEach(b => {
@@ -126,7 +142,8 @@
   // 等字型：頁面 CSS 已載入思源宋體與黑體，這裡確保圖卡用到的字重可用；最多等 2.5 秒，逾時就用系統字型。
   // 網頁字型依字元分段載入，所以要用圖卡上實際的字去載。
   const textOf = d => [d.methodName, d.date, d.question, d.title, d.subtitle, d.tag, d.aiKey, GG.SHARE_TEXT.aiLabel, GG.SHARE_TEXT.questionPrefix,
-    d.footer && d.footer.motto, d.footer && d.footer.url].concat((d.plain || []).map(p => p.label + p.text), (d.hexes || []).map(h => h.cap)).filter(Boolean).join('');
+    d.footer && d.footer.motto, d.footer && d.footer.url].concat((d.plain || []).map(p => p.label + '：' + p.text + '、'), (d.hexes || []).map(h => h.cap),
+    (d.aiParts || []).map(p => p.label + p.text)).filter(Boolean).join('');
   function fontsReady(d) {
     if (!document.fonts || !document.fonts.load) return Promise.resolve();
     const t = textOf(d) + '…（）';

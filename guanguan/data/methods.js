@@ -386,6 +386,8 @@
     download: '下載圖片',
     close: '收起',
     aiLabel: 'AI 解讀',
+    // 合參圖卡（2026-12-02 使用者定案）：AI 區分「綜合結論、每種方法一段、結論建議」。
+    aiSummary: '綜合結論', aiAdvice: '結論建議',
     now: '現在的狀況', toward: '事情的走向', noChange: '沒有動爻，事情大致維持現狀',
     literal: '白話',
     relation: '體用',

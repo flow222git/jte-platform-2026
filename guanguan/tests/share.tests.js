@@ -101,6 +101,35 @@ T.suite('share', async () => {
     T.eq(sh.sessionCardData(s, [a], { showQuestion: true }).question, Q);
   });
 
+  const SYN7 = ['【一句定錨】', '三種方法語氣不同，可以去，但別把結果當成許可。', '',
+    '【各體系觀點】', '擲筊：回應「可」，是單純的同意。', '', '梅花易數：用克體，有壓力，宜謹慎。', '續寫的一行。', '', '求籤：詩句偏正面。', '',
+    '【共同之處】', '時：一致。', '', '【歧異之處】', '勢：矛盾。', '', '【可觀察的訊號】', '看身體狀況。', '',
+    '【結論與建議】', '可以去走走，先不要做大決定。', '', '【限制】', '這是詮釋。'].join(String.fromCharCode(10));
+
+  await T.check('合參三段：綜合結論、每種方法一段、結論建議；舊格式回 null', () => {
+    const parts = sh.synthesisParts(SYN7);
+    T.deepEq(parts, [
+      { label: S.aiSummary, text: '三種方法語氣不同，可以去，但別把結果當成許可。' },
+      { label: '擲筊', text: '回應「可」，是單純的同意。' },
+      { label: '梅花易數', text: '用克體，有壓力，宜謹慎。續寫的一行。' },
+      { label: '求籤', text: '詩句偏正面。' },
+      { label: S.aiAdvice, text: '可以去走走，先不要做大決定。' }
+    ]);
+    T.eq(sh.synthesisParts('【一句定錨】\n舊格式。\n\n【各體系觀點】\n擲筊：可。\n\n【限制】\nx'), null, '沒有結論與建議');
+    T.eq(sh.synthesisParts('【一句定錨】\n一句。\n\n【各體系觀點】\n沒有方法名的一段。\n\n【結論與建議】\n建議。'), null, '讀不到方法段落');
+    T.eq(sh.synthesisParts(null), null);
+  });
+
+  await T.check('合參圖卡：最新一則是七段才有 aiParts；舊格式只有綜合結論', () => {
+    const a = liuyao([9, 7, 7, 8, 8, 8]), b = jb();
+    const s = { question: Q, createdAt: NOW, synthesis: [{ at: NOW, text: SYN7 }] };
+    const d = sh.sessionCardData(s, [a, b]);
+    T.eq(d.aiParts.length, 5); T.eq(d.aiParts[4].label, S.aiAdvice);
+    s.synthesis.push({ at: NOW, text: '【一句定錨】\n舊格式的新一則。\n\n【限制】\nx' });
+    const d2 = sh.sessionCardData(s, [a, b]);
+    T.eq(d2.aiParts, null, '最新一則是舊格式'); T.eq(d2.aiKey, '舊格式的新一則。');
+  });
+
   await T.check('頁尾標語與網址；檔名 guanguan-YYYYMMDD-HHmm.png', () => {
     const d = sh.cardData(jb());
     T.eq(d.footer.motto, GG.ENTRY_TEXT.motto); T.eq(d.footer.url, S.url);
