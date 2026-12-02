@@ -52,8 +52,8 @@
   - 下卦＝（年支數＋農曆月＋農曆日＋時支數）÷ 8 的餘數。
   - 動爻＝（年支數＋農曆月＋農曆日＋時支數）÷ 6 的餘數。
   - 除卦數時餘 0 取 8，除動爻時餘 0 取 6。
-- **數字起卦**（兩數）：上卦＝第一數 ÷ 8，下卦＝第二數 ÷ 8，動爻＝兩數和 ÷ 6；餘數規則同上。
-- **互卦**：本卦二、三、四爻為互卦下卦，三、四、五爻為互卦上卦。
+- **數字起卦**（兩數）：上卦＝第一數 ÷ 8，下卦＝第二數 ÷ 8，動爻＝（兩數和＋起卦當下時支數）÷ 6；餘數規則同上。（Task 3 查證後依原典〈物數占例〉「取爻當以時加之」修正，原典鄰夜扣門占、老人有憂色占兩例一致；指揮者決定，待使用者確認。）
+- **互卦**：本卦二、三、四爻為互卦下卦，三、四、五爻為互卦上卦。乾為天、坤為地沒有互卦（二至五爻同為一卦），依原典「乾坤無互，互其變卦」改取變卦的互卦。
 - **體用**：動爻所在的經卦為用卦，另一個經卦為體卦。
 - **體用關係**（以體為我）：用生體、體克用、比和、體生用、用克體，五種擇一。
 - **八卦五行**：乾、兌屬金；震、巽屬木；坎屬水；離屬火；艮、坤屬土。
@@ -164,7 +164,7 @@ GG.MEIHUA_ACCEPTANCE = [ { id, sourceId, location, input: { method:'time'|'numbe
 **Interfaces — Produces:** `GG.meihua`：
 - `fromTime(utcMs, timeZone, ziRule) → chart`
 - `fromNumbers(a, b) → chart`（正整數，1–9999）
-- `fromText(text) → chart`（僅在 Task 3 查證出字數起卦規則時實作；否則不提供，並在報告說明）
+- `fromText`：3a 不做。原典字占需要筆畫或聲調資料，留待之後另議（指揮者決定）。
 - `chart = { method, inputs, upper, lower, moving, primaryHex, mutualHex, changedHex, ti, yong, tiElement, yongElement, relation, lines:[6/7/8/9 ×6], ruleSetVersion:'meihua-v1', ruleTrace:[ { ruleId, inputs, output, sourceId } ] }`
   - `lines` 只有動爻是 6 或 9，供 `GG.hex.analyze` 與經文查詢沿用。
   - `relation` 是 Task 3 的 relation id。
