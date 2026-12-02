@@ -1,7 +1,7 @@
 // 首頁 index.html 的發版檢查：本機 script 與樣式表都要帶同一個 ?v= 版本號，避免瀏覽器快取到新舊混搭的檔案。
 // 注意：這個測試檔用的是真實同源 localStorage（會建立並清掉測試資料），請在乾淨的瀏覽器設定檔（無個人資料）下執行。
 T.suite('page', async () => {
-  const VERSION = '3d5';
+  const VERSION = '3d6';
   const localRefs = async () => {
     const html = await (await fetch('../index.html', { cache: 'no-store' })).text();
     const refs = [];
@@ -78,7 +78,8 @@ T.suite('page', async () => {
     const f = await openApp();
     try {
       const W = f.contentWindow, E = W.GG.ENTRY_TEXT;
-      T.eq(W.document.querySelectorAll('#app .entry').length, 1, '首頁入口數');
+      T.eq(W.document.querySelectorAll('#app .entry').length, 2, '首頁入口數（開始問事、線上解籤）');
+      T.ok(q(f, '#enter-jieqian') && q(f, '#enter-jieqian .entry-title').textContent === E.jieqian.title, '線上解籤入口標題取 ENTRY_TEXT.jieqian');
       T.ok(q(f, '#enter') && q(f, '#enter .entry-title').textContent === E.title, '入口標題要取 ENTRY_TEXT.title');
       T.eq(E.title, '開始問事');
       T.eq(q(f, '#enter .entry-sub').textContent, E.sub);
@@ -666,6 +667,52 @@ T.suite('page', async () => {
         const row = q(f, `.row[data-id="${id}"]`);
         T.ok(row && /籤/.test(row.textContent) && !/六爻/.test(row.textContent), '紀錄頁實體籤標示：' + (row && row.textContent));
       });
+    } finally { cleanup(GG, before); f.remove(); }
+  });
+  await T.check('線上解籤：首頁獨立入口直接進實體籤表單；問題必填、存成實體籤紀錄；有 AI 解籤按鈕；返回回首頁', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, JT = GG.ENTRY_TEXT.jieqian;
+    const before = idsOf(GG);
+    const slip7 = GG.qian.find('guandi100', 'std-100', 7);
+    try {
+      q(f, '#enter-jieqian').click();
+      T.ok(q(f, '#qt-question') && q(f, '#qt-num'), '應直接進實體籤表單並有問題欄');
+      T.eq(q(f, '#qt-question').maxLength, 300, '問題欄上限與問事頁相同');
+      T.ok(text(f).indexOf(JT.formTitle) >= 0 && text(f).indexOf(JT.eyebrow) >= 0, '標頭用線上解籤文案');
+      T.ok(!q(f, '.buyi-q'), '問題可編輯，不該顯示唯讀的「你問」');
+      T.ok(q(f, '#qt-photo'), '要有拍照區');
+      noHScroll(f, '線上解籤表單');
+      // 沒寫問題不能存
+      pick(f, 'trad', 'guandi100');
+      setVal(f, '#qt-num', '7');
+      pick(f, 'match', 'yes');
+      q(f, '#save').click();
+      T.eq(newIds(GG, before).length, 0, '問題空白時不該存檔');
+      T.eq(q(f, '#qt-msg').textContent, JT.questionMissing, '問題空白的提示');
+      T.eq(W.document.activeElement && W.document.activeElement.id, 'qt-question', '提示後聚焦問題欄');
+      setVal(f, '#qt-question', '測試：線上解籤問工作');
+      q(f, '#save').click();
+      await waitFor(f, '#qian-poem');
+      T.ok(text(f).indexOf(slip7.lines[0]) >= 0, '判讀頁顯示關帝第 7 籤');
+      const made = newIds(GG, before);
+      T.eq(made.length, 1, '應存下一筆紀錄');
+      const r = GG.store.create().get(made[0]);
+      T.eq(r.question, '測試：線上解籤問工作', 'question');
+      T.eq(r.castMethod, 'manual', '存成實體籤');
+      T.eq(r.slip.tradition, 'guandi100', 'tradition');
+      T.ok(r.askedAt, '要有 askedAt');
+      if (GG.CONFIG.aiQian === true && GG.CONFIG.aiNewMethods === true) T.ok(q(f, '#ai-go') && /解籤/.test(q(f, '#ai-go').textContent), '判讀頁要有「請 AI 解籤」');
+      // 返回：表單有填時先確認，確定後回首頁、不存檔
+      q(f, '#logo').click();
+      q(f, '#enter-jieqian').click();
+      setVal(f, '#qt-question', '測試：填了一半');
+      W.confirm = () => false;
+      q(f, '#back').click();
+      T.ok(q(f, '#qt-question'), '取消確認要留在表單');
+      W.confirm = () => true;
+      q(f, '#back').click();
+      T.ok(q(f, '#enter-jieqian'), '確定離開回首頁');
+      T.eq(newIds(GG, before).length, 1, '離開不該多存紀錄');
     } finally { cleanup(GG, before); f.remove(); }
   });
   // ───── 3b Task 7 審查小項：揭曉前資料檔缺漏的出路 ─────
