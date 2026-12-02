@@ -127,10 +127,42 @@ T.suite('share', async () => {
     const a = liuyao([9, 7, 7, 8, 8, 8]), b = jb();
     const s = { question: Q, createdAt: NOW, synthesis: [{ at: NOW, text: SYN7 }] };
     const d = sh.sessionCardData(s, [a, b]);
-    T.eq(d.aiParts.length, 5); T.eq(d.aiParts[4].label, S.aiAdvice);
+    T.deepEq(d.aiParts, [
+      { label: S.aiSummary, text: '三種方法語氣不同，可以去，但別把結果當成許可。' },
+      { label: S.aiAdvice, text: '可以去走走，先不要做大決定。' }
+    ], '總覽只放綜合結論與結論建議，方法段落各自一張');
     s.synthesis.push({ at: NOW, text: '【一句定錨】\n舊格式的新一則。\n\n【限制】\nx' });
     const d2 = sh.sessionCardData(s, [a, b]);
     T.eq(d2.aiParts, null, '最新一則是舊格式'); T.eq(d2.aiKey, '舊格式的新一則。');
+  });
+
+  await T.check('合參多張：總覽＋每種方法一張、頁碼、方法段落全文、問題預設不印', () => {
+    const a = jb(), b = meihua(), c = qian({ mode: 'temple', tradition: 'guandi100', slipId: 99, matches: true });
+    const s = { question: Q, createdAt: NOW, synthesis: [{ at: NOW, text: SYN7 }] };
+    const cards = sh.sessionCards(s, [a, null, b, c]);
+    T.eq(cards.length, 4, '總覽＋三種方法');
+    T.deepEq(cards.map(d => d.page), ['1/4', '2/4', '3/4', '4/4']);
+    T.eq(cards[0].kind, 'session');
+    T.deepEq(cards.slice(1).map(d => d.methodName), [a, b, c].map(r => sh.cardData(r).methodName));
+    cards.slice(1).forEach(d => { T.eq(d.sessionOf, S.sessionMethod); T.eq(d.aiTitle, S.aiSynMethod); T.eq(d.aiKey, null, '方法卡不放單法 AI'); });
+    T.eq(cards[1].aiText, '回應「可」，是單純的同意。');
+    T.eq(cards[2].aiText, '用克體，有壓力，宜謹慎。續寫的一行。', '方法段落放全文');
+    T.eq(cards[3].aiText, '詩句偏正面。', '求籤用名稱對上');
+    T.eq(cards[2].title, sh.cardData(b).title, '方法卡保留該法的結果');
+    cards.forEach(d => { T.eq(d.question, S.hiddenQuestion); T.eq(d.date, cards[0].date); });
+    T.ok(JSON.stringify(cards).indexOf(Q) < 0, '預設不含問題');
+    T.ok(sh.sessionCards(s, [a, b, c], { showQuestion: true }).every(d => d.question === Q));
+  });
+
+  await T.check('合參多張：舊格式方法卡只有結果與白話；沒有紀錄只剩總覽', () => {
+    const a = jb(), b = meihua();
+    const s = { question: Q, createdAt: NOW, synthesis: [{ at: NOW, text: '【一句定錨】\n舊的。\n\n【限制】\nx' }] };
+    const cards = sh.sessionCards(s, [a, b]);
+    T.eq(cards.length, 3);
+    T.eq(cards[1].aiText, null); T.eq(cards[2].aiText, null);
+    T.deepEq(cards[2].plain, sh.cardData(b).plain);
+    const none = sh.sessionCards({ question: Q, createdAt: NOW, synthesis: [] }, [null]);
+    T.eq(none.length, 1); T.eq(none[0].page, undefined, '只有一張不標頁碼');
   });
 
   await T.check('頁尾標語與網址；檔名 guanguan-YYYYMMDD-HHmm.png', () => {

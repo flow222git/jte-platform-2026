@@ -375,3 +375,7 @@ mark.qp-diff{background:var(--warn-soft);color:var(--warn);border-radius:2px;pad
 .share-panel h3{font-family:var(--serif);font-weight:500;font-size:17px;margin:0}
 .share-q{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink-soft)}
 .share-img{display:block;width:100%;max-width:360px;height:auto;margin:0 auto;border:1px solid var(--line);border-radius:8px;background:var(--paper)}
+/* 合參多張：橫向捲動，一次看一張多一點，不撐開頁面寬度 */
+.share-imgs.many{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;max-width:100%}
+.share-imgs.many .share-img{flex:0 0 78%;max-width:300px;margin:0;scroll-snap-align:start}
+.share-count{margin:0}

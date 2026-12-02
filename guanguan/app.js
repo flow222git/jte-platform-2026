@@ -1770,7 +1770,7 @@
     $app.querySelectorAll('[data-open]').forEach(b => { b.onclick = () => showReading(b.dataset.open); });
     by('sdel').onclick = () => deleteSession(s, showHistory);
     by('sshare').onclick = () => GG.shareUI.open(by('share-box'),
-      show => GG.share.sessionCardData((sessions.get(s.id) || s), rids.map(rid => store.get(rid)), { showQuestion: show }), GG.share.fileName(s.createdAt));
+      show => GG.share.sessionCards((sessions.get(s.id) || s), rids.map(rid => store.get(rid)), { showQuestion: show }), (i, n) => GG.share.fileName(s.createdAt, i, n));
     synthesisSection(s, recs, by('syn'));
   }
 
