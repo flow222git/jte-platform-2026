@@ -40,6 +40,16 @@ T.suite('session', async () => {
     T.eq(GG.session.next(s), null);
   });
 
+  await T.check('create 接受擲筊與六十甲子籤，next 依計畫順序', () => {
+    const plan = [{ id: 'qian', castOption: 'temple' }, { id: 'liuyao', castOption: 'yarrow' }, { id: 'jiaobei', castOption: 'online' }, { id: 'meihua', castOption: 'numbers' }];
+    const s = mkSession({ plannedMethods: plan });
+    T.deepEq(s.plannedMethods, plan);
+    plan.forEach((p, i) => { s.readingIds = plan.slice(0, i).map((x, k) => 'r' + k); T.deepEq(GG.session.next(s), p); });
+    s.readingIds = ['r0', 'r1', 'r2', 'r3']; T.eq(GG.session.next(s), null);
+    T.throws(() => mkSession({ plannedMethods: [{ id: 'jiaobei', castOption: 'temple' }] }), '擲筊沒有 temple');
+    T.throws(() => mkSession({ plannedMethods: [{ id: 'qian', castOption: 'physical' }] }), '籤沒有 physical');
+  });
+
   await T.check('add 後 get/list 回傳拷貝，重複 id 拒絕', () => {
     const { st } = mk(); const s = mkSession();
     T.ok(st.add(s).ok); T.eq(st.add(s).ok, false);

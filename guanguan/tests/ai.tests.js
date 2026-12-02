@@ -539,6 +539,19 @@ T.suite('ai', async () => {
     T.eq(ggValidateSuggest(p), null);
     T.eq(ggValidateSuggest(JSON.parse(JSON.stringify(GG.ai.buildSuggestRequest('要不要換工作？')))), null);
   });
+  await T.check('aiNewMethods 為 false：建議請求只有六爻與梅花易數，通過 canonical 驗證；suggest 濾掉新方法', async () => {
+    T.eq(GG.CONFIG.aiNewMethods, false);
+    T.ok(GG.METHODS.some(m => m.id === 'jiaobei') && GG.METHODS.some(m => m.id === 'qian'), '註冊表已有新方法');
+    T.deepEq(GG.ai.aiMethodIds(), ['liuyao', 'meihua']);
+    const p = JSON.parse(JSON.stringify(GG.ai.buildSuggestRequest('要不要換工作？')));
+    T.deepEq(p.methods.map(m => m.id), ['liuyao', 'meihua']);
+    T.eq(ggValidateSuggest(p), null);
+    await withFlag('aiNewMethods', true, () => T.deepEq(GG.ai.aiMethodIds(), ['liuyao', 'meihua', 'jiaobei', 'qian']));
+    await withFlag('aiSuggest', true, async () => {
+      const res = await GG.ai.suggest('要不要換工作？', () => resp(200, { model: 'm', items: [{ id: 'qian', reason: '看籤詩。' }, { id: 'jiaobei', reason: '問可否。' }, { id: 'meihua', reason: '看體用。' }] }));
+      T.eq(res.ok, true); T.deepEq(res.items.map(x => x.id), ['meihua']);
+    });
+  });
   await T.check('suggest：旗標關閉時不送出', async () => {
     let n = 0;
     const res = await withFlag('aiSuggest', false, () => GG.ai.suggest('要不要換工作？', () => { n += 1; return resp(200, {}); }));

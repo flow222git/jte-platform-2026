@@ -141,11 +141,19 @@
   const REASON_MAX = 120;
   const NEW_MODE_MSG = { disabled: '這項 AI 功能尚未開放', question: '請先寫下要問的事', notDone: '這一席還沒占完，占完才能合參', mismatch: '紀錄與本席的計畫不符' };
 
+  // 可送 AI 的方法 id（依註冊表順序、只取 live）。Worker 支援擲筊與籤之前（CONFIG.aiNewMethods 不為 true），只送六爻與梅花易數。
+  const AI_BASE_METHODS = ['liuyao', 'meihua'];
+  function aiMethodIds() {
+    const all = GG.CONFIG && GG.CONFIG.aiNewMethods === true;
+    return GG.METHODS.filter(m => m.status === 'live' && (all || AI_BASE_METHODS.indexOf(m.id) >= 0)).map(m => m.id);
+  }
+
   function buildSuggestRequest(question) {
+    const ids = aiMethodIds();
     return {
       mode: 'suggest',
       question: clip(String(question || '').trim(), LIMIT.question),
-      methods: GG.METHODS.filter(m => m.status === 'live').map(m => ({
+      methods: GG.METHODS.filter(m => ids.indexOf(m.id) >= 0).map(m => ({
         id: m.id, name: m.name, goodFor: m.goodFor.slice(0, 3).map(s => clip(s, 200))
       }))
     };
@@ -181,7 +189,7 @@
     const f = resolveFetch(fetchImpl);
     if (!f) return { ok: false, error: MSG.network };
     const o = Object.assign({ timeoutMs: TIMEOUT_MS, endpoint: GG.CONFIG.aiEndpoint }, opts);
-    const known = GG.METHODS.filter(m => m.status === 'live').map(m => m.id);
+    const known = aiMethodIds();
     return send(f, o, JSON.stringify(req), data => {
       const seen = [];
       const items = (data && Array.isArray(data.items) ? data.items : []).filter(x => {
@@ -242,5 +250,5 @@
     }
   }
   GG.ai = { buildRequest, interpret, clip, LIMIT, MSG, liuyaoFacts, readingFact,
-    buildSuggestRequest, buildSynthesisRequest, suggest, synthesize };
+    aiMethodIds, buildSuggestRequest, buildSynthesisRequest, suggest, synthesize };
 })();
