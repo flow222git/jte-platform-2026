@@ -544,7 +544,8 @@ T.suite('ai', async () => {
     const onlyKeys = (o, keys) => Object.keys(o).every((k) => keys.includes(k));
     const hasAll = (o, keys) => keys.every((k) => Object.prototype.hasOwnProperty.call(o, k));
     // 依碼點計字數（前端以碼點截斷自貼原文，罕用字不會被算成兩字）
-    const isText = (v, max) => typeof v === 'string' && v.trim().length >= 1 && Array.from(v).length <= max;
+    const isText = (v, max) => typeof v === 'string' && v.trim().length >= 1 && Array.from(v).length <= max
+      && !/[\u0000-\u001F\u007F\u2028\u2029]/.test(v);
     const textOrNull = (v, max) => v === null || isText(v, max);
     const isGanzhi = (v) => typeof v === 'string' && v.length === 2 && STEMS.includes(v[0]) && BRANCHES.includes(v[1])
       && STEMS.indexOf(v[0]) % 2 === BRANCHES.indexOf(v[1]) % 2;
@@ -574,6 +575,8 @@ T.suite('ai', async () => {
     if (f.textSource === 'canonical') {
       if (f.tradition === null || f.slipId === null || f.ganzhi === null) return '籤詩資料缺漏。';
       if (f.ganzhi !== ganzhiOf(f.slipId)) return '籤號與干支不一致。';
+    } else if (f.ganzhi !== null || f.wuxingNote !== null || f.status !== null) {
+      return '自貼籤詩不應有干支、五行說明或查證狀態。';
     }
     return null;
   }
@@ -914,13 +917,16 @@ T.suite('ai', async () => {
       p => { F(p).allusions = new Array(9).fill('典故'); }, p => { F(p).allusions = ['a'.repeat(21)]; }, p => { F(p).allusions = [{ title: 'x' }]; },
       p => { F(p).allusions = 'x'; }, p => { F(p).wuxingNote = 'a'.repeat(41); }, p => { F(p).wuxingNote = 5; },
       p => { F(p).tradition = 'a'.repeat(21); }, p => { F(p).version = 'a'.repeat(41); }, p => { F(p).drawCount = 0; },
-      p => { F(p).drawCount = null; }, p => { F(p).drawCount = '3'; }
+      p => { F(p).drawCount = null; }, p => { F(p).drawCount = '3'; },
+      p => { F(p).lines[0] += '\n'; }, p => { F(p).allusions = ['典\n故']; }, p => { F(p).tradition = '籤\n系'; },
+      p => { F(p).version = '版\n本'; }, p => { F(p).wuxingNote = '木\n火'; }, p => { F(p).lines[0] = '詩\u2028句'; }
     ];
     bad.forEach((f, i) => { const p = JSON.parse(base); f(p); T.ok(ggValidateQian(p) !== null, '第 ' + i + ' 種應被擋'); });
     T.eq(ggValidateQian(JSON.parse(base)), null);
     const userBad = [
       p => { F(p).textSource = 'canonical'; }, p => { F(p).drawCount = 2; }, p => { F(p).ganzhi = '甲'; },
-      p => { F(p).status = 'maybe'; }, p => { F(p).lines = []; }, p => { F(p).extra = 1; }
+      p => { F(p).status = 'maybe'; }, p => { F(p).lines = []; }, p => { F(p).extra = 1; },
+      p => { F(p).ganzhi = '甲子'; }, p => { F(p).wuxingNote = '木'; }, p => { F(p).status = 'verified'; }
     ];
     userBad.forEach((f, i) => { const p = JSON.parse(userBase); f(p); T.ok(ggValidateQian(p) !== null, '自貼第 ' + i + ' 種應被擋'); });
     T.eq(ggValidateQian(JSON.parse(userBase)), null);
@@ -936,6 +942,7 @@ T.suite('ai', async () => {
       f => { f.extra = 1; }, f => { f.castBy = 'temple'; }, f => { f.method = 'qian'; }, f => { delete f.meaning; }, f => { delete f.castBy; }
     ];
     bad.forEach((g, i) => { const f = JSON.parse(base); g(f); T.ok(ggValidateJiaobeiFacts(f) !== null, '第 ' + i + ' 種應被擋'); });
+    [g => { g.result = '聖\n筊'; }, g => { g.faces = '一平\n一凸'; }].forEach(g => { const f = JSON.parse(base); g(f); T.ok(ggValidateJiaobeiFacts(f) !== null, '擲筊文字含換行'); });
     T.ok(ggValidateJiaobeiFacts(null) !== null && ggValidateJiaobeiFacts([]) !== null);
   });
 
@@ -958,6 +965,19 @@ T.suite('ai', async () => {
       res = await GG.ai.interpretQian(r, f); T.eq(res.ok, false, 'aiQian 關閉');
     });
     T.eq(n, 0, '以上都不該送出');
+  });
+
+  await T.check('interpretQian：組請求丟例外時回前端專用訊息，不送出', async () => {
+    await withFlag('aiQian', true, () => withFlag('aiNewMethods', true, async () => {
+      const orig = GG.methods.aiFacts;
+      let n = 0;
+      GG.methods.aiFacts = () => { throw new Error('boom'); };
+      try {
+        const res = await GG.ai.interpretQian(qOnline(), () => { n += 1; return resp(200, { reading: 'x', model: 'm' }); });
+        T.deepEq(res, { ok: false, error: '這筆籤紀錄的資料不完整，無法送出。' });
+        T.eq(n, 0);
+      } finally { GG.methods.aiFacts = orig; }
+    }));
   });
 
   await T.check('interpretQian 200：回傳文字與模型，送出的是契約 JSON；HTTP 錯誤照舊對應', async () => {

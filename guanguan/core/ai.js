@@ -142,7 +142,8 @@
   // 都由 CONFIG 旗標控制，Worker 部署前預設不送；單卦 interpret 請求不帶 mode。
   const REASON_MAX = 120;
   const NEW_MODE_MSG = { disabled: '這項 AI 功能尚未開放', question: '請先寫下要問的事', notDone: '這一席還沒占完，占完才能合參', mismatch: '紀錄與本席的計畫不符',
-    notQian: '這筆紀錄不是求籤紀錄' };
+    notQian: '這筆紀錄不是求籤紀錄',
+    qianIncomplete: '這筆籤紀錄的資料不完整，無法送出。' };
 
   // 可送 AI 的方法 id（依註冊表順序、只取 live）。Worker 支援擲筊與籤之前（CONFIG.aiNewMethods 不為 true），只送六爻與梅花易數。
   const AI_BASE_METHODS = ['liuyao', 'meihua'];
@@ -248,7 +249,7 @@
       const req = buildQianRequest(r);
       if (!req.question) return { ok: false, error: NEW_MODE_MSG.question };
       body = JSON.stringify(req);
-    } catch (e) { return { ok: false, error: MSG[400] }; }
+    } catch (e) { return { ok: false, error: NEW_MODE_MSG.qianIncomplete }; }
     const f = resolveFetch(fetchImpl);
     if (!f) return { ok: false, error: MSG.network };
     const o = Object.assign({ timeoutMs: TIMEOUT_MS, endpoint: GG.CONFIG.aiEndpoint }, opts);
