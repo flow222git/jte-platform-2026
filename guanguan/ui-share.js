@@ -76,7 +76,7 @@
   ];
   // 合參三段版的限制：parts 為［綜合結論、每種方法、結論建議］的行數上限；rows 為要不要列各方法結果。
   const PART_LIMITS = [
-    { rows: true, parts: [3, 2, 3] }, { rows: true, parts: [2, 2, 2] }, { rows: false, parts: [3, 2, 3] },
+    { rows: true, parts: [3, 2, 4] }, { rows: true, parts: [3, 2, 3] }, { rows: true, parts: [2, 2, 2] }, { rows: false, parts: [3, 2, 3] },
     { rows: false, parts: [2, 2, 2] }, { rows: false, parts: [2, 1, 2] }, { rows: false, parts: [1, 1, 1] }, { rows: false, parts: null }
   ];
 
