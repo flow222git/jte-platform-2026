@@ -1,6 +1,8 @@
 // 觀觀畫面：唯一碰 DOM 的檔案（古錢與爻條的 HTML 字串在 ui-coins.js）。所有使用者文字都經過 esc() 才進 innerHTML。
 // 動線照 ven-i 卜易：首頁 → 問事 → 靜心 → 擲錢或分蓍（n/6）→ 六爻已成、按「看卦象」→ 判讀。
 // 梅花易數：問事 → 靜心 → 按下起卦（時間或兩個數字）→ 判讀。紀錄依 GG.methods.methodOf 分流顯示。
+// 擲筊：問事 → 靜心 → 線上擲一次或實體三選一 → 結果（一問一筊，不重擲）。線上求籤：問事 → 靜心 → 求籤（只見籤號與干支）
+// → 擲筊確認，非聖筊只能重抽、聖筊才揭曉並存檔。實體籤：問事 → 輸入籤系與籤號、比對版本 → 存檔。筊杯圖與詩句排版在 ui-qian.js。
 // 多法合參（一問一席）：問題與方法 → 確認開席 → 逐一占（沿用上面的起卦畫面）→ 合參總結。席存在 guanguan_sessions_v1。
 (() => {
   const GG = window.GG;
@@ -43,7 +45,8 @@
   }
 
   document.getElementById('stamp').textContent = GG.CONFIG.stamp + (store.persistent ? '' : '・這個瀏覽器無法保存紀錄');
-  const midCast = () => !!(draft && !draft.saved && (draft.coins.length || draft.yarrow.length));
+  // 線上求籤揭曉前已抽過籤也算起卦到一半：離開就不保存（看不到詩，不構成挑籤）。
+  const midCast = () => !!(draft && !draft.saved && ((draft.coins && draft.coins.length) || (draft.yarrow && draft.yarrow.length) || (draft.qp && draft.qp.draws.length)));
   // 擲到一半切走等於重擲，先確認；確定離開就丟掉這次。
   function leave() {
     if (midCast() && !confirm(LEAVE_MSG)) return false;
@@ -100,6 +103,7 @@
     bindResume();
   }
 
+  const PM_IDS = ['liuyao', 'meihua', 'jiaobei', 'qian'];
   // 問事：問題、擲錢方式；時間精度與觀察登記收在次要展開區。prev 用於從靜心頁返回修改。
   function showAsk(prev) {
     if (!castReady()) {
@@ -110,7 +114,9 @@
     const p = prev || {};
     const w = p.watch || {};
     const zi = ZI_LABEL[p.ziRule] ? p.ziRule : loadSettings().ziRule;
-    const pm = p.pm === 'meihua' ? 'meihua' : 'liuyao';
+    const pm = PM_IDS.indexOf(p.pm) >= 0 ? p.pm : 'liuyao';
+    const jbo = p.pm === 'jiaobei' && p.castOption === 'physical' ? 'physical' : 'online';
+    const qno = p.pm === 'qian' && p.castOption === 'temple' ? 'temple' : 'online';
     const tool = p.tool === 'yarrow' ? 'yarrow' : 'coins';
     const mhm = p.mhMethod === 'numbers' ? 'numbers' : 'time';
     const nums = Array.isArray(p.numbers) ? p.numbers : [];
@@ -135,7 +141,16 @@
         ${numsHTML(nums)}
         <p class="fine warn-text" id="nummsg" role="status"></p>
       </div>
-      <details class="watch" ${p.timeEdited || p.intentAtInput || w.until || w.criteria ? 'open' : ''}><summary>起卦時間與預先登記觀察（選填）</summary>
+      <div class="opts" id="jb">
+        <p class="fine">${esc(GG.JIAOBEI.yesNoHint)}</p>
+        <fieldset class="method"><legend>${esc(GG.JIAOBEI_TEXT.optLegend)}</legend>
+          ${optionsOf('jiaobei').map(o => `<label><input type="radio" name="jbo" value="${esc(o.id)}" ${jbo === o.id ? 'checked' : ''}> ${esc(o.name)}</label>`).join('')}</fieldset>
+      </div>
+      <div class="opts" id="qn">
+        <fieldset class="method"><legend>${esc(GG.QIAN_TEXT.optLegend)}</legend>
+          ${optionsOf('qian').map(o => `<label><input type="radio" name="qno" value="${esc(o.id)}" ${qno === o.id ? 'checked' : ''}> ${esc(o.name)}</label>`).join('')}</fieldset>
+      </div>
+      <details class="watch" id="watch" ${p.timeEdited || p.intentAtInput || w.until || w.criteria ? 'open' : ''}><summary>起卦時間與預先登記觀察（選填）</summary>
         <label class="field"><span>這件事從什麼時候開始掛在心上</span><input id="it" type="datetime-local" value="${esc(p.intentAtInput || '')}"></label>
         <label class="field inline"><span>這個時間</span>
           <select id="ip"><option value="approx">大約</option><option value="exact" ${p.intentPrecision === 'exact' ? 'selected' : ''}>精確</option></select></label>
@@ -163,6 +178,10 @@
       by('pmgood').textContent = mm && mm.goodFor.length ? mm.goodFor[0] : '';
       by('ly').hidden = m !== 'liuyao';
       by('mh').hidden = m !== 'meihua';
+      by('jb').hidden = m !== 'jiaobei';
+      by('qn').hidden = m !== 'qian';
+      // 擲筊與籤的紀錄不收觀察登記與起心動念（createJiaobei／createQian 不存這些欄位），起卦時間也固定或另行補錄，所以整區收起。
+      by('watch').hidden = m === 'jiaobei' || m === 'qian';
       by('tfields').hidden = m === 'meihua';
       by('tlock').hidden = m !== 'meihua';
       by('mset').hidden = picked('tool') !== 'coins';
@@ -190,7 +209,7 @@
     const next = force => {
       const q = by('q').value.trim();
       if (!q) { by('q').focus(); return; }
-      const pmv = picked('pm') === 'meihua' ? 'meihua' : 'liuyao';
+      const pmv = PM_IDS.indexOf(picked('pm')) >= 0 ? picked('pm') : 'liuyao';
       const mhv = picked('mhm') === 'numbers' ? 'numbers' : 'time';
       let numbers = null;
       if (pmv === 'meihua' && mhv === 'numbers') {
@@ -213,9 +232,13 @@
         timePrecision: by('p').value, intentAtInput: by('it').value, intentPrecision: by('ip').value,
         ziRule: by('zi').value, watch: { until: by('wu').value || undefined, criteria: by('wc').value },
         method: picked('m') === 'manual' ? 'manual' : 'crypto', coins: [], yarrow: [],
-        pm: pmv, tool: picked('tool') === 'yarrow' ? 'yarrow' : 'coins', mhMethod: mhv, numbers
+        pm: pmv, tool: picked('tool') === 'yarrow' ? 'yarrow' : 'coins', mhMethod: mhv, numbers,
+        castOption: pmv === 'jiaobei' ? (picked('jbo') === 'physical' ? 'physical' : 'online')
+          : pmv === 'qian' ? (picked('qno') === 'temple' ? 'temple' : 'online') : undefined
       };
-      showCalm();
+      // 實體籤已在廟裡抽好，不必再靜心，直接輸入。
+      if (pmv === 'qian' && draft.castOption === 'temple') showTempleQian();
+      else showCalm();
     };
     by('next').onclick = () => next(false);
   }
@@ -234,6 +257,7 @@
 
   // 靜心（ven-i buyiQuestion：「卜易 · 靜心」與「靜好了，開始擲錢」）
   function showCalm() {
+    if (draft.pm === 'jiaobei' || draft.pm === 'qian') { showCalmJQ(); return; }
     const manual = draft.method === 'manual';
     const meihua = draft.pm === 'meihua', yarrow = !meihua && draft.tool === 'yarrow';
     const how = meihua
@@ -402,6 +426,223 @@
     draft.saved = { r, error: !res.ok ? res.error : store.persistent ? null : '這個瀏覽器無法保存紀錄', seatError: attachSeat(r, res) };
   }
 
+  // ───── 擲筊、線上求籤、實體籤 ─────
+  // 這幾個畫面都只讀 draft（問題、castOption，以及多法合參時的 draft.seat），席內也能直接沿用：
+  // seatHTML 顯示席進度，simpleBase 帶 sessionId，存檔後 attachSeat 記進席。
+  const QUI = GG.uiQian;
+  const qianName = () => GG.methods.get('qian').name;
+  // 擲筊與求籤紀錄的共用欄位。createJiaobei／createQian 只收這些欄位（不收觀察登記與起心動念）。
+  function simpleBase(castAt, timePrecision) {
+    return {
+      question: draft.question, askedAt: draft.askedAt, castAt,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      timePrecision: timePrecision === 'approx' ? 'approx' : 'exact',
+      sessionId: draft.seat ? draft.seat.sessionId : undefined
+    };
+  }
+  // 存檔並記進席；回傳 renderReading 要用的錯誤訊息。
+  function storeNew(r) {
+    const res = store.add(r);
+    return { r, error: !res.ok ? res.error : store.persistent ? null : '這個瀏覽器無法保存紀錄', seatError: attachSeat(r, res) };
+  }
+  const castFail = (id, e) => {
+    console.error(e);
+    by(id).innerHTML = `<div class="notice warn">這次沒有存下來：${esc(e && e.message)}</div>`;
+  };
+
+  // 擲筊與線上求籤的靜心頁。
+  function showCalmJQ() {
+    const jb = draft.pm === 'jiaobei';
+    const JT = GG.JIAOBEI_TEXT, QT = GG.QIAN_TEXT;
+    const how = jb ? (draft.castOption === 'physical' ? JT.calmPhysical : JT.calmOnline) : QT.calmOnline;
+    render(`${backLink('← 返回修改')}${seatHTML()}${head(esc(GG.methods.get(draft.pm).name) + ' · 靜心', '先靜下來，想著你的問題', '把心定下，將想問的事在心裡想清楚。占問貴在誠，問題越具體，越能對照。')}
+      <div class="buyi-q">你問：${esc(draft.question)}</div>
+      ${jb ? `<p class="fine">${esc(GG.JIAOBEI.yesNoHint)}</p>` : ''}
+      <p class="fine">${esc(how)}</p>`,
+    `<button type="button" class="btn btn-primary" id="start">${esc(jb ? JT.startLabel : QT.drawLabel)}</button>`);
+    by('back').onclick = () => { const d = draft; draft = null; showAsk(d); };
+    by('start').onclick = () => (jb ? showJiaobei() : startQianDraw());
+    refocus(by('start'));
+  }
+
+  // 擲筊：線上按一次擲出兩片；實體三選一。存檔後直接進結果頁，結果頁不提供重擲。
+  function showJiaobei() {
+    const JT = GG.JIAOBEI_TEXT;
+    const online = draft.castOption !== 'physical';
+    const body = online
+      ? QUI.piecesHTML(null, 'jb-cast')
+      : `<div class="jb-choices" role="group" aria-label="${esc(JT.pickLegend)}">${GG.JIAOBEI.results.map(x =>
+        `<button type="button" class="jb-pick" data-r="${esc(x.id)}" aria-pressed="false"><span class="jb-name">${esc(x.name)}</span><span class="jb-faces">${esc(x.faces)}</span></button>`).join('')}</div>`;
+    render(`${backLink()}${seatHTML()}${head(esc(GG.methods.get('jiaobei').name) + ' · ' + esc(optionName('jiaobei', online ? 'online' : 'physical')), esc(JT.castTitle), esc(online ? JT.castHintOnline : JT.castHintPhysical))}
+      <div class="buyi-q">你問：${esc(draft.question)}</div>
+      ${body}
+      <div class="coin-result" id="result" role="status"></div>
+      <p class="fine">${esc(JT.noRetoss)}</p>
+      <div id="castmsg"></div>`,
+    `<button type="button" class="btn btn-primary" id="toss" ${online ? '' : 'disabled'}>${esc(online ? JT.tossLabel : JT.confirmLabel)}</button>`);
+    by('back').onclick = () => { draft = null; showHome(); };
+    const btn = by('toss');
+    let chosen = null;
+    const picks = [...$app.querySelectorAll('.jb-pick')];
+    picks.forEach(b => b.onclick = () => {
+      chosen = b.dataset.r;
+      picks.forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+      btn.disabled = false;
+    });
+    btn.onclick = () => {
+      btn.disabled = true;
+      let saved;
+      try {
+        const toss = online ? GG.jiaobei.toss() : GG.jiaobei.fromResult(chosen);
+        const r = GG.reading.createJiaobei(Object.assign(simpleBase(new Date().toISOString(), 'exact'), { toss, castMethod: online ? 'crypto' : 'manual' }));
+        saved = storeNew(r);
+      } catch (e) { castFail('castmsg', e); return; }
+      picks.forEach(b => { b.disabled = true; });
+      draft.saved = saved;
+      const done = () => { if (draft && draft.saved === saved) draft = null; renderReading(saved.r, saved.error, saved.seatError); };
+      if (!online || reduceMotion()) { done(); return; }
+      // 線上：兩片翻面後停一下，讓人看清楚，再進結果頁。
+      const x = GG.jiaobei.info(saved.r.jiaobei.result);
+      $app.querySelectorAll('#jb-cast .jb-piece').forEach((p, i) => {
+        const face = saved.r.jiaobei.pieces[i];
+        const svg = p.querySelector('.jb-svg');
+        svg.classList.add('flip');
+        setTimeout(() => { p.outerHTML = QUI.pieceHTML(face); }, 160);
+      });
+      by('result').textContent = x.name + '（' + x.faces + '）';
+      const v = view;
+      setTimeout(() => { if (v === view) done(); }, PAUSE_MS);
+    };
+    refocus(online ? btn : picks[0]);
+  }
+
+  // 線上求籤：draft.qp 是 GG.qian.process()。揭曉前畫面只用籤號與 QUI.ganzhiOf，不讀籤詩資料。
+  function startQianDraw() {
+    draft.qp = GG.qian.process();
+    draft.qp.draw();
+    showQianDraw();
+  }
+  function showQianDraw() {
+    const QT = GG.QIAN_TEXT, ds = draft.qp.draws, d = ds[ds.length - 1];
+    const c = d.confirm; // null（還沒擲筊確認）或 {result, pieces}（非聖筊）
+    const x = c ? GG.jiaobei.info(c.result) : null;
+    const past = ds.filter(p => p.confirm).map((p, i) =>
+      `<li>第 ${i + 1} 次：第 ${esc(p.number)} 籤（${esc(QUI.ganzhiOf(p.number))}）・${esc(GG.jiaobei.info(p.confirm.result).name)}</li>`).join('');
+    render(`${backLink()}${seatHTML()}${head(esc(qianName()) + ' · 第 ' + ds.length + ' 次抽籤', esc(c ? QT.notShengTitle(x.name) : QT.drawnTitle), esc(c ? QT.notShengHint : QT.drawnHint))}
+      <div class="buyi-q">你問：${esc(draft.question)}</div>
+      <div class="qn-drawn"><p class="qn-number" id="qn-number">第 ${esc(d.number)} 籤</p><p class="qn-gz">${esc(QUI.ganzhiOf(d.number))}</p></div>
+      ${QUI.piecesHTML(c ? c.pieces : null, 'jb-cast')}
+      <div class="coin-result" id="result" role="status">${esc(c ? x.name + '（' + x.faces + '）' : QT.confirmPrompt)}</div>
+      ${past ? `<details class="more"><summary>${esc(QT.drawsTitle)}</summary><ol class="qn-past">${past}</ol></details>` : ''}
+      <p class="fine">${esc(QT.confirmNote)}</p>
+      <p class="fine">${esc(QT.skipAskNote)}</p>
+      <div id="castmsg"></div>`,
+    c ? `<button type="button" class="btn btn-primary" id="redraw">${esc(QT.redrawLabel)}</button>`
+      : `<button type="button" class="btn btn-primary" id="confirm">${esc(QT.confirmLabel)}</button>`);
+    by('back').onclick = () => { if (leave()) showHome(); };
+    if (c) {
+      by('redraw').onclick = () => { draft.qp.draw(); showQianDraw(); };
+      refocus(by('redraw'));
+      return;
+    }
+    const btn = by('confirm');
+    btn.onclick = () => {
+      btn.disabled = true;
+      const toss = GG.jiaobei.toss();
+      const out = draft.qp.confirm(toss);
+      // 聖筊當下就存檔（看到詩之前），之後離開也不會丟。
+      if (out.revealed) {
+        try {
+          const r = GG.reading.createQian(Object.assign(simpleBase(draft.qp.draws[0].at, 'exact'), { castMethod: 'crypto', qian: { mode: 'online', draws: draft.qp.draws } }));
+          draft.saved = storeNew(r);
+        } catch (e) { castFail('castmsg', e); return; }
+      }
+      const saved = draft.saved;
+      const x2 = GG.jiaobei.info(toss.result);
+      by('result').textContent = x2.name + '（' + x2.faces + '）';
+      $app.querySelectorAll('#jb-cast .jb-piece').forEach((p, i) => { p.outerHTML = QUI.pieceHTML(toss.pieces[i]); });
+      const next = () => {
+        if (saved) { if (draft && draft.saved === saved) draft = null; renderReading(saved.r, saved.error, saved.seatError); }
+        else if (draft && draft.qp) showQianDraw();
+      };
+      if (reduceMotion()) { next(); return; }
+      const v = view;
+      setTimeout(() => { if (v === view) next(); }, PAUSE_MS);
+    };
+    refocus(btn);
+  }
+
+  // 實體籤：籤系、籤號、比對本工具版本；不一致或其他籤系時貼原文（必填）與廟名（選填）。求籤時間可補錄。
+  function showTempleQian() {
+    const QT = GG.QIAN_TEXT;
+    render(`${backLink('← 返回修改')}${seatHTML()}${head(esc(qianName()) + ' · ' + esc(optionName('qian', 'temple')), esc(QT.templeTitle), esc(QT.templeHint))}
+      <div class="buyi-q">你問：${esc(draft.question)}</div>
+      <fieldset class="method"><legend>${esc(QT.traditionLegend)}</legend>
+        <label><input type="radio" name="trad" value="60jiazi" checked> ${esc(qianName())}</label>
+        <label><input type="radio" name="trad" value="other"> ${esc(QT.otherTradition)}</label></fieldset>
+      <div id="qt-num-wrap"><label class="field"><span>${esc(QT.numberLabel)}</span>
+        <input id="qt-num" type="number" inputmode="numeric" min="1" max="60" step="1"></label></div>
+      <div class="qt-version" id="qt-version" hidden></div>
+      <fieldset class="method" id="qt-match" hidden><legend>${esc(QT.matchQuestion)}</legend>
+        <label><input type="radio" name="match" value="yes"> ${esc(QT.matchYes)}</label>
+        <label><input type="radio" name="match" value="no"> ${esc(QT.matchNo)}</label></fieldset>
+      <div class="opts" id="qt-user" hidden>
+        <label class="field"><span>${esc(QT.userTextLabel)}</span><textarea id="qt-text" rows="5" maxlength="400"></textarea></label>
+        <label class="field"><span>${esc(QT.templeLabel)}</span><input id="qt-temple" type="text" maxlength="60"></label>
+      </div>
+      <label class="field"><span>${esc(QT.timeLabel)}</span><input id="qt-time" type="datetime-local" value="${esc(toLocalInput(new Date()))}"></label>
+      <label class="field inline"><span>${esc(QT.precisionLabel)}</span>
+        <select id="qt-prec"><option value="exact">精確</option><option value="approx">大約</option></select></label>
+      <p class="fine warn-text" id="qt-msg" role="status"></p>
+      <p class="fine">${esc(QT.versionNote)}</p>`,
+    `<button type="button" class="btn btn-primary" id="save">${esc(QT.saveLabel)}</button>`);
+    by('back').onclick = () => { const d = draft; draft = null; showAsk(d); };
+    const picked = name => { const x = $app.querySelector(`input[name="${name}"]:checked`); return x ? x.value : ''; };
+    const readNum = () => { const v = by('qt-num').value.trim(); return /^\d{1,2}$/.test(v) && +v >= 1 && +v <= 60 ? +v : null; };
+    let shown = null;
+    const sync = () => {
+      const other = picked('trad') === 'other', n = other ? null : readNum();
+      by('qt-num-wrap').hidden = other;
+      if (n !== shown) {
+        // 換了籤號，先前的「一致／不一致」不再適用。
+        $app.querySelectorAll('input[name="match"]').forEach(x => { x.checked = false; });
+        const s = n ? GG.qian.find(QUI.TRADITION, QUI.VERSION, n) : null;
+        by('qt-version').innerHTML = s ? `<p class="fine">本工具版本：第 ${esc(n)} 籤（${esc(s.ganzhi)}）</p><div class="qian-poem">${QUI.poemHTML(s.lines)}</div>` : '';
+        shown = n;
+      }
+      by('qt-version').hidden = !n;
+      by('qt-match').hidden = !n;
+      by('qt-user').hidden = !(other || (n && picked('match') === 'no'));
+    };
+    $app.querySelectorAll('input[name="trad"],input[name="match"]').forEach(x => x.addEventListener('change', sync));
+    by('qt-num').addEventListener('input', sync);
+    sync();
+    by('save').onclick = () => {
+      const msg = by('qt-msg');
+      const say = (t, el) => { msg.textContent = t; if (el) refocus(el); };
+      const other = picked('trad') === 'other', n = readNum(), m = picked('match');
+      if (!other && !n) { say(QT.numberInvalid, by('qt-num')); return; }
+      if (!other && !m) { say(QT.matchNone, $app.querySelector('input[name="match"]')); return; }
+      const needText = other || m === 'no';
+      const text = by('qt-text').value.trim();
+      if (needText && (!text || Array.from(text).length > 400)) { say(QT.userTextMissing, by('qt-text')); return; }
+      const tv = by('qt-time').value, d = new Date(tv);
+      if (!tv || isNaN(d)) { say(QT.timeInvalid, by('qt-time')); return; }
+      if (d.getTime() > Date.now() + 60000) { say(QT.timeFuture, by('qt-time')); return; }
+      const temple = needText ? by('qt-temple').value.trim() : '';
+      const qian = other
+        ? { mode: 'temple', tradition: null, userText: text, temple }
+        : Object.assign({ mode: 'temple', tradition: QUI.TRADITION, slipId: n, matches: m === 'yes' }, m === 'no' ? { userText: text, temple } : {});
+      let saved;
+      try {
+        saved = storeNew(GG.reading.createQian(Object.assign(simpleBase(d.toISOString(), by('qt-prec').value), { castMethod: 'manual', qian })));
+      } catch (e) { say('這次沒有存下來：' + String(e && e.message)); return; }
+      draft = null;
+      renderReading(saved.r, saved.error, saved.seatError);
+    };
+    refocus(by('qt-num'));
+  }
+
   // 經文查證狀態，有勘誤就附註處數。
   function originalStatus(h) {
     const n = (h.corrections || []).length;
@@ -446,8 +687,14 @@
     </section>`;
   }
   // 起卦方式的顯示名稱。舊紀錄沒有 method 視為六爻、沒有 castTool 視為銅錢。
+  // 擲筊與籤依 castMethod 對回註冊表的起卦方式；其他籤系的籤不掛「六十甲子籤」。
+  const jqOption = r => (GG.methods.methodOf(r) === 'jiaobei' ? (r.castMethod === 'manual' ? 'physical' : 'online') : (r.castMethod === 'manual' ? 'temple' : 'online'));
+  const qianMethodName = r => (r.slip && r.slip.tradition === null ? GG.QIAN_TEXT.otherTraditionName : qianName());
   function castLabel(r) {
-    if (GG.methods.methodOf(r) === 'meihua') {
+    const m = GG.methods.methodOf(r);
+    if (m === 'jiaobei') return optionName('jiaobei', jqOption(r));
+    if (m === 'qian') return qianMethodName(r) + '・' + optionName('qian', jqOption(r));
+    if (m === 'meihua') {
       const c = r.meihua || {};
       return '梅花易數・' + optionName('meihua', c.method) + (c.method === 'numbers' && c.inputs ? '（' + c.inputs.a + '、' + c.inputs.b + '）' : '');
     }
@@ -456,7 +703,10 @@
   }
   // 紀錄列表上的方法名稱。
   function methodLabel(r) {
-    if (GG.methods.methodOf(r) === 'meihua') return GG.methods.get('meihua').name;
+    const m = GG.methods.methodOf(r);
+    if (m === 'jiaobei') return GG.methods.get('jiaobei').name + '・' + optionName('jiaobei', jqOption(r));
+    if (m === 'qian') return castLabel(r);
+    if (m === 'meihua') return GG.methods.get('meihua').name;
     return GG.methods.get('liuyao').name + '・' + (r.castTool === 'yarrow' ? '蓍草' : '銅錢');
   }
   // 判讀頁的三個時間：起心動念、提問、起卦（沒有的就省略）。
@@ -465,7 +715,9 @@
     const rows = [];
     if (valid(r.intentAt)) rows.push(['起心動念', fmt(r.intentAt) + (r.intentPrecision === 'exact' ? '' : '（大約）')]);
     if (valid(r.askedAt)) rows.push(['提問', fmt(r.askedAt)]);
-    rows.push(['起卦', fmt(r.castAt) + (r.timePrecision === 'approx' ? '（大約）' : '') + '・' + castLabel(r)]);
+    const m = GG.methods.methodOf(r);
+    const label = m === 'jiaobei' ? GG.JIAOBEI_TEXT.timeRow : m === 'qian' ? GG.QIAN_TEXT.timeRow : '起卦';
+    rows.push([label, fmt(r.castAt) +(r.timePrecision === 'approx' ? '（大約）' : '') + '・' + castLabel(r)]);
     return `<dl class="times">${rows.map(x => `<div><dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd></div>`).join('')}</dl>`;
   }
 
@@ -475,7 +727,10 @@
   // castAt 在曆法表支援範圍內才可能補排成功；超出範圍時補排只會得到同樣的錯誤。
   const modulesReady = () => !!(GG.cal && GG.najia && GG.reading && GG.reading.najiaSnapshot);
   // 起卦頁需要的 3a 模組（蓍草、梅花、方法註冊表）。
-  const castReady = () => modulesReady() && !!(GG.methods && GG.yarrow && GG.meihua && GG.MEIHUA && GG.reading.createMeihua && GG.MEIHUA_NOTES && GG.METHODS && GG.CAST_ODDS_NOTE && GG.YARROW_ODDS_LINE);
+  const castReady = () => modulesReady() && !!(GG.methods && GG.yarrow && GG.meihua && GG.MEIHUA && GG.reading.createMeihua && GG.MEIHUA_NOTES && GG.METHODS && GG.CAST_ODDS_NOTE && GG.YARROW_ODDS_LINE)
+    // 3b：擲筊與籤（只檢查模組在不在，不讀籤詩資料 GG.QIAN）。
+    && !!(GG.jiaobei && GG.JIAOBEI && GG.qian && GG.qian.process && GG.reading.createJiaobei && GG.reading.createQian
+      && GG.QIAN_TEXT && GG.QIAN_TEXT.optLegend && GG.JIAOBEI_TEXT && GG.uiQian);
   // 排盤與存檔的錯誤轉成給使用者看的說明；原始訊息只留在紀錄 JSON 裡。
   function najiaErrText(e) {
     const s = String(e || '');
@@ -572,7 +827,10 @@
     }
   }
   function renderReading(r, saveError, seatError) {
-    if (GG.methods.methodOf(r) === 'meihua') renderMeihua(r, saveError, seatError);
+    const m = GG.methods.methodOf(r);
+    if (m === 'meihua') renderMeihua(r, saveError, seatError);
+    else if (m === 'jiaobei') renderJiaobei(r, saveError, seatError);
+    else if (m === 'qian') renderQian(r, saveError, seatError);
     else renderLiuyao(r, saveError, seatError);
   }
   // 判讀頁上的席資訊：屬於哪一席的第幾種，底部主按鈕帶到下一種方法或合參總結。
@@ -734,6 +992,81 @@
     bindRecord(r);
   }
 
+  // 擲筊結果頁：名稱、筊面、傳統意義、機率說明。一問一筊，不提供重擲，也沒有 AI 解讀。
+  function renderJiaobei(r, saveError, seatError) {
+    const st = seatStrip(r, seatError);
+    const JT = GG.JIAOBEI_TEXT;
+    const x = GG.jiaobei.info(r.jiaobei.result);
+    const pieces = Array.isArray(r.jiaobei.pieces) ? QUI.piecesHTML(r.jiaobei.pieces) : '';
+    render(`${backLink()}<p class="q-eyebrow">${esc(GG.methods.get('jiaobei').name)} · 結果</p>
+      ${st.html}${saveErrorHTML(saveError)}
+      <div class="buyi-q">你問：${esc(r.question)}</div>
+      ${timesHTML(r)}
+      <section class="anchor jb-result" id="jb-result">${pieces}
+        <h2>${esc(x.name)}</h2><p class="fine">${esc(x.faces)}</p><p class="orig">${esc(x.meaning)}</p></section>
+      <p class="frame-note">${esc(JT.frame)}</p>
+      <p class="fine">${esc(JT.noRetoss)}</p>
+      <p class="fine">${esc(GG.JIAOBEI.oddsNote)}</p>
+      ${riskHTML(r)}
+      ${saveError ? watchHTML(r) : reviewHTML(r)}
+      ${saveError ? '' : followupHTML(r)}
+      ${ACTIONS_HTML}`, st.bar);
+    bindRecord(r);
+  }
+
+  // 籤詩頁（線上揭曉與實體籤共用）：資料檔快照照錄詩四句、干支、五行方位、典故人物標題與對校狀態；
+  // 使用者自貼的原文標「未確認」，一律 escape。AI 解籤只在 aiQian 與 aiNewMethods 都開啟時出現按鈕。
+  function renderQian(r, saveError, seatError) {
+    const st = seatStrip(r, seatError);
+    const QT = GG.QIAN_TEXT, L = QT.labels, slip = r.slip;
+    const online = r.castMethod === 'crypto';
+    const draws = online && Array.isArray(slip.draws) ? slip.draws : [];
+    const title = qianMethodName(r) + (slip.slipId != null ? ' 第 ' + slip.slipId + ' 籤' : '');
+    let body;
+    if (slip.textSource === 'user') {
+      const sm = GG.methods.summary(r);
+      body = `<section class="anchor qian-user"><h2>${esc(title)}<span class="tag warn">${esc(QT.unconfirmed)}</span></h2>
+        <p class="fine">${esc(QT.userTitle)}</p>
+        <p class="orig qian-usertext">${esc(sm.anchor.original)}</p>
+        ${slip.temple ? `<p class="fine">${esc(QT.templeShown)}${esc(slip.temple)}</p>` : ''}
+        <p class="fine">${esc(QT.userNote)}</p></section>`;
+    } else {
+      const s = slip.textSnapshot || {};
+      const al = Array.isArray(s.allusions) ? s.allusions : [];
+      body = `<section class="anchor qian-slip"><h2>${esc(title)}${s.ganzhi ? `（${esc(s.ganzhi)}）` : ''}</h2>
+        <div class="qian-poem" id="qian-poem">${QUI.poemHTML(s.lines)}</div>
+        <dl class="ty">
+          <div><dt>${esc(L.wuxing)}</dt><dd>${esc(s.wuxingNote)}</dd></div>
+          <div><dt>${esc(L.status)}</dt><dd>${esc(QT.status[s.status] || s.status)}</dd></div>
+          ${draws.length ? `<div><dt>${esc(L.draws)}</dt><dd>${esc(QT.drawCount(draws.length))}</dd></div>` : ''}
+        </dl>
+        ${al.length ? `<div class="qian-allusions"><h3>${esc(L.allusions)}</h3><ul>${al.map(a =>
+          `<li>${esc(a.title)}${a.status === 'disputed' ? `<span class="tag warn">${esc(STATUS.disputed)}</span>` : ''}</li>`).join('')}</ul></div>` : ''}
+      </section>`;
+    }
+    const drawList = draws.map((d, i) => `<li>第 ${i + 1} 次：第 ${esc(d.number)} 籤（${esc(QUI.ganzhiOf(d.number))}）・${esc(GG.jiaobei.info(d.confirm && d.confirm.result).name)}</li>`).join('');
+    render(`${backLink()}<p class="q-eyebrow">${esc(qianMethodName(r))} · 籤詩</p>
+      ${st.html}${saveErrorHTML(saveError)}
+      <div class="buyi-q">你問：${esc(r.question)}</div>
+      ${timesHTML(r)}
+      <p class="frame-note">${esc(QT.frame)}</p>
+      ${body}
+      ${slip.tradition === null ? '' : `<p class="fine">${esc(QT.versionNote)}</p>`}
+      ${online ? `<p class="fine">${esc(QT.confirmNote)}</p><p class="fine">${esc(QT.skipAskNote)}</p>` : ''}
+      ${riskHTML(r)}
+      <section class="ai" id="ai" aria-labelledby="ai-h"></section>
+      ${saveError ? watchHTML(r) : reviewHTML(r)}
+      ${drawList ? `<details class="more"><summary>${esc(QT.drawsTitle)}</summary><ol class="qn-past">${drawList}</ol></details>` : ''}
+      ${saveError ? '' : followupHTML(r)}
+      ${ACTIONS_HTML}`, st.bar);
+    aiSection(r, by('ai'), {
+      canAsk: GG.CONFIG.aiQian === true && GG.CONFIG.aiNewMethods === true,
+      ask: () => GG.ai.interpretQian(r),
+      consent: GG.CONFIG.aiQianConsent, title: QT.aiTitle, first: QT.aiButton, redo: QT.aiRedo
+    });
+    bindRecord(r);
+  }
+
   // 判讀頁共用的按鈕：返回、複製、再問、看紀錄、追記、回顧、刪除。追記與回顧只追加，不改原判讀。
   function bindRecord(r) {
     by('back').onclick = showHome;
@@ -781,16 +1114,19 @@
     return out;
   }
   const CHART_DROPPED = '這次 AI 沒有讀到六爻排盤（資料未通過檢查）';
-  function aiSection(r, box) {
+  // opts 讓籤詩頁沿用同一區（結果一樣以 addAiReading 追加在紀錄上）：canAsk 為 false 時不出現按鈕、沒有舊結果就整區拿掉。
+  function aiSection(r, box, opts) {
     if (!box) return;
+    const o = Object.assign({ canAsk: true, ask: () => GG.ai.interpret(r), consent: GG.CONFIG.aiConsent, title: 'AI 解讀', first: '請 AI 解讀這一卦', redo: '再解讀一次' }, opts);
     const items = (Array.isArray(r.aiReadings) ? r.aiReadings : [])
       .filter(x => x && typeof x.text === 'string' && x.text.trim())
       .map(x => ({ at: x.at, model: x.model, text: x.text }));
+    if (!o.canAsk && !items.length) { box.remove(); return; }
     let state = 'idle', error = '', errorChartDropped = false;
     const v = view;
     function draw() {
       box.textContent = '';
-      box.appendChild(el('h3', null, 'AI 解讀')).id = 'ai-h';
+      box.appendChild(el('h3', null, o.title)).id = 'ai-h';
       items.slice().reverse().forEach(x => {
         const item = el('article', 'ai-item');
         const meta = el('p', 'when', (x.at ? fmt(x.at) : '') + (x.model ? '・' + x.model : ''));
@@ -801,13 +1137,14 @@
         if (x.unsaved) item.appendChild(el('p', 'notice warn', '這則解讀沒有存進紀錄（' + x.unsaved + '）。離開這一頁就會消失，需要的話請先自行複製。'));
         box.appendChild(item);
       });
+      if (!o.canAsk) return;
       if (state === 'error') {
         box.appendChild(el('div', 'notice warn', '這次沒有取得 AI 解讀：' + error));
         if (errorChartDropped) box.appendChild(el('p', 'fine', CHART_DROPPED));
       }
-      box.appendChild(el('p', 'fine', GG.CONFIG.aiConsent));
+      box.appendChild(el('p', 'fine', o.consent));
       const actions = el('div', 'actions');
-      const label = state === 'loading' ? '解讀中…' : state === 'error' ? '重試' : items.length ? '再解讀一次' : '請 AI 解讀這一卦';
+      const label = state === 'loading' ? '解讀中…' : state === 'error' ? '重試' : items.length ? o.redo : o.first;
       const b = el('button', 'primary', label);
       b.type = 'button'; b.id = 'ai-go';
       if (state === 'loading') { b.disabled = true; b.setAttribute('aria-busy', 'true'); }
@@ -821,7 +1158,7 @@
     async function ask() {
       if (state === 'loading') return;
       state = 'loading'; draw();
-      const res = await GG.ai.interpret(r);
+      const res = await o.ask();
       if (res.ok) {
         const entry = { at: new Date().toISOString(), model: res.model, text: res.text };
         const saved = store.addAiReading(r.id, entry);
@@ -1164,9 +1501,16 @@
     const readingRow = r => {
       let gua;
       try {
-        // 擲筊紀錄沒有卦，列結果名稱（畫面細節留給擲筊畫面任務）。
-        if (GG.methods.methodOf(r) === 'jiaobei') {
+        // 擲筊與籤沒有卦：擲筊列結果名稱；籤列籤號（與快照的干支），使用者自貼原文標未確認。
+        const m = GG.methods.methodOf(r);
+        if (m === 'jiaobei') {
           gua = esc(GG.jiaobei.info(r.jiaobei.result).name);
+        } else if (m === 'qian') {
+          const s = r.slip, QT = GG.QIAN_TEXT;
+          gua = s.slipId != null
+            ? esc('第 ' + s.slipId + ' 籤' + (s.textSnapshot && s.textSnapshot.ganzhi ? '（' + s.textSnapshot.ganzhi + '）' : '')
+              + (s.textSource === 'user' ? '・' + QT.unconfirmed : ''))
+            : esc(QT.userTitle) + `<span class="tag warn">${esc(QT.unconfirmed)}</span>`;
         } else {
           const P = GG.hex.byNumber(r.primaryHex), C = r.changedHex ? GG.hex.byNumber(r.changedHex) : null;
           gua = esc(P.name) + (C ? ' → ' + esc(C.name) : '');

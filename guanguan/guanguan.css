@@ -274,3 +274,33 @@ details.rules p{margin-top:6px}
 .hgroup-cap{letter-spacing:.04em}
 .hist .resume-row .hq{white-space:normal}
 .hist .resume-row .gua,.hist .srow .gua{grid-column:1/3}
+
+/* 擲筊與籤詩（3b）：筊杯細線月牙、籤號干支、詩句。區段以細線分隔，不另加色塊。 */
+.jb-pieces{display:flex;justify-content:center;gap:24px;margin:4px 0 6px}
+.jb-piece{display:flex;flex-direction:column;align-items:center;gap:2px}
+.jb-svg{width:84px;height:42px;display:block;transition:transform .25s}
+.jb-svg svg{width:100%;height:100%;display:block}
+.jb-svg.flip{transform:rotateX(180deg)}
+.jb-piece .cap{font-size:12px;color:var(--ink-faint);letter-spacing:.1em}
+.jb-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.jb-pick{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 4px;border:1px solid var(--line);border-radius:12px;
+  background:var(--card);font-family:inherit;color:var(--ink);cursor:pointer;transition:.2s}
+.jb-pick .jb-name{font-family:var(--serif);font-size:17px;letter-spacing:.08em}
+.jb-pick .jb-faces{font-size:12px;color:var(--ink-soft)}
+.jb-pick[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.jb-result{text-align:center}
+.jb-result h2{margin-top:6px}
+.qn-drawn{text-align:center;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:14px 0}
+.qn-number{font-family:var(--serif);font-size:26px;font-weight:500;letter-spacing:.14em;margin:0;color:var(--accent)}
+.qn-gz{font-family:var(--serif);font-size:16px;color:var(--ink-soft);margin:2px 0 0;letter-spacing:.24em}
+.qn-past{margin:6px 0 0;padding-left:20px;font-size:13px;color:var(--ink-soft)}
+.qian-poem{margin:8px 0 12px}
+.qian-line{font-family:var(--serif);font-size:18px;line-height:1.9;margin:0;letter-spacing:.06em;overflow-wrap:anywhere}
+.qian-usertext{white-space:pre-line;overflow-wrap:anywhere;margin:6px 0}
+.qian-allusions{border-top:1px solid var(--line);margin-top:12px;padding-top:8px}
+.qian-allusions h3{font-size:13px;font-weight:400;color:var(--ink-soft);letter-spacing:.14em;margin:0 0 4px}
+.qian-allusions ul{margin:0;padding-left:18px;font-size:14px}
+.qian-allusions .tag{margin-left:6px}
+.qt-version{border-left:2px solid var(--line);padding-left:12px}
+.qt-version .qian-line{font-size:16px}
+.times dt{flex:none;white-space:nowrap}

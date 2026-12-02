@@ -63,7 +63,62 @@
     },
     drawCount: n => '抽了 ' + n + ' 次才得聖筊',
     // 席中含擲筊或籤、但 AI 服務尚未支援（CONFIG.aiNewMethods 不為 true）時，AI 合參的說明。
-    synthesisPending: '這一席含擲筊或籤詩，AI 合參待服務更新後開放。'
+    synthesisPending: '這一席含擲筊或籤詩，AI 合參待服務更新後開放。',
+    // ---- 以下為畫面一（單一卜卦）的求籤與實體籤畫面文案 ----
+    optLegend: '求籤方式',
+    timeRow: '求籤',
+    calmOnline: '按「求籤」抽出一支籤，先只看到籤號與干支；再擲筊確認，聖筊才揭曉籤詩，不是聖筊就重抽。看到詩之前的重抽會照實記下。',
+    drawLabel: '求籤',
+    confirmLabel: '擲筊確認',
+    redrawLabel: '重抽',
+    drawnTitle: '抽到一支籤',
+    drawnHint: '先只看籤號與干支。擲一次筊確認：聖筊才揭曉籤詩。',
+    notShengTitle: name => name + '，這支籤不揭曉',
+    notShengHint: '照傳統重抽一支。這次抽到的籤號與擲筊結果都會照實記下。',
+    confirmPrompt: '按下方按鈕擲筊確認',
+    drawsTitle: '抽籤經過',
+    frame: '以下照錄籤詩原文、五行方位與典故人物標題，不附白話解說與吉凶等第；籤詩是一面鏡子，不是預言。',
+    labels: { wuxing: '五行方位', status: '對校', draws: '抽籤', allusions: '典故人物' },
+    templeTitle: '記下你抽到的籤',
+    templeHint: '選籤系、輸入籤號，再對照本工具的版本；求籤時間可以補錄。',
+    traditionLegend: '籤系',
+    otherTradition: '其他或不確定',
+    numberLabel: '籤號（1–60）',
+    numberInvalid: '籤號要是 1 到 60 的整數。',
+    matchYes: '一致',
+    matchNo: '不一致',
+    matchNone: '請選擇與你手上的籤詩是否一致。',
+    userTextLabel: '貼上你手上的籤詩原文（必填，400 字內）',
+    userTextMissing: '請貼上籤詩原文（1 到 400 字）。',
+    templeLabel: '廟名（選填）',
+    templeShown: '廟名：',
+    timeLabel: '求籤時間',
+    precisionLabel: '這個時間',
+    timeInvalid: '請填寫有效的求籤時間。',
+    timeFuture: '求籤時間不能晚於現在。',
+    saveLabel: '記下這支籤',
+    userNote: '這段原文由你提供，本工具沒有比對，所以標為「未確認」；日後也不會被資料檔更正改寫。',
+    aiTitle: 'AI 解籤',
+    aiButton: '請 AI 解籤',
+    aiRedo: '再解一次'
+  };
+
+  // 擲筊畫面（畫面一）的文案。結果名稱、筊面、意義與機率說明在 GG.JIAOBEI（data/jiaobei.js）。
+  GG.JIAOBEI_TEXT = {
+    optLegend: '擲筊方式',
+    timeRow: '擲筊',
+    startLabel: '靜好了，開始擲筊',
+    calmOnline: '按一次就擲出兩片筊杯。一問一筊，擲出的結果不重擲。',
+    calmPhysical: '準備好一對筊杯，擲一次，再照實選出看到的結果。一問一筊，擲出的結果不重擲。',
+    castTitle: '一問一筊',
+    castHintOnline: '心裡想著問題，按下方按鈕擲出兩片筊杯。',
+    castHintPhysical: '擲實體筊杯後，選出你看到的結果，再按確定。',
+    tossLabel: '擲筊',
+    confirmLabel: '確定這一筊',
+    pickLegend: '你擲出的結果',
+    faceName: { flat: '平面', round: '凸面', blank: '未擲' },
+    frame: '以下照錄傳統對這個結果的說法，是一個參考角度，不是必然結果。',
+    noRetoss: '一問一筊，結果照實記下，不重擲。'
   };
 
   GG.CAST_ODDS_NOTE = '銅錢與蓍草的機率不同：銅錢法老陰、老陽各 1/8，少陽、少陰各 3/8；大衍筮法傳統的機率則是老陰 1/16、少陽 5/16、少陰 7/16、老陽 3/16。' +
@@ -88,7 +143,7 @@
 
   // 首頁兩個入口（畫面一、畫面二）。
   GG.ENTRY_TEXT = {
-    single: { title: '單一卜卦', sub: '一個問題，選一種方法起一卦', desc: '寫下想問的事，選六爻（銅錢或蓍草）或梅花易數，靜心後起卦，再對照經文。' },
+    single: { title: '單一卜卦', sub: '一個問題，選一種方法起一卦', desc: '寫下想問的事，選六爻（銅錢或蓍草）、梅花易數、擲筊或六十甲子籤，靜心後起卦或求籤，再對照經文、籤詩或擲筊的傳統意義。' },
     multi: { title: '多法合參', sub: '同一個問題，用幾種方法各看一次', desc: '先選好要用哪幾種方法與順序，開席後依序各占一次，最後把各方法的結果並列對照。' }
   };
 
