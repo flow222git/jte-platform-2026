@@ -26,10 +26,10 @@
   const REVIEW_OUTCOMES = ['hit', 'miss', 'unclear'];
   const errText = e => String(e && (e.name ? e.name + ': ' : '') + (e.message || e) || e);
 
-  function create(storage, key) {
+  // 共用的存取底層（讀、寫、壞檔備份、blocked 防呆）。問事與席兩種 store 共用，不各寫一份。
+  function backing(storage, key) {
     let persistent = true;
     if (!storage) { const d = defaultStorage(); storage = d.storage; persistent = d.persistent; }
-    key = key || GG.CONFIG.storageKey;
     // 壞掉的存檔備份失敗時設為 true：原檔留著，這個 store 之後一律拒絕寫入，避免蓋掉。
     let blocked = false;
 
@@ -51,13 +51,27 @@
       try { storage.setItem(key, JSON.stringify(list)); return { ok: true }; }
       catch (e) { return { ok: false, error: errText(e) }; }
     }
+    function clear() {
+      load();
+      if (blocked) return copy(BLOCKED);
+      try { storage.removeItem(key); return { ok: true }; }
+      catch (e) { return { ok: false, error: errText(e) }; }
+    }
+    return { persistent, load, save, clear, isBlocked: () => blocked, blockedResult: () => copy(BLOCKED) };
+  }
+
+  function create(storage, key) {
+    key = key || GG.CONFIG.storageKey;
+    const b = backing(storage, key);
+    const { persistent, load, save } = b;
+    const blockedNow = () => b.isBlocked();
     return {
       persistent,
       list() { return copy(load().filter(isRecord)).sort((a, b) => String(b.castAt).localeCompare(String(a.castAt))); },
       get(id) { const r = load().find(x => isRecord(x) && x.id === id); return r ? copy(r) : null; },
       add(reading) {
         const l = load();
-        if (blocked) return copy(BLOCKED);
+        if (blockedNow()) return b.blockedResult();
         if (l.some(x => x && x.id === reading.id)) return { ok: false, error: 'duplicate id' };
         l.push(copy(reading));
         return save(l);
@@ -66,7 +80,7 @@
         const t = String(text || '').trim();
         if (!t) return { ok: false, error: 'empty' };
         const l = load();
-        if (blocked) return copy(BLOCKED);
+        if (blockedNow()) return b.blockedResult();
         const r = l.find(x => isRecord(x) && x.id === id);
         if (!r) return { ok: false, error: 'not found' };
         r.followups = (r.followups || []).concat([{ at: at || new Date().toISOString(), text: t }]);
@@ -78,7 +92,7 @@
         const text = String(e.text || '').trim();
         if (!text) return { ok: false, error: 'empty' };
         const l = load();
-        if (blocked) return copy(BLOCKED);
+        if (blockedNow()) return b.blockedResult();
         const r = l.find(x => isRecord(x) && x.id === id);
         if (!r) return { ok: false, error: 'not found' };
         const item = { at: e.at || new Date().toISOString(), model: String(e.model || ''), text };
@@ -90,7 +104,7 @@
         const e = entry || {};
         if (REVIEW_OUTCOMES.indexOf(e.outcome) < 0) return { ok: false, error: 'bad outcome' };
         const l = load();
-        if (blocked) return copy(BLOCKED);
+        if (blockedNow()) return b.blockedResult();
         const r = l.find(x => isRecord(x) && x.id === id);
         if (!r) return { ok: false, error: 'not found' };
         const item = { at: e.at || new Date().toISOString(), outcome: e.outcome, note: String(e.note || '').trim().slice(0, 300) };
@@ -103,7 +117,7 @@
         const nj = e.najia;
         if (!nj || typeof nj !== 'object' || !Array.isArray(nj.lines) || nj.lines.length !== 6) return { ok: false, error: 'bad najia' };
         const l = load();
-        if (blocked) return copy(BLOCKED);
+        if (blockedNow()) return b.blockedResult();
         const r = l.find(x => isRecord(x) && x.id === id);
         if (!r) return { ok: false, error: 'not found' };
         if (r.najia || r.najiaBackfill) return { ok: false, error: 'exists' };
@@ -112,21 +126,16 @@
       },
       remove(id) {
         const l = load();
-        if (blocked) return copy(BLOCKED);
+        if (blockedNow()) return b.blockedResult();
         const n = l.filter(x => !(isRecord(x) && x.id === id));
         if (n.length === l.length) return { ok: false, error: 'not found' };
         return save(n);
       },
-      clear() {
-        load();
-        if (blocked) return copy(BLOCKED);
-        try { storage.removeItem(key); return { ok: true }; }
-        catch (e) { return { ok: false, error: errText(e) }; }
-      },
+      clear() { return b.clear(); },
       exportJSON() {
         return JSON.stringify({ app: 'guanguan', schema: 1, exportedAt: new Date().toISOString(), readings: load() }, null, 2);
       }
     };
   }
-  GG.store = { create, memoryStorage };
+  GG.store = { create, memoryStorage, backing, isRecord, copy };
 })();
