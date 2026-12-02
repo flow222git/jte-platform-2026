@@ -1,7 +1,7 @@
 // 首頁 index.html 的發版檢查：本機 script 與樣式表都要帶同一個 ?v= 版本號，避免瀏覽器快取到新舊混搭的檔案。
 // 注意：這個測試檔用的是真實同源 localStorage（會建立並清掉測試資料），請在乾淨的瀏覽器設定檔（無個人資料）下執行。
 T.suite('page', async () => {
-  const VERSION = '3d8';
+  const VERSION = '3d9';
   const localRefs = async () => {
     const html = await (await fetch('../index.html', { cache: 'no-store' })).text();
     const refs = [];
@@ -461,6 +461,14 @@ T.suite('page', async () => {
       T.ok(q(f, '#ai-go') && q(f, '#ai-go').textContent.indexOf(A.button) >= 0, '要有請 AI 解讀按鈕');
       T.ok(text(f).indexOf(GG.CONFIG.aiMeihuaConsent) >= 0, '要顯示同意說明');
       T.ok(text(f).indexOf('還不能請 AI 解讀') < 0, '舊說明拿掉');
+      // 白話版：上面只放卦名、現況與走向、體用的傳統看法；其餘收進「看完整卦象資料」
+      const rec = GG.store.create().get(newIds(GG, before)[0]);
+      const more = q(f, '#mh-more');
+      T.ok(more && !more.open && more.querySelector('summary').textContent === GG.MEIHUA_NOTES.plain.moreTitle, '完整卦象資料預設收起');
+      T.ok(more.contains(q(f, '.trio')) && /體卦/.test(more.textContent) && /互卦/.test(more.textContent), '卦圖、體用、互卦在收合區');
+      T.ok(!/體卦|互卦|動爻/.test(q(f, '.mh-key').textContent), '重點區不出現體卦、互卦、動爻');
+      T.eq(q(f, '#mh-rel').textContent, GG.MEIHUA_NOTES.plain.relations[rec.meihua.relation], '體用的傳統看法白話');
+      T.ok(Object.keys(GG.MEIHUA_NOTES.plain.relations).sort().join() === GG.MEIHUA.relations.map(x => x.id).sort().join(), '五種體用都有白話');
       const id = newIds(GG, before)[0];
       const ai = ['【一句定錨】', '重點一句。', '', '【卦象白話】', '卦象。', '', '【與這個問題的對照】', '對照。', '', '【可觀察的訊號】', '訊號。', '', '【限制】', '限制。'].join(String.fromCharCode(10));
       T.ok(GG.store.create().addAiReading(id, { text: ai, model: 'test' }).ok);
