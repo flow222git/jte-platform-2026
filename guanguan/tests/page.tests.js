@@ -554,7 +554,7 @@ T.suite('page', async () => {
       noHScroll(f, '揭曉頁');
       q(f, '#hist').click();
       const row = q(f, `.row[data-id="${made[0]}"]`);
-      T.ok(row && /六十甲子籤/.test(row.textContent) && /第 5 籤/.test(row.textContent) && !/六爻/.test(row.textContent), '紀錄頁籤的標示：' + (row && row.textContent));
+      T.ok(row && /求籤・線上求籤/.test(row.textContent) && /第 5 籤/.test(row.textContent) && !/六爻/.test(row.textContent), '紀錄頁籤的標示：' + (row && row.textContent));
       GG.CONFIG.aiQian = true; GG.CONFIG.aiNewMethods = false; // 只開 aiQian：按了必定失敗，所以不出現按鈕
       row.click();
       T.ok(!q(f, '#ai-go'), '只開 aiQian、沒開 aiNewMethods 時不該有 AI 解籤按鈕');
@@ -761,7 +761,7 @@ T.suite('page', async () => {
       ['meihua', 'jiaobei', 'qian'].forEach(id => { q(f, `.hs-method[data-m="${id}"] input[type="checkbox"]`).checked = true; });
       pick(f, 'opt-meihua', 'numbers'); pick(f, 'opt-jiaobei', 'online'); pick(f, 'opt-qian', 'online');
       q(f, '#next').click();
-      T.ok(text(f).indexOf('六十甲子籤・線上求籤') >= 0 && text(f).indexOf('擲筊・線上擲筊') >= 0, '開席頁列出計畫');
+      T.ok(text(f).indexOf('求籤・線上求籤') >= 0 && text(f).indexOf('擲筊・線上擲筊') >= 0, '開席頁列出計畫');
       q(f, '#open').click();
       const sid = newSids(GG, sBefore)[0];
       T.ok(sid, '應建立一席');

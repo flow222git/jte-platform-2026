@@ -31,10 +31,10 @@
       status: 'live'
     },
     {
-      id: 'qian', name: '六十甲子籤', family: '籤詩', icon: 'qianSlip',
+      id: 'qian', name: '求籤', family: '籤詩', icon: 'qianSlip',
       goodFor: [
         '以一首四句籤詩看一件事的處境；抽到後擲得一個聖筊才揭曉。',
-        '詩文照錄並標出對校狀態，不附白話解說與吉凶等第。'
+        '詩文照錄並標出對校狀態；吉凶看籤紙所印與 AI 解籤。'
       ],
       castOptions: [{ id: 'online', name: '線上求籤' }, { id: 'temple', name: '實體籤（手動輸入）' }],
       status: 'live'
