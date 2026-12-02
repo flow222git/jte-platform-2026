@@ -25,8 +25,19 @@
     const question = String(input.question || '').trim();
     if (!question) throw new Error('請先寫下要問的事');
     if (input.castMethod !== 'crypto' && input.castMethod !== 'manual') throw new Error('castMethod 只能是 crypto 或 manual');
-    const coins = input.coins.map(c => c.slice());
-    const lines = GG.cast.linesFromCoins(coins);
+    const castTool = input.castTool === undefined ? 'coins' : input.castTool;
+    if (castTool !== 'coins' && castTool !== 'yarrow') throw new Error('castTool 只能是 coins 或 yarrow');
+    let coins = null, yarrow = null, lines;
+    if (castTool === 'yarrow') {
+      if (!Array.isArray(input.yarrow) || input.yarrow.length !== 6 || input.yarrow.some(y => !y || ![6, 7, 8, 9].includes(y.value))) {
+        throw new Error('蓍草需要六爻，每爻值為 6、7、8 或 9');
+      }
+      yarrow = JSON.parse(JSON.stringify(input.yarrow));
+      lines = yarrow.map(y => y.value);
+    } else {
+      coins = input.coins.map(c => c.slice());
+      lines = GG.cast.linesFromCoins(coins);
+    }
     const a = GG.hex.analyze(lines);
     const rule = GG.rules.zhuxiV1(a);
     const watch = {};
@@ -42,7 +53,9 @@
       castAt: input.castAt,
       timezone: input.timezone,
       timePrecision: input.timePrecision || 'exact',
+      method: 'liuyao',
       castMethod: input.castMethod,
+      castTool,
       coins,
       lines,
       primaryHex: a.primary,
@@ -62,9 +75,56 @@
       r.intentAt = input.intentAt;
       r.intentPrecision = input.intentPrecision === 'exact' ? 'exact' : 'approx';
     }
+    if (yarrow) r.yarrow = yarrow;
+    if (input.sessionId) r.sessionId = input.sessionId;
     r.ziRule = ziRule;
     r.najia = nj.najia;
     if (nj.najiaError) r.najiaError = nj.najiaError;
+    return r;
+  }
+  // 梅花易數紀錄。起卦以 castAt 為準；曆法算不出來就丟錯（沒有日期就沒有梅花）。
+  function createMeihua(input) {
+    const question = String(input.question || '').trim();
+    if (!question) throw new Error('請先寫下要問的事');
+    const mi = input.meihuaInput || {};
+    const ziRule = input.ziRule || (GG.CONFIG && GG.CONFIG.ziRuleDefault) || '23';
+    const utcMs = Date.parse(input.castAt);
+    let chart;
+    try {
+      if (mi.method === 'time') {
+        chart = GG.meihua.fromTime(utcMs, input.timezone, ziRule);
+      } else if (mi.method === 'numbers') {
+        if (!Array.isArray(mi.numbers) || mi.numbers.length !== 2) throw new Error('數字起卦需要兩個數字');
+        const hb = GG.cal.lunarDate(utcMs, input.timezone, ziRule).hourBranch;
+        chart = GG.meihua.fromNumbers(mi.numbers[0], mi.numbers[1], hb);
+      } else {
+        throw new Error('梅花起卦方式只能是 time 或 numbers');
+      }
+    } catch (e) {
+      throw new Error('梅花起卦失敗：' + String((e && e.message) || e));
+    }
+    const watch = {};
+    if (input.watch && input.watch.until) watch.until = input.watch.until;
+    if (input.watch && input.watch.criteria && input.watch.criteria.trim()) watch.criteria = input.watch.criteria.trim();
+    const r = {
+      id: input.id || newId(),
+      schema: 1,
+      method: 'meihua',
+      question,
+      askedAt: input.askedAt,
+      castAt: input.castAt,
+      timezone: input.timezone,
+      ziRule,
+      meihua: chart,
+      primaryHex: chart.primaryHex,
+      movingLines: [chart.moving],
+      changedHex: chart.changedHex,
+      riskFlags: GG.risk.flags(question),
+      watch,
+      followups: [],
+      createdAt: input.now || new Date().toISOString()
+    };
+    if (input.sessionId) r.sessionId = input.sessionId;
     return r;
   }
   function anchor(r) {
@@ -81,5 +141,5 @@
     };
   }
   // najiaSnapshot 也供畫面的「補排盤」使用（舊紀錄沒有 najia 時），算法與起卦當下同一份。
-  GG.reading = { create, anchor, najiaSnapshot };
+  GG.reading = { create, createMeihua, anchor, najiaSnapshot };
 })();
