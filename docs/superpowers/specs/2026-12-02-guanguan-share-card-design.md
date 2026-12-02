@@ -55,7 +55,7 @@
 | 結果 | 依方法，見 §4.2 |
 | 白話重點 | 依方法，見 §4.2 |
 | AI 重點 | 最新一則 AI 解讀的【一句定錨】段落內文，上方小字標「AI 解讀」；最多 5 行，超過截斷加「…」。沒有 AI 解讀、或解讀裡找不到【一句定錨】時整塊不畫 |
-| 頁尾 | logo（`guanguan/assets/logo.webp`，同源）、「關關難過，觀觀陪我一起過」、網址 `flow222git.github.io/jte-platform-2026/guanguan/` |
+| 頁尾 | logo（`guanguan/assets/icons/logo.webp`，同源）、「關關難過，觀觀陪我一起過」、網址 `flow222git.github.io/jte-platform-2026/guanguan/` |
 
 ### 4.2 各方法
 
