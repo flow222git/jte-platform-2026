@@ -132,7 +132,7 @@ GG.QIAN = { traditions: [ {
   slip: { tradition: '60jiazi'|null, version: 'std-60'|null, slipId: 1–60|null,
           textSource: 'canonical'|'user', textSnapshot: { ganzhi, lines, wuxingNote, allusions, status },
           userText?: string, temple?: string,
-          draws?: [ { at, number, confirm: 'sheng'|'xiao'|'yin' } ]   // 線上求籤，只增不減
+          draws?: [ { at, number, confirm: null | { at, result: 'sheng'|'xiao'|'yin', pieces } } ]   // 線上求籤，只增不減；讀結果用 confirm.result
           }   // 實體籤的求籤時間走 Reading 既有的 castAt＋timePrecision
   ```
 - 紀錄裡存原文快照，日後資料檔更正不改舊紀錄。

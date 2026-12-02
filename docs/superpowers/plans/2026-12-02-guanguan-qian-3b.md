@@ -183,7 +183,7 @@ GG.QIAN = {
 - `GG.qian.process()` 回傳一個只增不減的流程物件：
   - `.draw(rand?) → { number }`：只有在「尚未抽」或「上次確認不是聖筊」時可呼叫，否則丟錯。
   - `.confirm(toss) → { result, revealed: boolean }`：只有在「已抽、待確認」時可呼叫；`toss` 是 `GG.jiaobei.toss()` 或 `fromResult()` 的結果。
-  - `.draws → [ { at, number, confirm } ]`（唯讀拷貝）
+  - `.draws → [ { at, number, confirm: null | { at, result, pieces } } ]`（唯讀拷貝；讀確認結果一律用 `confirm.result`，Task 3 審查後定案）
   - `.revealed → slipId | null`；揭曉後再呼叫 `draw` 丟錯。
   - 未揭曉前，流程物件不提供任何取得詩句的方法。
 - `GG.reading.createQian(input) → record`
