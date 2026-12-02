@@ -317,4 +317,87 @@ T.suite('reading', async () => {
     ['', 'x', undefined].forEach(v => { const i = qbase(); i.castAt = v; T.throws(() => GG.reading.createQian(i)); const j = tbase(); j.castAt = v; T.throws(() => GG.reading.createQian(j)); });
     ['', ' ', undefined].forEach(v => { const i = qbase(); i.timezone = v; T.throws(() => GG.reading.createQian(i)); });
   });
+  // 3c：實體籤紀錄保存辨識稿 slip.photo（選填，只在 temple 模式）
+  const ocrOk = () => ({ readable: true, slipNumber: 60, ganzhi: '癸亥', lines: ['第一句', '第二句'], traditionLabel: '六十甲子籤', temple: '龍山寺', deity: null, unclear: [] });
+  const photoOk = () => ({ recognizedAt: '2026-12-01T03:04:30.000Z', ocr: ocrOk(), matchKind: 'consistent' });
+  await T.check('createQian 實體：photo 通過檢查後深拷貝存進 slip.photo；沒給 photo 不寫欄位', () => {
+    const i = tbase(); i.qian.photo = photoOk();
+    const r = GG.reading.createQian(i);
+    T.deepEq(r.slip.photo, photoOk());
+    i.qian.photo.ocr.lines.push('改了'); i.qian.photo.matchKind = 'other';
+    T.deepEq(r.slip.photo, photoOk(), '深拷貝，改輸入不影響紀錄');
+    T.ok(!('photo' in GG.reading.createQian(tbase()).slip), '沒給 photo 不寫欄位');
+    const n0 = tbase(); n0.qian.photo = null; T.ok(!('photo' in GG.reading.createQian(n0).slip), 'photo 為 null 視同沒給');
+    const u = tbase(); u.qian = { mode: 'temple', tradition: null, userText: '別的籤詩', photo: { recognizedAt: '2026-12-01T03:04:30+08:00', ocr: Object.assign(ocrOk(), { slipNumber: 88, ganzhi: null, traditionLabel: '觀音靈籤' }), matchKind: 'other' } };
+    T.eq(GG.reading.createQian(u).slip.photo.matchKind, 'other', '其他籤系也可帶 photo');
+    const w = tbase(); w.qian.matches = false; w.qian.userText = '廟裡的詩'; w.qian.photo = Object.assign(photoOk(), { matchKind: 'conflict' });
+    T.eq(GG.reading.createQian(w).slip.photo.matchKind, 'conflict');
+  });
+  await T.check('createQian 實體：matchKind 五選一都收，其他值丟錯', () => {
+    ['consistent', 'conflict', 'poemMatch', 'other', 'unreadable'].forEach(k => {
+      const i = tbase(); i.qian.photo = Object.assign(photoOk(), { matchKind: k });
+      T.eq(GG.reading.createQian(i).slip.photo.matchKind, k);
+    });
+    ['', 'Consistent', 'match', null, undefined, 1].forEach(k => {
+      const i = tbase(); i.qian.photo = Object.assign(photoOk(), { matchKind: k });
+      T.throws(() => GG.reading.createQian(i), 'matchKind ' + String(k));
+    });
+  });
+  await T.check('createQian 實體：recognizedAt 嚴格 ISO（同 castAt 檢查），壞值丟錯', () => {
+    ['2026-12-01T03:04Z', '2026-12-01T03:04:30.5+08:00'].forEach(v => {
+      const i = tbase(); i.qian.photo = Object.assign(photoOk(), { recognizedAt: v });
+      T.eq(GG.reading.createQian(i).slip.photo.recognizedAt, v);
+    });
+    ['', 'x', '2026-12-01', '2026-12-01 03:04:30Z', '2026-12-01T03:04:30', '2026-13-01T03:04:30Z', 1764558270000, null, undefined].forEach(v => {
+      const i = tbase(); i.qian.photo = Object.assign(photoOk(), { recognizedAt: v });
+      T.throws(() => GG.reading.createQian(i), 'recognizedAt ' + String(v));
+    });
+  });
+  await T.check('createQian 實體：ocr 依 GG.photo.checkOcr 檢查，壞辨識稿丟錯', () => {
+    const bad = [
+      null, [], 'x',
+      Object.assign(ocrOk(), { extra: 1 }),
+      (() => { const o = ocrOk(); delete o.deity; return o; })(),
+      Object.assign(ocrOk(), { readable: 'yes' }),
+      Object.assign(ocrOk(), { slipNumber: 201 }),
+      Object.assign(ocrOk(), { ganzhi: '甲丑' }),
+      Object.assign(ocrOk(), { lines: ['x'.repeat(41)] }),
+      Object.assign(ocrOk(), { temple: '廟\n名' }),
+      Object.assign(ocrOk(), { readable: false })
+    ];
+    bad.forEach((o, k) => {
+      T.ok(GG.photo.checkOcr(o) !== null, '前提：checkOcr 擋 #' + k);
+      const i = tbase(); i.qian.photo = Object.assign(photoOk(), { ocr: o });
+      T.throws(() => GG.reading.createQian(i), 'ocr #' + k);
+    });
+    const ur = tbase(); ur.qian.photo = { recognizedAt: '2026-12-01T03:04:30.000Z', ocr: Object.assign(ocrOk(), { readable: false, lines: [], slipNumber: null, ganzhi: null }), matchKind: 'unreadable' };
+    T.eq(GG.reading.createQian(ur).slip.photo.ocr.readable, false);
+  });
+  await T.check('createQian：photo 形狀不對丟錯；線上求籤帶 photo 丟錯', () => {
+    ['x', 1, true, [], {}].forEach(v => { const i = tbase(); i.qian.photo = v; T.throws(() => GG.reading.createQian(i), 'photo ' + JSON.stringify(v)); });
+    const extra = tbase(); extra.qian.photo = Object.assign(photoOk(), { image: 'AAAA' });
+    T.throws(() => GG.reading.createQian(extra), '多出的鍵（例如照片本身）不收');
+    const miss = tbase(); miss.qian.photo = photoOk(); delete miss.qian.photo.matchKind;
+    T.throws(() => GG.reading.createQian(miss), '缺鍵');
+    const o = qbase(); o.qian.photo = photoOk();
+    T.throws(() => GG.reading.createQian(o), '線上求籤不收 photo');
+    T.ok(!('photo' in GG.reading.createQian(qbase()).slip));
+  });
+  await T.check('slip.photo 不進 AI：aiFacts、buildQianRequest、buildSynthesisRequest 都不帶辨識稿', () => {
+    const clone = x => JSON.parse(JSON.stringify(x));
+    const mark = '辨識稿專用字樣';
+    const mk = () => { const i = tbase(); i.qian.photo = { recognizedAt: '2026-12-01T03:04:30.000Z', ocr: Object.assign(ocrOk(), { lines: [mark], temple: mark, deity: mark, unclear: [mark] }), matchKind: 'poemMatch' }; return i; };
+    const withP = GG.reading.createQian(mk());
+    const i0 = mk(); delete i0.qian.photo; const without = GG.reading.createQian(i0);
+    T.ok(withP.slip.photo, '前提：紀錄有 photo');
+    T.deepEq(clone(GG.methods.aiFacts(withP)), clone(GG.methods.aiFacts(without)), 'aiFacts 與沒有 photo 的同一筆相同');
+    const q = JSON.stringify(GG.ai.buildQianRequest(withP));
+    T.eq(q, JSON.stringify(GG.ai.buildQianRequest(without)));
+    T.ok(q.indexOf(mark) < 0 && q.indexOf('photo') < 0 && q.indexOf('recognizedAt') < 0 && q.indexOf('poemMatch') < 0, 'buildQianRequest 不含辨識稿');
+    const sess = { id: 'ggs-t', schema: 1, createdAt: '2026-12-01T03:00:00.000Z', timezone: 'Asia/Taipei', question: '換工作的事',
+      plannedMethods: [{ id: 'qian', castOption: 'temple' }], readingIds: ['gg-t'], status: 'complete', synthesis: [] };
+    const s = JSON.stringify(GG.ai.buildSynthesisRequest(sess, [withP]));
+    T.eq(s, JSON.stringify(GG.ai.buildSynthesisRequest(sess, [without])));
+    T.ok(s.indexOf(mark) < 0 && s.indexOf('photo') < 0 && s.indexOf('recognizedAt') < 0 && s.indexOf('poemMatch') < 0, 'buildSynthesisRequest 不含辨識稿');
+  });
 });
