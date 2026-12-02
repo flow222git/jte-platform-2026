@@ -1527,6 +1527,24 @@ T.suite('ai', async () => {
     T.ok(ggValidateJiaobeiFacts(null) !== null && ggValidateJiaobeiFacts([]) !== null);
   });
 
+  await T.check('interpretMeihua：請求過 ggValidateMeihua；aiMeihua 關閉或不是梅花紀錄都不送出', async () => {
+    for (const mi of [{ method: 'numbers', numbers: [12, 34] }, { method: 'time' }]) {
+      const p = GG.ai.buildMeihuaRequest(mkMeihua(mi));
+      T.eq(p.mode, 'meihua'); T.eq(ggValidateMeihua(clone(p)), null, String(ggValidateMeihua(clone(p))));
+    }
+    const r = mkMeihua({ method: 'numbers', numbers: [3, 5] });
+    let n = 0, sent = null;
+    const f = (url, init) => { n += 1; sent = JSON.parse(init.body); return resp(200, { reading: 'x', model: 'm' }); };
+    let res;
+    await withFlag('aiMeihua', false, async () => { res = await GG.ai.interpretMeihua(r, f); T.eq(res.ok, false); T.eq(n, 0, '旗標關閉不送'); });
+    await withFlag('aiMeihua', true, async () => {
+      res = await GG.ai.interpretMeihua(liuyaoRec([7, 7, 7, 7, 7, 7]), f); T.eq(res.ok, false, '六爻紀錄');
+      res = await GG.ai.interpretMeihua(null, f); T.eq(res.ok, false);
+      T.eq(n, 0, '以上都不該送出');
+      res = await GG.ai.interpretMeihua(r, f);
+      T.eq(res.ok, true); T.eq(n, 1); T.eq(ggValidateMeihua(sent), null, '實際送出的本文過標準版');
+    });
+  });
   await T.check('interpretQian：aiQian 關閉、或 aiNewMethods 關閉、或不是籤紀錄，都不送出', async () => {
     const r = qOnline();
     let n = 0;
