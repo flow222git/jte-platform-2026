@@ -1266,10 +1266,20 @@
     render(`${backLink()}<p class="q-eyebrow">梅花易數 · 卦象</p>
       ${st.html}${saveErrorHTML(saveError)}
       <div class="buyi-q">你問：${esc(r.question)}</div>
+      <section class="anchor mh-key"><h2>${esc(P.fullName)} 之 ${esc(C.fullName)}</h2>
+        <dl class="ty">
+          <div><dt>${esc(N.plain.now)}</dt><dd>${esc(P.fullName)}</dd></div>
+          <div><dt>${esc(N.plain.toward)}</dt><dd>${esc(C.fullName)}</dd></div>
+        </dl>
+        ${N.plain.relations[c.relation] ? `<p class="mh-rel" id="mh-rel">${esc(N.plain.relations[c.relation])}</p>` : ''}
+      </section>
+      ${riskHTML(r)}
+      <section class="ai" id="ai" aria-labelledby="ai-h"></section>
+      <details class="more mh-more" id="mh-more"><summary>${esc(N.plain.moreTitle)}</summary>
       ${timesHTML(r)}
       <div class="trio">${fig(c.lines, '本卦・' + esc(P.name))}${fig(binValues(M.binary), '互卦・' + esc(M.name))}${fig(binValues(C.binary), '變卦・' + esc(C.name))}</div>
       <p class="frame-note">${esc(N.frame)}</p>
-      <div class="anchor"><h2>${esc(P.fullName)} 之 ${esc(C.fullName)}</h2>
+      <div class="anchor">
         <p class="fine">互卦 ${esc(M.fullName)}・動爻在${esc(POS_NAME[c.moving - 1])}</p>
         <dl class="ty">
           <div><dt>體卦</dt><dd>${esc(c.ti)}・${esc(c.tiElement)}（${esc(POS_SIDE[c.tiPosition])}）</dd></div>
@@ -1284,9 +1294,6 @@
       ${readingBlock({ hex: c.primaryHex, kind: 'line', position: c.moving, role: '動爻' })}
       ${readingBlock({ hex: c.primaryHex, kind: 'judgment' })}
       <p class="fine">白話為練息場自譯草稿，僅供參考。</p>
-      ${riskHTML(r)}
-      <section class="ai" id="ai" aria-labelledby="ai-h"></section>
-      ${saveError ? watchHTML(r) : reviewHTML(r)}
       <details class="more"><summary>起卦與規則細節</summary>
         ${meihuaCalcHTML(c)}
         <p>本卦 ${esc(P.fullName)}（第 ${P.number} 卦）・互卦 ${esc(M.fullName)}（第 ${M.number} 卦）・變卦 ${esc(C.fullName)}（第 ${C.number} 卦）</p>
@@ -1295,6 +1302,8 @@
         <p>經文原文：本卦 ${esc(originalStatus(P))}・白話：${esc(STATUS[P.provenance.literal.status])}</p>
         <p class="fine">${esc(N.scope)}</p>
       </details>
+      </details>
+      ${saveError ? watchHTML(r) : reviewHTML(r)}
       ${saveError ? '' : followupHTML(r)}
       ${ACTIONS_HTML}`, st.bar);
     aiSection(r, by('ai'), {
