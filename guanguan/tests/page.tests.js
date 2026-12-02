@@ -1,7 +1,7 @@
 // 首頁 index.html 的發版檢查：本機 script 與樣式表都要帶同一個 ?v= 版本號，避免瀏覽器快取到新舊混搭的檔案。
 // 注意：這個測試檔用的是真實同源 localStorage（會建立並清掉測試資料），請在乾淨的瀏覽器設定檔（無個人資料）下執行。
 T.suite('page', async () => {
-  const VERSION = '3d3';
+  const VERSION = '3d4';
   const localRefs = async () => {
     const html = await (await fetch('../index.html', { cache: 'no-store' })).text();
     const refs = [];
@@ -87,6 +87,12 @@ T.suite('page', async () => {
       T.ok(!/單一卜卦|多法合參/.test(q(f, '#app').textContent), '首頁不該再出現兩種入口的名稱');
       T.ok(q(f, '#hist'), '要有「我的問事紀錄」');
       icons(f, ['logo', 'mountain-path', 'qian-coins', 'journal'], '首頁');
+      const brand = W.document.querySelector('.brand');
+      T.eq(W.getComputedStyle(brand).display, 'none', '首頁有大 logo，品牌列要藏起來');
+      q(f, '#enter').click();
+      T.ok(W.getComputedStyle(brand).display !== 'none', '其他畫面要看得到品牌列');
+      W.document.getElementById('logo').click();
+      T.eq(W.getComputedStyle(brand).display, 'none', '回首頁品牌列再藏起來');
       const GGi = W.GG;
       GGi.METHODS.forEach(m => T.ok(GGi.ICONS[m.icon], '方法 ' + m.id + ' 的圖示鍵不在 GG.ICONS：' + m.icon));
       GGi.JIAOBEI.results.forEach(x => T.ok(GGi.ICONS[x.icon], '擲筊結果 ' + x.id + ' 的圖示鍵不在 GG.ICONS：' + x.icon));
