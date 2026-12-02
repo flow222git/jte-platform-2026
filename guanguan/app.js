@@ -1164,8 +1164,13 @@
     const readingRow = r => {
       let gua;
       try {
-        const P = GG.hex.byNumber(r.primaryHex), C = r.changedHex ? GG.hex.byNumber(r.changedHex) : null;
-        gua = esc(P.name) + (C ? ' → ' + esc(C.name) : '');
+        // 擲筊紀錄沒有卦，列結果名稱（畫面細節留給擲筊畫面任務）。
+        if (GG.methods.methodOf(r) === 'jiaobei') {
+          gua = esc(GG.jiaobei.info(r.jiaobei.result).name);
+        } else {
+          const P = GG.hex.byNumber(r.primaryHex), C = r.changedHex ? GG.hex.byNumber(r.changedHex) : null;
+          gua = esc(P.name) + (C ? ' → ' + esc(C.name) : '');
+        }
       } catch (e) {
         gua = '（紀錄格式無法辨識）';
       }

@@ -165,4 +165,36 @@ T.suite('reading', async () => {
     const c = mbase(); c.castAt = '1800-01-01T00:00:00.000Z'; T.throws(() => GG.reading.createMeihua(c));
     const d = mbase(); d.meihuaInput = { method: 'x' }; T.throws(() => GG.reading.createMeihua(d));
   });
+  const jbase = () => ({ question: ' 這週末該不該出發 ', askedAt: '2026-12-01T03:00:00.000Z', castAt: '2026-12-01T03:05:00.000Z', timezone: 'Asia/Taipei', toss: { pieces: ['flat', 'round'], result: 'sheng' }, castMethod: 'crypto', id: 'gg-j', now: '2026-12-01T03:05:01.000Z' });
+  await T.check('createJiaobei:欄位齊全，沒有卦欄位', () => {
+    const r = GG.reading.createJiaobei(jbase());
+    T.deepEq(Object.keys(r).sort(), ['askedAt', 'castAt', 'castMethod', 'createdAt', 'followups', 'id', 'jiaobei', 'method', 'question', 'riskFlags', 'schema', 'timePrecision', 'timezone', 'watch'].sort());
+    T.eq(r.id, 'gg-j'); T.eq(r.schema, 1); T.eq(r.method, 'jiaobei'); T.eq(r.question, '這週末該不該出發');
+    T.eq(r.askedAt, '2026-12-01T03:00:00.000Z'); T.eq(r.castAt, '2026-12-01T03:05:00.000Z'); T.eq(r.timezone, 'Asia/Taipei');
+    T.eq(r.timePrecision, 'exact'); T.eq(r.castMethod, 'crypto');
+    T.deepEq(r.jiaobei, { result: 'sheng', pieces: ['flat', 'round'] });
+    T.deepEq(r.riskFlags, []); T.deepEq(r.watch, {}); T.deepEq(r.followups, []); T.eq(r.createdAt, '2026-12-01T03:05:01.000Z');
+    T.ok(!('primaryHex' in r) && !('lines' in r) && !('sessionId' in r));
+    T.eq(GG.methods.methodOf(r), 'jiaobei');
+  });
+  await T.check('createJiaobei:實體筊杯 manual、approx、sessionId；不共用輸入陣列；沒給 id 自動產生', () => {
+    const i = jbase(); i.castMethod = 'manual'; i.toss = GG.jiaobei.fromResult('yin'); i.timePrecision = 'approx'; i.sessionId = 'ss-3'; delete i.id;
+    const r = GG.reading.createJiaobei(i);
+    T.eq(r.castMethod, 'manual'); T.deepEq(r.jiaobei, { result: 'yin', pieces: null }); T.eq(r.timePrecision, 'approx'); T.eq(r.sessionId, 'ss-3');
+    T.ok(/^gg-[0-9a-f]{12}$/.test(r.id), r.id);
+    const j = jbase(); const s = GG.reading.createJiaobei(j); j.toss.pieces[0] = 'round'; T.eq(s.jiaobei.pieces[0], 'flat');
+  });
+  await T.check('createJiaobei:riskFlags 照 GG.risk 計算', () => {
+    const i = jbase(); i.question = '這個手術要不要做';
+    T.deepEq(GG.reading.createJiaobei(i).riskFlags, GG.risk.flags('這個手術要不要做'));
+    T.deepEq(GG.reading.createJiaobei(i).riskFlags, ['手術']);
+  });
+  await T.check('createJiaobei:castMethod 只接受 crypto 或 manual；空問題、壞結果、pieces 與結果不符會被拒絕', () => {
+    ['magic', 'jiaobei', '', undefined].forEach(m => { const i = jbase(); i.castMethod = m; T.throws(() => GG.reading.createJiaobei(i)); });
+    const a = jbase(); a.question = '  '; T.throws(() => GG.reading.createJiaobei(a));
+    const b = jbase(); b.toss = { pieces: null, result: 'li' }; T.throws(() => GG.reading.createJiaobei(b));
+    const c = jbase(); delete c.toss; T.throws(() => GG.reading.createJiaobei(c));
+    const d = jbase(); d.toss = { pieces: ['flat', 'flat'], result: 'sheng' }; T.throws(() => GG.reading.createJiaobei(d));
+    const e = jbase(); e.toss = { pieces: ['flat', 'edge'], result: 'sheng' }; T.throws(() => GG.reading.createJiaobei(e));
+  });
 });

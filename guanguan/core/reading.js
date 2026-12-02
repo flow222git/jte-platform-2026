@@ -133,6 +133,39 @@
     if (input.sessionId) r.sessionId = input.sessionId;
     return r;
   }
+  // 擲筊紀錄。一問一筊，不重擲；沒有卦，所以不寫 primaryHex 等卦欄位（讀紀錄的程式依 GG.methods.methodOf 分流）。
+  // toss 來自 GG.jiaobei.toss（線上，帶兩片的面）或 GG.jiaobei.fromResult（實體筊杯，pieces 為 null）。
+  function createJiaobei(input) {
+    const question = String(input.question || '').trim();
+    if (!question) throw new Error('請先寫下要問的事');
+    if (input.castMethod !== 'crypto' && input.castMethod !== 'manual') throw new Error('castMethod 只能是 crypto 或 manual');
+    const t = input.toss;
+    if (!t || typeof t !== 'object') throw new Error('缺少擲筊結果');
+    GG.jiaobei.info(t.result);
+    let pieces = null;
+    if (t.pieces != null) {
+      if (GG.jiaobei.resultOf(t.pieces) !== t.result) throw new Error('筊杯兩片的面與結果不符');
+      pieces = t.pieces.slice();
+    }
+    const r = {
+      id: input.id || newId(),
+      schema: 1,
+      method: 'jiaobei',
+      question,
+      askedAt: input.askedAt,
+      castAt: input.castAt,
+      timezone: input.timezone,
+      timePrecision: input.timePrecision || 'exact',
+      castMethod: input.castMethod,
+      jiaobei: { result: t.result, pieces },
+      riskFlags: GG.risk.flags(question),
+      watch: {},
+      followups: [],
+      createdAt: input.now || new Date().toISOString()
+    };
+    if (input.sessionId) r.sessionId = input.sessionId;
+    return r;
+  }
   function anchor(r) {
     // 沒有主讀時（例如三爻變不標主從）取第一讀。
     const p = r.ruleTrace.readings.find(x => x.primary) || r.ruleTrace.readings[0];
@@ -147,5 +180,5 @@
     };
   }
   // najiaSnapshot 也供畫面的「補排盤」使用（舊紀錄沒有 najia 時），算法與起卦當下同一份。
-  GG.reading = { create, createMeihua, anchor, najiaSnapshot };
+  GG.reading = { create, createMeihua, createJiaobei, anchor, najiaSnapshot };
 })();

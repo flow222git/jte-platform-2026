@@ -226,6 +226,16 @@
       verifiedAt: '2026-12-02'
     },
     {
+      id: 'wikipedia-jiaobei',
+      title: '中文維基百科「筊杯」條',
+      edition: '本任務（3b Task 2）未重新讀取條目，revid 未記錄',
+      locator: '擲筊結果與機率的段落。注意：傳統機率（聖筊 1/2、笑筊與陰筊各 1/4）為假設，條目自注未必正確',
+      url: 'https://zh.wikipedia.org/wiki/筊杯',
+      excerpt: '',
+      rights: 'CC BY-SA 4.0',
+      verifiedAt: null
+    },
+    {
       id: 'shoushanyan-qian',
       title: '龜山壽山巖觀音寺解籤頁（未取得）',
       edition: '2026-12-02 以三組關鍵字搜尋，未找到該寺的線上籤詩列表頁或逐籤頁，本次沒有使用這個來源對校',
