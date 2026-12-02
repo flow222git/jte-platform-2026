@@ -106,10 +106,11 @@
   const aiLabelHTML = t => iconHTML('aiCompanion', 'ic-btn') + esc(t);
   function showHome() {
     const E = GG.ENTRY_TEXT || { title: '開始問事', sub: '', desc: '' };
-    render(`${iconHTML('eye', 'ic-eye')}<p class="intro-motto">觀己，觀勢，觀其變</p>
+    // 開場文案在資料檔 ENTRY_TEXT（motto、intro：每段一個陣列、一行一個字串）。
+    const intro = (E.intro || []).map(b => `<div class="intro-block"><p>${b.map(esc).join('<br>')}</p></div>`).join('');
+    render(`${iconHTML('eye', 'ic-eye')}<p class="intro-motto">${esc(E.motto || '')}</p>
       <div class="intro">${iconHTML('mountainPath', 'ic-mountain')}<div class="intro-text">
-        <div class="intro-block"><p>心裡有一關過不去的時候，<br>先停下來，靜心擲一卦，<br>借古人的框架看看自己站在哪裡。</p></div>
-        <div class="intro-block"><p>卦象<b>不是預言</b>，是一面鏡子：<br>照見<b>此刻的處境</b>與<b>情勢的走向</b>，<br>再決定你要怎麼走。</p></div>
+        ${intro}
       </div></div>
       ${resumeHTML()}
       <button type="button" class="entry" id="enter">${iconHTML('qianCoins', 'ic-entry')}<div class="entry-title">${esc(E.title)}</div><div class="entry-sub">${esc(E.sub)}</div>
@@ -139,6 +140,11 @@
     const order = (p.order || []).filter(id => known.indexOf(id) >= 0);
     known.forEach(id => { if (order.indexOf(id) < 0) order.push(id); });
     const checked = p.checked || {}, opt = p.opt || {}, reasons = p.reasons || {};
+    // 求籤的籤系（3d）：與起卦方式並列，預設清單第一套（六十甲子籤）；返回修改時帶回上次的選擇。
+    const trads = GG.qian.traditions();
+    const qtrad = trads.some(t => t.id === p.qtrad) ? p.qtrad : trads[0].id;
+    const tradHTML = id => (id !== 'qian' ? '' : `<fieldset class="method hs-trad"><legend>${esc(GG.QIAN_TEXT.traditionLegend)}</legend>
+          ${trads.map(t => `<label><input type="radio" name="qtrad" value="${esc(t.id)}" ${qtrad === t.id ? 'checked' : ''}> ${esc(t.name)}</label>`).join('')}</fieldset>`);
     const nums = Array.isArray(p.nums) ? p.nums : [];
     let suggestion = p.suggestion || null;
     // 只勾一種時才出現的選項（原本單一卜卦問事頁的內容），放在該方法那一列裡。
@@ -159,6 +165,7 @@
         <ul class="hs-good">${m.goodFor.map(g => `<li>${esc(g)}</li>`).join('')}</ul>
         <fieldset class="method"><legend>起卦方式</legend>
           ${m.castOptions.map(o => `<label><input type="radio" name="opt-${esc(id)}" value="${esc(o.id)}" ${cur === o.id ? 'checked' : ''}> ${esc(o.name)}</label>`).join('')}</fieldset>
+        ${tradHTML(id)}
         ${soloHTML(id)}
         <p class="fine hs-reason" ${reasons[id] ? '' : 'hidden'}>${esc(reasons[id] ? T.suggestBy + reasons[id] : '')}</p></li>`;
     };
@@ -243,6 +250,7 @@
     const collect = () => {
       const st = {
         question: by('q').value.trim(), order: [], checked: {}, opt: {}, reasons, suggestion, askedAt: p.askedAt,
+        qtrad: picked('qtrad') || trads[0].id,
         method: picked('m') === 'manual' ? 'manual' : 'crypto', nums: [by('n1').value, by('n2').value],
         timeEdited, castAtInput: by('t').value, timePrecision: by('p').value,
         intentAtInput: by('it').value, intentPrecision: by('ip').value, ziRule: by('zi').value,
@@ -322,6 +330,7 @@
         pm, tool: pm === 'liuyao' && o === 'yarrow' ? 'yarrow' : 'coins', mhMethod: pm === 'meihua' && o === 'numbers' ? 'numbers' : 'time', numbers,
         castOption: pm === 'jiaobei' ? (o === 'physical' ? 'physical' : 'online')
           : pm === 'qian' ? (o === 'temple' ? 'temple' : 'online') : undefined,
+        qianTrad: pm === 'qian' ? st.qtrad : undefined,
         ask: st // 返回修改時帶回問事頁
       };
       // 實體籤已在廟裡抽好，不必再靜心，直接輸入。
@@ -519,6 +528,13 @@
   // seatHTML 顯示席進度，simpleBase 帶 sessionId，存檔後 attachSeat 記進席。
   const QUI = GG.uiQian;
   const qianName = () => GG.methods.get('qian').name;
+  // 籤系（3d）：名稱與首數取 GG.qian.traditions()（載入時整理好的清單，不讀籤詩資料，揭曉前也能用）。
+  const tradOf = id => GG.qian.traditions().find(t => t.id === id) || null;
+  const tradName = id => (tradOf(id) || {}).name || '';
+  // 草稿的籤系：沒有（舊席計畫）就是清單第一套（六十甲子籤）。
+  const draftTrad = () => (draft && tradOf(draft.qianTrad) ? draft.qianTrad : GG.qian.traditions()[0].id);
+  // 「求籤・關帝一百籤」：畫面頁首的方法名稱帶籤系。
+  const qianTradName = id => GG.QIAN_TEXT.withTradition(qianName(), tradName(id));
   // 擲筊與求籤紀錄的共用欄位。createJiaobei／createQian 只收這些欄位（不收觀察登記與起心動念）。
   function simpleBase(castAt, timePrecision) {
     return {
@@ -542,8 +558,9 @@
   function showCalmJQ() {
     const jb = draft.pm === 'jiaobei';
     const JT = GG.JIAOBEI_TEXT, QT = GG.QIAN_TEXT, X = jb ? JT : QT;
-    const how = jb ? (draft.castOption === 'physical' ? JT.calmPhysical : JT.calmOnline) : QT.calmOnline;
-    render(`${backLink('← 返回修改')}${seatHTML()}${iconHTML('moon', 'ic-moon')}${head(esc(GG.methods.get(draft.pm).name) + ' · ' + esc(X.calmEyebrow), esc(X.calmTitle), esc(X.calmHint))}
+    const how = jb ? (draft.castOption === 'physical' ? JT.calmPhysical : JT.calmOnline) : QT.of(draftTrad(), 'calmOnline');
+    const name = jb ? GG.methods.get(draft.pm).name : qianTradName(draftTrad());
+    render(`${backLink('← 返回修改')}${seatHTML()}${iconHTML('moon', 'ic-moon')}${head(esc(name) + ' · ' + esc(X.calmEyebrow), esc(X.calmTitle), esc(X.calmHint))}
       <div class="buyi-q">你問：${esc(draft.question)}</div>
       ${jb ? `<p class="fine">${esc(GG.JIAOBEI.yesNoHint)}</p>` : ''}
       <p class="fine">${esc(how)}</p>
@@ -605,14 +622,14 @@
     refocus(online ? btn : picks[0]);
   }
 
-  // 線上求籤：draft.qp 是 GG.qian.process()。揭曉前畫面只用籤號與 QUI.ganzhiOf，不讀籤詩資料。
+  // 線上求籤：draft.qp 是 GG.qian.process(籤系)。揭曉前畫面只用籤號與 QUI.ganzhiOf，不讀籤詩資料。
   // 開始前只用 typeof 確認籤詩資料檔在不在（不讀內容）；不在就不讓求籤，免得揭曉時才失敗。
   function startQianDraw() {
     if (typeof GG.QIAN !== 'object' || GG.QIAN === null) {
       if (by('castmsg')) by('castmsg').innerHTML = `<div class="notice warn">${esc(GG.QIAN_TEXT.dataMissing)}</div>`;
       return;
     }
-    draft.qp = GG.qian.process();
+    draft.qp = GG.qian.process(draftTrad());
     drawQian();
     showQianDraw();
   }
@@ -623,19 +640,21 @@
     const ds = draft.qp.draws, d = ds[ds.length - 1];
     // 存不了也不擋求籤，但留下紀錄。
     try {
-      const res = sessions.addCastStart(draft.seat.sessionId, { methodId: 'qian', at: d.at, number: d.number });
+      const res = sessions.addCastStart(draft.seat.sessionId, { methodId: 'qian', at: d.at, number: d.number, tradition: draftTrad() });
       if (!res || !res.ok) console.error('addCastStart 沒有存下來', res && res.error);
     } catch (e) { console.error(e); }
   }
-  const drawItem = (p, i) => `<li>${esc(GG.QIAN_TEXT.drawItem(i + 1, p.number, QUI.ganzhiOf(p.number), GG.jiaobei.info(p.confirm && p.confirm.result).name))}</li>`;
+  // 抽籤經過一行：六十甲子籤附干支（公式算出）；關帝一百籤只列籤號（宮位要讀籤詩資料，不讀）。
+  const drawItem = (trad, p, i) => `<li>${esc(GG.QIAN_TEXT.drawItem(i + 1, p.number, QUI.ganzhiFor(trad, p.number), GG.jiaobei.info(p.confirm && p.confirm.result).name))}</li>`;
   function showQianDraw() {
-    const QT = GG.QIAN_TEXT, ds = draft.qp.draws, d = ds[ds.length - 1];
+    const QT = GG.QIAN_TEXT, ds = draft.qp.draws, d = ds[ds.length - 1], trad = draftTrad();
+    const gz = QUI.ganzhiFor(trad, d.number);
     const c = d.confirm; // null（還沒擲筊確認）或 {result, pieces}（非聖筊）
     const x = c ? GG.jiaobei.info(c.result) : null;
-    const past = ds.filter(p => p.confirm).map(drawItem).join('');
-    render(`${backLink()}${seatHTML()}${head(esc(qianName()) + ' · ' + esc(QT.drawNth(ds.length)), esc(c ? QT.notShengTitle(x.name) : QT.drawnTitle), esc(c ? QT.notShengHint : QT.drawnHint))}
+    const past = ds.filter(p => p.confirm).map((p, i) => drawItem(trad, p, i)).join('');
+    render(`${backLink()}${seatHTML()}${head(esc(qianTradName(trad)) + ' · ' + esc(QT.drawNth(ds.length)), esc(c ? QT.notShengTitle(x.name) : QT.drawnTitle), esc(c ? QT.notShengHint : QT.of(trad, 'drawnHint')))}
       <div class="buyi-q">你問：${esc(draft.question)}</div>
-      <div class="qn-drawn"><p class="qn-number" id="qn-number">${esc(QT.slipNo(d.number))}</p><p class="qn-gz">${esc(QUI.ganzhiOf(d.number))}</p></div>
+      <div class="qn-drawn"><p class="qn-number" id="qn-number">${esc(QT.slipNo(d.number))}</p>${gz ? `<p class="qn-gz">${esc(gz)}</p>` : ''}</div>
       ${QUI.piecesHTML(c ? c.pieces : null, 'jb-cast')}
       <div class="coin-result" id="result" role="status">${c ? jbResultHTML(x) : esc(QT.confirmPrompt)}</div>
       ${past ? `<details class="more"><summary>${esc(QT.drawsTitle)}</summary><ol class="qn-past">${past}</ol></details>` : ''}
@@ -658,7 +677,7 @@
       // 聖筊當下就存檔（看到詩之前），之後離開也不會丟。
       if (out.revealed) {
         try {
-          const r = GG.reading.createQian(Object.assign(simpleBase(draft.qp.draws[0].at, 'exact'), { castMethod: 'crypto', qian: { mode: 'online', draws: draft.qp.draws } }));
+          const r = GG.reading.createQian(Object.assign(simpleBase(draft.qp.draws[0].at, 'exact'), { castMethod: 'crypto', qian: { mode: 'online', tradition: trad, draws: draft.qp.draws } }));
           draft.saved = storeNew(r);
         } catch (e) { castFail('castmsg', e); return; }
       }
@@ -678,17 +697,20 @@
   }
 
   // 實體籤：籤系、籤號、比對本工具版本；不一致或其他籤系時貼原文（必填）與廟名（選填）。求籤時間可補錄。
+  // 3d：籤系清單取 GG.qian.traditions()，預選問事頁（或席計畫）的籤系；籤號範圍隨籤系首數。
+  // 籤紙兩欄（選填，三種籤系都有）：#qt-grade 籤紙上的吉凶（單行）、#qt-matters 事項判語（一行一則，空行濾掉）。
   function showTempleQian() {
     const QT = GG.QIAN_TEXT;
     const seated = !!draft.seat;
+    const trads = GG.qian.traditions(), trad0 = draftTrad();
     render(`${seated ? backLink() : backLink('← 返回修改')}${seatHTML()}${head(esc(qianName()) + ' · ' + esc(optionName('qian', 'temple')), esc(QT.templeTitle), esc(QT.templeHint))}
       <div class="buyi-q">你問：${esc(draft.question)}</div>
       <div id="qt-photo"></div><div class="qp-result" id="qt-photo-result" hidden></div>
       <fieldset class="method"><legend>${esc(QT.traditionLegend)}</legend>
-        <label><input type="radio" name="trad" value="${esc(QUI.TRADITION)}" checked> ${esc(qianName())}</label>
+        ${trads.map(t => `<label><input type="radio" name="trad" value="${esc(t.id)}" ${t.id === trad0 ? 'checked' : ''}> ${esc(t.name)}</label>`).join('')}
         <label><input type="radio" name="trad" value="other"> ${esc(QT.otherTradition)}</label></fieldset>
-      <div id="qt-num-wrap"><label class="field"><span>${esc(QT.numberLabel)}</span>
-        <input id="qt-num" type="number" inputmode="numeric" min="1" max="60" step="1"></label></div>
+      <div id="qt-num-wrap"><label class="field"><span id="qt-num-label">${esc(QT.numberLabel(tradOf(trad0).count))}</span>
+        <input id="qt-num" type="number" inputmode="numeric" min="1" max="${+tradOf(trad0).count}" step="1"></label></div>
       <div class="qt-version" id="qt-version" hidden></div>
       <fieldset class="method" id="qt-match" hidden><legend>${esc(QT.matchQuestion)}</legend>
         <label><input type="radio" name="match" value="yes"> ${esc(QT.matchYes)}</label>
@@ -698,14 +720,18 @@
         <p class="fine" id="qt-ai-note">${esc(QT.userTextAiNote)}</p>
         <label class="field"><span>${esc(QT.templeLabel)}</span><input id="qt-temple" type="text" maxlength="60"></label>
       </div>
+      <div class="opts qt-paper" id="qt-paper"><p class="fine" id="qt-paper-hint">${esc(QT.paperHint)}</p>
+        <label class="field"><span>${esc(QT.paperGradeField)}</span><input id="qt-grade" type="text" autocomplete="off" maxlength="${+GG.reading.GRADE_MAX}"></label>
+        <label class="field"><span>${esc(QT.paperMattersField)}</span><textarea id="qt-matters" rows="4"></textarea></label>
+      </div>
       <label class="field"><span>${esc(QT.timeLabel)}</span><input id="qt-time" type="datetime-local" value="${esc(toLocalInput(new Date()))}"></label>
       <label class="field inline"><span>${esc(QT.precisionLabel)}</span>
         <select id="qt-prec"><option value="exact">${esc(QT.precision.exact)}</option><option value="approx">${esc(QT.precision.approx)}</option></select></label>
       <p class="fine warn-text" id="qt-msg" role="status"></p>
-      <p class="fine">${esc(QT.versionNote)}</p>`,
+      <p class="fine" id="qt-version-note"></p>`,
     `<button type="button" class="btn btn-primary" id="save">${esc(QT.saveLabel)}</button>`);
     // 席內比照其他輪次頁回首頁（席仍在「未完成的席」裡）；表單已填內容時先確認，免得白填。
-    const filled = () => ['qt-num', 'qt-text', 'qt-temple'].some(id => by(id).value.trim());
+    const filled = () => ['qt-num', 'qt-text', 'qt-temple', 'qt-grade', 'qt-matters'].some(id => by(id).value.trim());
     by('back').onclick = () => {
       if (seated) {
         if (filled() && !confirm(QT.templeLeaveMsg)) return;
@@ -714,20 +740,33 @@
       const d = draft; draft = null; showAsk(d && d.ask);
     };
     const picked = name => { const x = $app.querySelector(`input[name="${name}"]:checked`); return x ? x.value : ''; };
+    // 目前選的籤系（清單裡的一項）；選「其他或不確定」時為 null。
+    const curTrad = () => tradOf(picked('trad'));
     // 查本工具版本；資料檔缺漏（GG.QIAN 沒載入或查不到這一首）時回 null，由畫面顯示錯誤。
-    const lookup = n => { try { return GG.qian.find(QUI.TRADITION, QUI.VERSION, n) || null; } catch (e) { console.error(e); return null; } };
-    const readNum = () => { const v = by('qt-num').value.trim(); return /^\d{1,2}$/.test(v) && +v >= 1 && +v <= 60 ? +v : null; };
+    const lookupIn = (t, n) => { try { return (t && GG.qian.find(t.id, t.versionId, n)) || null; } catch (e) { console.error(e); return null; } };
+    const lookup = n => lookupIn(curTrad(), n);
+    const readNum = () => {
+      const t = curTrad(), v = by('qt-num').value.trim();
+      return t && /^\d{1,3}$/.test(v) && +v >= 1 && +v <= t.count ? +v : null;
+    };
     let shown = null, missing = false;
     const sync = () => {
-      const other = picked('trad') === 'other', n = other ? null : readNum();
+      const t = curTrad(), other = !t, n = other ? null : readNum();
       by('qt-num-wrap').hidden = other;
-      if (n !== shown) {
-        // 換了籤號，先前的「一致／不一致」不再適用。
+      if (t) {
+        by('qt-num-label').textContent = QT.numberLabel(t.count);
+        by('qt-num').max = String(t.count);
+      }
+      by('qt-version-note').textContent = t ? QT.of(t.id, 'versionNote') : '';
+      by('qt-version-note').hidden = !t;
+      const key = n ? t.id + ':' + n : null;
+      if (key !== shown) {
+        // 換了籤號或籤系，先前的「一致／不一致」不再適用。
         $app.querySelectorAll('input[name="match"]').forEach(x => { x.checked = false; });
         const s = n ? lookup(n) : null;
-        by('qt-version').innerHTML = s ? `<p class="fine">${esc(QT.templeVersion(n, s.ganzhi))}</p><div class="qian-poem">${QUI.poemHTML(s.lines)}</div>`
+        by('qt-version').innerHTML = s ? `<p class="fine">${esc(QT.templeVersion(n, s.ganzhi || s.palace, s.title))}</p><div class="qian-poem">${QUI.poemHTML(s.lines)}</div>`
           : n ? `<div class="notice warn">${esc(QT.dataMissingTemple)}</div>` : '';
-        shown = n;
+        shown = key;
         missing = !!n && !s;
       }
       by('qt-version').hidden = !n;
@@ -739,17 +778,33 @@
     by('qt-num').addEventListener('input', sync);
     sync();
 
-    // 拍照辨識（3c）：結果只預填表單，使用者按原本的確認按鈕才建立紀錄；走過辨識就把 photo 帶進 createQian。
-    // 辨識稿與 notes 一律 escape；籤號只採用 GG.photo.match 的比對結果，poemMatch 要使用者點候選才填。
+    // 拍照辨識（3c，3d 起兩套籤系）：結果只預填表單，使用者按原本的確認按鈕才建立紀錄；走過辨識就把 photo 帶進 createQian。
+    // 辨識稿與 notes 一律 escape；籤系與籤號只採用 GG.photo.match 的比對結果，poemMatch 要使用者點候選才填。
+    // 籤紙上的吉凶與事項判語照辨識稿預填（欄位空著才填），使用者可改。
     let photo = null;
-    let prefill = { num: null, text: null, trad: false }; // 上一次辨識預填的值；使用者沒改過的，換新結果時先清掉（trad：籤系「其他」是 other 預填的）
+    // 上一次辨識預填的值；使用者沒改過的，換新結果時先清掉（還原）。
+    // trad：{ set, prev } 預填的籤系與預填前的籤系；num、text、grade、matters：預填進欄位的字串。
+    const NO_PREFILL = () => ({ num: null, text: null, grade: null, matters: null, trad: null });
+    let prefill = NO_PREFILL();
     const PT = GG.PHOTO_TEXT;
     const setTrad = v => { const x = $app.querySelector(`input[name="trad"][value="${v}"]`); if (x) x.checked = true; };
+    const prefillTrad = v => {
+      const prev = picked('trad');
+      if (prev === v) return;
+      setTrad(v);
+      // 已有預填紀錄時保留最早的「預填前」籤系，還原時回到使用者原本的選擇。
+      prefill.trad = { set: v, prev: prefill.trad ? prefill.trad.prev : prev };
+    };
+    const prefillField = (key, id, value) => {
+      if (!value || by(id).value.trim()) return;
+      by(id).value = value;
+      prefill[key] = value;
+    };
     const clearMatch = () => $app.querySelectorAll('input[name="match"]').forEach(x => { x.checked = false; });
     const fillTemple = o => { if (o.temple && !by('qt-temple').value.trim()) by('qt-temple').value = o.temple; };
-    // 六十甲子籤不預填廟名：選「一致」時紀錄不存廟名，預填會讓人以為有存；辨識稿的廟名仍保存在 photo.ocr。
-    const useSlip = n => {
-      setTrad(QUI.TRADITION);
+    // 不預填廟名：選「一致」時紀錄不存廟名，預填會讓人以為有存；辨識稿的廟名仍保存在 photo.ocr。
+    const useSlip = (tid, n) => {
+      prefillTrad(tid);
       by('qt-num').value = String(n);
       prefill.num = String(n);
       clearMatch(); // 「是否與本工具版本一致」讓使用者看並排後自己選
@@ -765,34 +820,44 @@
       return out.map(l => `<p class="qian-line">${l.join('')}</p>`).join('');
     };
     const sideHTML = (c, kind, o) => {
-      const s = lookup(c.slipId);
+      const t = tradOf(c.tradition), s = lookupIn(t, c.slipId);
       if (!s) return '';
       const tag = kind === 'poemMatch' ? `<span class="tag">${esc(PT.fromPoem)}</span>`
         : kind === 'conflict' ? `<span class="tag warn">${esc(PT.reference)}</span>` : '';
-      return `<section class="qp-side" data-slip="${+c.slipId}"><h3>${esc(PT.sideTitle(c.slipId))}${tag}</h3>
+      return `<section class="qp-side" data-trad="${esc(t.id)}" data-slip="${+c.slipId}"><h3>${esc(PT.sideTitle(t.name, c.slipId))}${tag}</h3>
         ${typeof c.score === 'number' ? `<p class="fine">${esc(PT.score(c.score))}</p>` : ''}
         <div class="qp-cols"><div><p class="qp-col-h">${esc(PT.sideOcr)}</p>${ocrLinesHTML(o, s)}</div>
           <div><p class="qp-col-h">${esc(PT.sideCanon)}</p><div class="qian-poem">${QUI.poemHTML(s.lines)}</div></div></div>
-        ${kind === 'poemMatch' ? `<div class="actions"><button type="button" class="qp-pick" data-n="${+c.slipId}" aria-pressed="false">${esc(PT.pick(c.slipId))}</button></div>` : ''}</section>`;
+        ${kind === 'poemMatch' ? `<div class="actions"><button type="button" class="qp-pick" data-trad="${esc(t.id)}" data-n="${+c.slipId}" aria-pressed="false">${esc(PT.pick(t.name, c.slipId))}</button></div>` : ''}</section>`;
     };
     const applyPhoto = res => {
       const m = res.match, o = res.ocr;
       photo = { recognizedAt: res.recognizedAt, ocr: o, matchKind: m.kind };
       clearMatch(); // 重新辨識：上一輪的「一致／不一致」不再適用
-      if (prefill.num !== null && by('qt-num').value === prefill.num) by('qt-num').value = '';
-      if (prefill.text !== null && by('qt-text').value === prefill.text) by('qt-text').value = '';
-      if (prefill.trad && picked('trad') === 'other') setTrad(QUI.TRADITION);
-      prefill = { num: null, text: null, trad: false };
-      if (m.kind === 'consistent') useSlip(m.slipId);
+      // 上一輪預填、使用者沒改過的值先清掉；預填的籤系使用者沒改過就還原。
+      [['num', 'qt-num'], ['text', 'qt-text'], ['grade', 'qt-grade'], ['matters', 'qt-matters']].forEach(([k, id]) => {
+        if (prefill[k] !== null && by(id).value === prefill[k]) by(id).value = '';
+      });
+      if (prefill.trad && picked('trad') === prefill.trad.set) setTrad(prefill.trad.prev);
+      prefill = NO_PREFILL();
+      if (m.kind === 'consistent') useSlip(m.tradition, m.slipId);
       if (m.kind === 'other') {
-        if (picked('trad') !== 'other') { setTrad('other'); prefill.trad = true; }
-        if (o.lines.length && !by('qt-text').value.trim()) { prefill.text = o.lines.join('\n'); by('qt-text').value = prefill.text; }
+        prefillTrad('other');
+        if (o.lines.length) prefillField('text', 'qt-text', o.lines.join('\n'));
         fillTemple(o);
       }
-      // 並排：consistent 比對預填的那一首；poemMatch／conflict 比對候選；conflict 沒有候選時比對籤紙印的籤號（僅供參考）。
-      const sides = m.kind === 'consistent' ? [{ slipId: m.slipId }]
+      // 籤紙上的吉凶與事項判語（12 鍵辨識稿才有）：照抄的內容預填，本工具不比對。
+      prefillField('grade', 'qt-grade', typeof o.grade === 'string' ? o.grade : '');
+      prefillField('matters', 'qt-matters', Array.isArray(o.matters) ? o.matters.join('\n') : '');
+      const paperFilled = prefill.grade !== null || prefill.matters !== null;
+      // 並排：consistent 比對預填的那一首；poemMatch／conflict 比對候選；conflict 沒有候選時比對籤紙印的籤號（僅供參考）：
+      // 已依線索定出籤系就只列那一套，否則列籤號落在其內的每一套。
+      const sides = m.kind === 'consistent' ? [{ tradition: m.tradition, slipId: m.slipId }]
         : m.kind === 'poemMatch' || m.kind === 'conflict' ? m.candidates.slice() : [];
-      if (m.kind === 'conflict' && !sides.length && Number.isInteger(o.slipNumber) && o.slipNumber >= 1 && o.slipNumber <= GG.qian.COUNT) sides.push({ slipId: o.slipNumber });
+      if (m.kind === 'conflict' && !sides.length && Number.isInteger(o.slipNumber)) {
+        GG.qian.traditions().filter(t => (m.tradition ? t.id === m.tradition : true) && o.slipNumber <= t.count)
+          .forEach(t => sides.push({ tradition: t.id, slipId: o.slipNumber }));
+      }
       const box = by('qt-photo-result');
       box.dataset.kind = m.kind;
       box.innerHTML = `<p class="qp-kind">${m.kind === 'unreadable' ? iconHTML('cloudSun', 'ic-note') : ''}${esc(PT.results[m.kind])}${m.kind === 'other' ? `<span class="tag warn">${esc(PT.unconfirmed)}</span>` : ''}</p>
@@ -800,16 +865,17 @@
         ${m.kind === 'unreadable' ? `<p class="fine">${esc(PT.retakeTips)}</p>` : ''}
         <p class="fine">${esc(PT.read(o))}</p>
         ${o.unclear.length ? `<p class="fine">${esc(PT.unclear + o.unclear.join('、'))}</p>` : ''}
+        ${paperFilled ? `<p class="fine" id="qp-paper-filled">${esc(PT.paperFilled)}</p>` : ''}
         ${sides.length && o.lines.length ? `<p class="fine">${esc(PT.diffNote)}</p>` : ''}
         ${sides.map(c => sideHTML(c, m.kind, o)).join('')}
         <p class="fine" id="qp-picked" role="status"></p>`;
       box.hidden = false;
       box.querySelectorAll('.qp-pick').forEach(b => {
         b.onclick = () => {
-          const n = +b.dataset.n;
-          useSlip(n);
+          const t = tradOf(b.dataset.trad), n = +b.dataset.n;
+          useSlip(t.id, n);
           box.querySelectorAll('.qp-pick').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-          by('qp-picked').textContent = PT.picked(n);
+          by('qp-picked').textContent = PT.picked(t.name, n);
           sync();
         };
       });
@@ -820,21 +886,31 @@
     by('save').onclick = () => {
       const msg = by('qt-msg');
       const say = (t, el) => { msg.textContent = t; if (el) refocus(el); };
-      const other = picked('trad') === 'other', n = readNum(), m = picked('match');
-      if (!other && !n) { say(QT.numberInvalid, by('qt-num')); return; }
+      const t = curTrad(), other = !t, n = readNum(), m = picked('match');
+      if (!other && !n) { say(QT.numberInvalid(t.count), by('qt-num')); return; }
       if (!other && !lookup(n)) { say(QT.dataMissingTemple); return; }
       if (!other && !m) { say(QT.matchNone, $app.querySelector('input[name="match"]')); return; }
       const needText = other || m === 'no';
       const text = by('qt-text').value.trim();
       if (needText && (!text || Array.from(text).length > 400)) { say(QT.userTextMissing, by('qt-text')); return; }
+      // 籤紙兩欄：tab 先換成空白，去頭尾空白，判語一行一則、空行濾掉（createQian 對空白的一則會丟錯）；兩欄皆空就不帶 paper。
+      // 上限與拒收的控制字元取 GG.reading（與 createQian 同一份）；仍不合格就給該欄的專屬訊息並聚焦該欄。
+      const R = GG.reading, untab = v => v.replace(/\t/g, ' ');
+      const grade = untab(by('qt-grade').value).trim();
+      const matters = untab(by('qt-matters').value).split(/\r\n|[\r\n\u0085\u2028\u2029]/).map(x => x.trim()).filter(Boolean);
+      if (R.PAPER_CTRL.test(grade)) { say(QT.paperGradeBadChar, by('qt-grade')); return; }
+      if (Array.from(grade).length > R.GRADE_MAX) { say(QT.paperGradeInvalid, by('qt-grade')); return; }
+      if (matters.some(x => R.PAPER_CTRL.test(x))) { say(QT.paperMattersBadChar, by('qt-matters')); return; }
+      if (matters.length > R.MATTERS_MAX || matters.some(x => Array.from(x).length > R.MATTER_LEN)) { say(QT.paperMattersInvalid, by('qt-matters')); return; }
       const tv = by('qt-time').value, d = new Date(tv);
       if (!tv || isNaN(d)) { say(QT.timeInvalid, by('qt-time')); return; }
       if (d.getTime() > Date.now() + 60000) { say(QT.timeFuture, by('qt-time')); return; }
       const temple = needText ? by('qt-temple').value.trim() : '';
       const qian = other
         ? { mode: 'temple', tradition: null, userText: text, temple }
-        : Object.assign({ mode: 'temple', tradition: QUI.TRADITION, slipId: n, matches: m === 'yes' }, m === 'no' ? { userText: text, temple } : {});
+        : Object.assign({ mode: 'temple', tradition: t.id, slipId: n, matches: m === 'yes' }, m === 'no' ? { userText: text, temple } : {});
       if (photo) qian.photo = photo;
+      if (grade || matters.length) qian.paper = { grade: grade || null, matters };
       let saved;
       try {
         saved = storeNew(GG.reading.createQian(Object.assign(simpleBase(d.toISOString(), by('qt-prec').value), { castMethod: 'manual', qian })));
@@ -894,10 +970,15 @@
   // 擲筊與籤依 castMethod 對回註冊表的起卦方式；其他籤系的籤不掛「六十甲子籤」。
   const jqOption = r => (GG.methods.methodOf(r) === 'jiaobei' ? (r.castMethod === 'manual' ? 'physical' : 'online') : (r.castMethod === 'manual' ? 'temple' : 'online'));
   const qianMethodName = r => (r.slip && r.slip.tradition === null ? GG.QIAN_TEXT.otherTraditionName : qianName());
+  // 求籤補上籤系名稱（「求籤・線上求籤・關帝一百籤」）；其他籤系的方法名稱已寫明，不再補。
   function castLabel(r) {
     const m = GG.methods.methodOf(r);
     if (m === 'jiaobei') return optionName('jiaobei', jqOption(r));
-    if (m === 'qian') return qianMethodName(r) + '・' + optionName('qian', jqOption(r));
+    if (m === 'qian') {
+      const l = qianMethodName(r) + '・' + optionName('qian', jqOption(r));
+      const t = r.slip && tradName(r.slip.tradition);
+      return t ? GG.QIAN_TEXT.withTradition(l, t) : l;
+    }
     if (m === 'meihua') {
       const c = r.meihua || {};
       return '梅花易數・' + optionName('meihua', c.method) + (c.method === 'numbers' && c.inputs ? '（' + c.inputs.a + '、' + c.inputs.b + '）' : '');
@@ -934,7 +1015,9 @@
   const castReady = () => modulesReady() && !!(GG.methods && GG.yarrow && GG.meihua && GG.MEIHUA && GG.reading.createMeihua && GG.MEIHUA_NOTES && GG.METHODS && GG.CAST_ODDS_NOTE && GG.YARROW_ODDS_LINE)
     // 3b：擲筊與籤（只檢查模組在不在，不讀籤詩資料 GG.QIAN）。
     && !!(GG.jiaobei && GG.JIAOBEI && GG.qian && GG.qian.process && GG.reading.createJiaobei && GG.reading.createQian
-      && GG.QIAN_TEXT && GG.QIAN_TEXT.optLegend && GG.JIAOBEI_TEXT && GG.uiQian);
+      && GG.QIAN_TEXT && GG.QIAN_TEXT.optLegend && GG.JIAOBEI_TEXT && GG.uiQian)
+    // 3d：多籤系（籤系清單、依籤系的文案、ui-qian 的 ganzhiFor）。
+    && !!(GG.qian.traditions && GG.qian.traditions().length && typeof GG.QIAN_TEXT.of === 'function' && GG.uiQian.ganzhiFor);
   // 排盤與存檔的錯誤轉成給使用者看的說明；原始訊息只留在紀錄 JSON 裡。
   function najiaErrText(e) {
     const s = String(e || '');
@@ -1241,12 +1324,32 @@
   }
   // 籤詩頁（線上揭曉與實體籤共用）：資料檔快照照錄詩四句、干支、五行方位、典故人物標題與對校狀態；
   // 使用者自貼的原文標「未確認」，一律 escape。AI 解籤只在 aiQian 與 aiNewMethods 都開啟時出現按鈕。
+  // 各來源等第（關帝一百籤）：「台灣好廟網：上吉；流年知否：上上」，來源簡稱取 QIAN_TEXT.gradeSource，沒列的用 GG.SOURCES 標題。
+  const gradeItems = grades => (Array.isArray(grades) ? grades : []).map(g => GG.QIAN_TEXT.gradeItem(GG.QIAN_TEXT.gradeSource[g.sourceId] || sourceTitle(g.sourceId), g.text));
+  // 畫面上一個來源一個 span（分隔號「；」留在前一則尾端），手機寬度時各占一行（.qg-item）；整段文字與用 gradeSep 相連的字串相同。
+  const gradesHTML = items => items.map((t, i) => `<span class="qg-item">${esc(t + (i < items.length - 1 ? GG.QIAN_TEXT.gradeSep : ''))}</span>`).join('');
+  // 籤紙所印（slip.paper）：使用者照籤紙抄的吉凶與事項判語，標「籤紙所印」，一律 escape。
+  function paperHTML(slip) {
+    const p = slip.paper, QT = GG.QIAN_TEXT;
+    if (!p || typeof p !== 'object') return '';
+    const ms = Array.isArray(p.matters) ? p.matters : [];
+    if (!p.grade && !ms.length) return '';
+    return `<section class="qian-paper" id="qian-paper"><h3><span class="tag">${esc(QT.paperTag)}</span></h3>
+      <dl class="ty">
+        ${p.grade ? `<div><dt>${esc(QT.paperGradeLabel)}</dt><dd id="qian-paper-grade">${esc(p.grade)}</dd></div>` : ''}
+        ${ms.length ? `<div><dt>${esc(QT.paperMattersLabel)}</dt><dd><ul id="qian-paper-matters">${ms.map(x => `<li>${esc(x)}</li>`).join('')}</ul></dd></div>` : ''}
+      </dl>
+      <p class="fine">${esc(QT.paperNote)}</p></section>`;
+  }
   function renderQian(r, saveError, seatError) {
     const st = seatStrip(r, seatError);
-    const QT = GG.QIAN_TEXT, L = QT.labels, slip = r.slip;
+    const QT = GG.QIAN_TEXT, L = QT.labels, slip = r.slip, trad = slip.tradition;
     const online = r.castMethod === 'crypto';
     const draws = online && Array.isArray(slip.draws) ? slip.draws : [];
-    const title = qianMethodName(r) + (slip.slipId != null ? ' ' + QT.slipNo(slip.slipId) : '');
+    // 標題：本工具收錄的籤系寫籤系名稱與籤號（判讀頁與摘要同一套：括號放干支或宮位）；其他籤系用其他籤系的名稱。
+    const tname = tradName(trad);
+    const title = tname && slip.slipId != null ? QT.slipTitle(tname, slip.slipId, null)
+      : qianMethodName(r) + (slip.slipId != null ? ' ' + QT.slipNo(slip.slipId) : '');
     let body;
     if (slip.textSource === 'user') {
       const sm = GG.methods.summary(r);
@@ -1258,20 +1361,28 @@
     } else {
       const s = slip.textSnapshot || {};
       const al = Array.isArray(s.allusions) ? s.allusions : [];
-      body = `<section class="anchor qian-slip"><h2>${esc(title)}${s.ganzhi ? `（${esc(s.ganzhi)}）` : ''}</h2>
+      // 快照欄位依籤系：六十甲子籤有干支與五行方位；關帝一百籤有宮位、籤題與各來源等第。
+      const guandi = s.palace != null;
+      const mark = s.ganzhi || s.palace;
+      const grades = guandi ? gradeItems(s.grades) : [];
+      body = `<section class="anchor qian-slip"><h2>${esc(title)}${mark ? `（${esc(mark)}）` : ''}</h2>
         <div class="qian-poem" id="qian-poem">${QUI.poemHTML(s.lines)}</div>
         <dl class="ty">
-          <div><dt>${esc(L.wuxing)}</dt><dd>${esc(s.wuxingNote)}</dd></div>
-          <div><dt>${esc(L.status)}</dt><dd>${esc(QT.status[s.status] || s.status)}</dd></div>
+          ${guandi ? `<div><dt>${esc(L.palace)}</dt><dd id="qian-palace">${esc(s.palace)}</dd></div>
+          <div><dt>${esc(L.title)}</dt><dd id="qian-title">${esc(s.title)}</dd></div>
+          ${grades.length ? `<div><dt>${esc(L.grades)}</dt><dd id="qian-grades">${gradesHTML(grades)}</dd></div>` : ''}`
+          : `<div><dt>${esc(L.wuxing)}</dt><dd>${esc(s.wuxingNote)}</dd></div>`}
+          <div><dt>${esc(L.status)}</dt><dd>${esc(QT.of(trad, 'status')[s.status] || s.status)}</dd></div>
           ${draws.length ? `<div><dt>${esc(L.draws)}</dt><dd>${esc(QT.drawCount(draws.length))}</dd></div>` : ''}
         </dl>
+        ${grades.length ? `<p class="fine">${esc(QT.gradesNote)}</p>` : ''}
         ${variantsHTML(slip)}
         ${al.length ? `<div class="qian-allusions"><h3>${esc(L.allusions)}</h3>
           ${al.some(a => a.status === 'pending') ? `<p class="fine" id="qian-allusions-note">${esc(QT.allusionsNote)}</p>` : ''}<ul>${al.map(a =>
           `<li>${esc(a.title)}${a.status === 'disputed' || a.status === 'pending' ? `<span class="tag warn">${esc(STATUS[a.status])}</span>` : ''}</li>`).join('')}</ul></div>` : ''}
       </section>`;
     }
-    const drawList = draws.map(drawItem).join('');
+    const drawList = draws.map((p, i) => drawItem(trad, p, i)).join('');
     // 席內中途離開過：席記下的抽籤次數多於這筆紀錄的 draws，另起一行寫整席總數（原本那行不改）。
     const seatS = r.sessionId && sessions ? sessions.get(r.sessionId) : null;
     const seatDraws = seatS ? startsOf(seatS, 'qian') : 0;
@@ -1281,10 +1392,11 @@
       <div class="buyi-q">你問：${esc(r.question)}</div>
       ${timesHTML(r)}
       ${qianBeforeSession(r) ? `<div class="notice warn">${esc(QT.beforeSession)}</div>` : ''}
-      <p class="frame-note">${esc(QT.frame)}</p>
+      <p class="frame-note">${esc(slip.textSource === 'user' ? QT.userFrame : QT.of(trad, 'frame'))}</p>
       ${body}
+      ${paperHTML(slip)}
       ${seatTotal}
-      ${slip.tradition === null ? '' : `<p class="fine">${esc(QT.versionNote)}</p>`}
+      ${trad === null ? '' : `<p class="fine">${esc(QT.of(trad, 'versionNote'))}</p>`}
       ${online ? `<p class="fine">${esc(QT.confirmNote)}</p><p class="fine">${esc(QT.skipAskNote)}</p>` : ''}
       ${riskHTML(r)}
       <section class="ai" id="ai" aria-labelledby="ai-h"></section>
@@ -1411,7 +1523,11 @@
   const heshenReady = () => castReady() && !!(sessions && GG.session && GG.HESHEN_TEXT && GG.ENTRY_TEXT && GG.ai && GG.ai.synthesize);
   const H = () => GG.HESHEN_TEXT;
   const methodName = id => (GG.methods.get(id) || {}).name || id;
-  const planLabel = p => methodName(p.id) + '・' + optionName(p.id, p.castOption);
+  // 求籤補上籤系名稱；舊席計畫沒有 tradition，讀作六十甲子籤。
+  const planLabel = p => {
+    const l = methodName(p.id) + '・' + optionName(p.id, p.castOption);
+    return p.id === 'qian' ? GG.QIAN_TEXT.withTradition(l, tradName(p.tradition || GG.qian.traditions()[0].id)) : l;
+  };
   const notReady = eyebrow => {
     render(`${backLink()}${head(eyebrow, '多法合參', '')}<div class="notice warn">頁面檔案版本不一致，請重新整理後再開席。</div>`, '');
     by('back').onclick = showHome;
@@ -1438,7 +1554,7 @@
   // 確認開席：列出計畫與規則（不能追加、不能重占）。按下確定才建立席。
   function showHeshenConfirm(st) {
     const T = H();
-    const plan = st.order.filter(id => st.checked[id]).map(id => ({ id, castOption: st.opt[id] }));
+    const plan = st.order.filter(id => st.checked[id]).map(id => Object.assign({ id, castOption: st.opt[id] }, id === 'qian' ? { tradition: st.qtrad } : {}));
     render(`${backLink('← 返回修改')}${iconHTML('heshen', 'ic-head')}${head('多法合參 · 開席', T.confirmTitle, '')}
       <div class="buyi-q">你問：${esc(st.question)}</div>
       <ol class="hs-plan">${plan.map((p, i) => `<li><span class="hs-n">第 ${i + 1} 種</span>${esc(planLabel(p))}</li>`).join('')}</ol>
@@ -1479,6 +1595,7 @@
       pm: nx.id, tool: nx.id === 'liuyao' && nx.castOption === 'yarrow' ? 'yarrow' : 'coins',
       mhMethod: nx.id === 'meihua' && nx.castOption === 'numbers' ? 'numbers' : 'time', numbers: null,
       castOption: nx.id === 'jiaobei' || nx.id === 'qian' ? nx.castOption : undefined,
+      qianTrad: nx.id === 'qian' ? nx.tradition : undefined, // 舊席沒有籤系：draftTrad() 讀作六十甲子籤
       seat: { sessionId: s.id, methodId: nx.id, n, total, label: planLabel(nx) }
     };
     // 實體籤已在廟裡抽好，和單一卜卦一樣直接進輸入頁（頁首有席進度）。
@@ -1490,7 +1607,7 @@
     const starts = startsOf(s, nx.id);
     const startsNote = !starts ? '' : qn ? QT.seatDrawsBefore(starts) : T.restartTurn(starts);
     const extra = jb ? `<p class="fine">${esc(GG.JIAOBEI.yesNoHint)}</p><p class="fine">${esc(nx.castOption === 'physical' ? JT.calmPhysical : JT.calmOnline)}</p>`
-      : qn ? `<p class="fine">${esc(QT.calmOnline)}</p><p class="fine">${esc(QT.seatDrawNote)}</p>`
+      : qn ? `<p class="fine">${esc(QT.of(draftTrad(), 'calmOnline'))}</p><p class="fine">${esc(QT.seatDrawNote)}</p>`
       : meihua
       ? (numbers ? `<p class="fine">${esc(GG.MEIHUA_NOTES.numbers)}</p>${numsHTML([])}<p class="fine warn-text" id="nummsg" role="status"></p>`
         : `<p class="fine">${esc(GG.MEIHUA_NOTES.time)}</p>`)
@@ -1676,8 +1793,9 @@
           gua = esc(GG.jiaobei.info(r.jiaobei.result).name);
         } else if (m === 'qian') {
           const s = r.slip, QT = GG.QIAN_TEXT;
+          const mark = s.textSnapshot && (s.textSnapshot.ganzhi || s.textSnapshot.palace);
           gua = s.slipId != null
-            ? esc(QT.slipNo(s.slipId) + (s.textSnapshot && s.textSnapshot.ganzhi ? '（' + s.textSnapshot.ganzhi + '）' : '')
+            ? esc(QT.slipNo(s.slipId) + (mark ? '（' + mark + '）' : '')
               + (s.textSource === 'user' ? '・' + QT.unconfirmed : ''))
             : esc(QT.userTitle) + `<span class="tag warn">${esc(QT.unconfirmed)}</span>`;
         } else {

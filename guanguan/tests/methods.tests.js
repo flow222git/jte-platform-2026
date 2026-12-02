@@ -24,7 +24,7 @@ T.suite('methods', async () => {
     T.deepEq(GG.METHODS[2].castOptions, [{ id: 'online', name: '線上擲筊' }, { id: 'physical', name: '實體筊杯' }]);
     T.deepEq(GG.METHODS[3].castOptions, [{ id: 'online', name: '線上求籤' }, { id: 'temple', name: '實體籤（手動輸入）' }]);
     T.eq(GG.METHODS[2].name, '擲筊'); T.eq(GG.METHODS[2].family, '民間信仰');
-    T.eq(GG.METHODS[3].name, '六十甲子籤'); T.eq(GG.METHODS[3].family, '籤詩');
+    T.eq(GG.METHODS[3].name, '求籤'); T.eq(GG.METHODS[3].family, '籤詩');
     T.ok(GG.METHODS_NOTE.length > 0);
     T.ok(/1\/16/.test(GG.CAST_ODDS_NOTE) && /3\/16/.test(GG.CAST_ODDS_NOTE) && /1\/8/.test(GG.CAST_ODDS_NOTE) && /3\/8/.test(GG.CAST_ODDS_NOTE));
   });
@@ -114,7 +114,7 @@ T.suite('methods', async () => {
   }, over || {}));
   const fr = GG.jiaobei.fromResult;
   const draws = () => {
-    const p = GG.qian.process();
+    const p = GG.qian.process('60jiazi');
     p.draw(n => Uint8Array.from([6]), NOW); p.confirm(fr('xiao'), NOW);
     p.draw(n => Uint8Array.from([0]), NOW); p.confirm(fr('yin'), NOW);
     p.draw(n => Uint8Array.from([32]), NOW); p.confirm(fr('sheng'), NOW);
@@ -123,7 +123,7 @@ T.suite('methods', async () => {
   const qian = (q, over) => GG.reading.createQian(Object.assign({
     question: '換工作的事', askedAt: NOW, castAt: NOW, timezone: 'Asia/Taipei', id: 'gg-secret-id', now: NOW, qian: q
   }, over || {}));
-  const online = () => qian({ mode: 'online', draws: draws() });
+  const online = () => qian({ mode: 'online', tradition: '60jiazi', draws: draws() });
   const templeOk = () => qian({ mode: 'temple', tradition: '60jiazi', slipId: 60, matches: true, temple: '秘密宮' });
   const templeUser = () => qian({ mode: 'temple', tradition: '60jiazi', slipId: 5, matches: false, userText: '  第一句詩\n\n第二句詩\n  ', temple: '秘密宮' });
   const otherUser = (t) => qian({ mode: 'temple', tradition: null, userText: t || '別的籤系一\n別的籤系二' });
@@ -165,7 +165,7 @@ T.suite('methods', async () => {
   });
 
   await T.check('get 取得擲筊與六十甲子籤；methodOf 認得新紀錄', () => {
-    T.eq(M.get('jiaobei').name, '擲筊'); T.eq(M.get('qian').name, '六十甲子籤');
+    T.eq(M.get('jiaobei').name, '擲筊'); T.eq(M.get('qian').name, '求籤');
     T.eq(M.methodOf(jb()), 'jiaobei'); T.eq(M.methodOf(online()), 'qian');
   });
 
@@ -192,7 +192,7 @@ T.suite('methods', async () => {
   await T.check('籤 summary 線上：標題含籤號干支、第一句、四句全形標點、查證狀態與抽籤次數、sources 為 checkedAgainst', () => {
     const r = online(), s = M.summary(r), slip = GG.qian.find('60jiazi', 'std-60', 33);
     keysOk(s);
-    T.eq(s.methodName, '六十甲子籤'); T.eq(s.castAt, r.castAt);
+    T.eq(s.methodName, '求籤'); T.eq(s.castAt, r.castAt);
     T.eq(s.anchor.title, '六十甲子籤 第 33 籤（己巳）');
     T.eq(s.anchor.label, slip.lines[0]);
     T.eq(s.anchor.original, slip.lines[0] + '，' + slip.lines[1] + '。' + slip.lines[2] + '，' + slip.lines[3] + '。');
@@ -222,11 +222,11 @@ T.suite('methods', async () => {
     T.eq(M.summary(templeUser()).anchor.label, '第一句詩');
   });
 
-  await T.check('其他籤系的摘要 methodName 用 otherTraditionName，六十甲子籤自貼仍為六十甲子籤', () => {
+  await T.check('其他籤系的摘要 methodName 用 otherTraditionName，六十甲子籤（含自貼）為方法名稱「求籤」', () => {
     T.eq(GG.QIAN_TEXT.otherTraditionName, '籤詩（其他籤系）');
     T.eq(M.summary(otherUser()).methodName, '籤詩（其他籤系）');
-    T.eq(M.summary(templeUser()).methodName, '六十甲子籤');
-    T.eq(M.summary(templeOk()).methodName, '六十甲子籤');
+    T.eq(M.summary(templeUser()).methodName, '求籤');
+    T.eq(M.summary(templeOk()).methodName, '求籤');
   });
 
   await T.check('籤 aiFacts 線上：欄位齊全、典故只給標題、drawCount＝draws 數、不含個資', () => {
@@ -298,9 +298,10 @@ T.suite('methods', async () => {
     T.ok(GG.QIAN_TEXT.userTextAiNote.indexOf('8 句') >= 0 && GG.QIAN_TEXT.userTextAiNote.indexOf('40 字') >= 0, '畫面說明與上限一致');
   });
 
-  await T.check('M4：籤系與版本 id 單一來源；新文案在資料檔', () => {
-    T.eq(GG.qian.TRADITION, '60jiazi'); T.eq(GG.qian.VERSION, 'std-60');
-    T.eq(online().slip.tradition, GG.qian.TRADITION); T.eq(online().slip.version, GG.qian.VERSION);
+  await T.check('M4：籤系與版本 id 單一來源（GG.qian.traditions()）；新文案在資料檔', () => {
+    const t0 = GG.qian.traditions()[0];
+    T.eq(t0.id, '60jiazi'); T.eq(t0.versionId, 'std-60');
+    T.eq(online().slip.tradition, t0.id); T.eq(online().slip.version, t0.versionId);
     T.eq(GG.QIAN_TEXT.slipNo(5), '第 5 籤');
     T.eq(GG.QIAN_TEXT.templeVersion(5, '甲申'), '本工具版本：第 5 籤（甲申）');
     T.eq(M.summary(online()).anchor.title, GG.QIAN_TEXT.slipTitle('六十甲子籤', 33, '己巳'));

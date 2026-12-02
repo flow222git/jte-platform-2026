@@ -13,7 +13,7 @@
       '借錢', '貸款', '債',
       '合約', '契約', '簽約', '買房', '房貸', '賣房', '離婚', '遺產', '繼承', '保險', '理財', '虧損', '破產', '欠款', '詐騙'],
     // 判讀頁經文前固定顯示的框架說明。
-    frameNote: '以下是傳統易學框架中的可能性；之卦是趨向，不是必然結果。',
+    frameNote: '以下依傳統易學框架解讀；之卦是事情的趨向。',
     riskNotice: '這類決定請以現實證據與專業意見為準；卦象只提供傳統框架中的參考。',
     similarThreshold: 0.6,
     similarWindowHours: 24,
@@ -36,12 +36,12 @@
     // 拍照辨籤（3c，mode:'slipPhoto'）。Worker 部署、真模型驗收通過後才改 true；關閉時不出現「拍照辨識」按鈕。
     aiSlipPhoto: true,
     aiSlipPhotoConsent: '按下『送出辨識』後，這張照片會經 Cloudflare 送到 Anthropic 的 Claude 辨識籤紙上的字。照片在送出前已縮小並移除拍攝資訊（含位置），本工具不保存照片；照片中若有人臉或其他個人資料，請先避開再拍。',
-    aiLabel: 'AI 詮釋，非經文、非預言；以傳統框架提供參考'
+    aiLabel: 'AI 詮釋，非經文；依傳統框架解讀。'
   };
   // 裝飾圖案（使用者提供，webp，360px 內）：檔名與原始像素尺寸。顯示大小由 guanguan.css 的 class 控制。
   // v 與 index.html 的 ?v= 發版號一致（page.tests.js 核對）。
   GG.ICONS = {
-    v: '3c1',
+    v: '3d1',
     eye: { file: 'eye.webp', w: 359, h: 360 },
     mountainPath: { file: 'mountain-path.webp', w: 360, h: 338 },
     qianCoins: { file: 'qian-coins.webp', w: 360, h: 355 },

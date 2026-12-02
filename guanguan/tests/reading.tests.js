@@ -213,12 +213,12 @@ T.suite('reading', async () => {
   // 求籤紀錄
   const fr = GG.jiaobei.fromResult;
   const onlineDraws = () => {
-    const p = GG.qian.process();
+    const p = GG.qian.process('60jiazi');
     p.draw(n => Uint8Array.from([6]), '2026-12-01T03:05:00.000Z'); p.confirm(fr('xiao'), '2026-12-01T03:05:10.000Z');
     p.draw(n => Uint8Array.from([32]), '2026-12-01T03:06:00.000Z'); p.confirm(GG.jiaobei.toss(n => Uint8Array.from([2, 3])), '2026-12-01T03:06:10.000Z');
     return p.draws;
   };
-  const qbase = () => ({ question: ' 換工作的事 ', askedAt: '2026-12-01T03:00:00.000Z', castAt: '2026-12-01T03:05:00.000Z', timezone: 'Asia/Taipei', castMethod: 'crypto', id: 'gg-q', now: '2026-12-01T03:06:11.000Z', qian: { mode: 'online', draws: onlineDraws() } });
+  const qbase = () => ({ question: ' 換工作的事 ', askedAt: '2026-12-01T03:00:00.000Z', castAt: '2026-12-01T03:05:00.000Z', timezone: 'Asia/Taipei', castMethod: 'crypto', id: 'gg-q', now: '2026-12-01T03:06:11.000Z', qian: { mode: 'online', tradition: '60jiazi', draws: onlineDraws() } });
   const tbase = () => ({ question: '換工作的事', askedAt: '2026-12-01T03:00:00.000Z', castAt: '2026-12-01T03:05:00.000Z', timezone: 'Asia/Taipei', castMethod: 'manual', id: 'gg-t', now: '2026-12-01T03:06:11.000Z', qian: { mode: 'temple', tradition: '60jiazi', slipId: 60, matches: true, temple: ' 龍山寺 ' } });
   await T.check('createQian 線上：欄位同擲筊紀錄＋slip，快照等於資料檔該首，draws 全存', () => {
     const i = qbase();
@@ -229,7 +229,7 @@ T.suite('reading', async () => {
     T.deepEq(r.riskFlags, []); T.deepEq(r.watch, {}); T.deepEq(r.followups, []); T.eq(r.createdAt, '2026-12-01T03:06:11.000Z');
     T.deepEq(Object.keys(r.slip).sort(), ['draws', 'slipId', 'textSnapshot', 'textSource', 'tradition', 'version'].sort());
     T.eq(r.slip.tradition, '60jiazi'); T.eq(r.slip.version, 'std-60'); T.eq(r.slip.slipId, 33); T.eq(r.slip.textSource, 'canonical');
-    T.deepEq(r.slip.textSnapshot, GG.qian.snapshot(GG.qian.find('60jiazi', 'std-60', 33)));
+    T.deepEq(r.slip.textSnapshot, GG.qian.snapshot('60jiazi', 'std-60', 33));
     T.eq(r.slip.textSnapshot.ganzhi, '己巳');
     T.deepEq(r.slip.draws, i.qian.draws);
     T.eq(r.slip.draws.length, 2); T.eq(r.slip.draws[1].confirm.result, 'sheng');
@@ -237,9 +237,9 @@ T.suite('reading', async () => {
     T.eq(GG.methods.methodOf(r), 'qian');
   });
   await T.check('createQian 線上：最後一筆非聖筊、未確認、中途聖筊、空 draws、壞籤號都丟錯；castMethod 固定 crypto', () => {
-    const p = GG.qian.process(); p.draw(n => Uint8Array.from([0])); p.confirm(fr('yin'));
+    const p = GG.qian.process('60jiazi'); p.draw(n => Uint8Array.from([0])); p.confirm(fr('yin'));
     const a = qbase(); a.qian.draws = p.draws; T.throws(() => GG.reading.createQian(a), '最後一筆陰筊');
-    const p2 = GG.qian.process(); p2.draw(n => Uint8Array.from([0]));
+    const p2 = GG.qian.process('60jiazi'); p2.draw(n => Uint8Array.from([0]));
     const b = qbase(); b.qian.draws = p2.draws; T.throws(() => GG.reading.createQian(b), '最後一筆未確認');
     const c = qbase(); c.qian.draws[0].confirm.result = 'sheng'; T.throws(() => GG.reading.createQian(c), '中途聖筊');
     const d = qbase(); d.qian.draws = []; T.throws(() => GG.reading.createQian(d), '空 draws');
@@ -255,7 +255,7 @@ T.suite('reading', async () => {
   await T.check('createQian 實體一致：用資料檔快照，canonical，castMethod 固定 manual', () => {
     const r = GG.reading.createQian(tbase());
     T.eq(r.method, 'qian'); T.eq(r.castMethod, 'manual');
-    T.deepEq(r.slip, { tradition: '60jiazi', version: 'std-60', slipId: 60, textSource: 'canonical', textSnapshot: GG.qian.snapshot(GG.qian.find('60jiazi', 'std-60', 60)), temple: '龍山寺' });
+    T.deepEq(r.slip, { tradition: '60jiazi', version: 'std-60', slipId: 60, textSource: 'canonical', textSnapshot: GG.qian.snapshot('60jiazi', 'std-60', 60), temple: '龍山寺' });
     const i = tbase(); i.castMethod = 'crypto'; T.throws(() => GG.reading.createQian(i), '實體不可為 crypto');
     const j = tbase(); delete j.castMethod; T.eq(GG.reading.createQian(j).castMethod, 'manual');
     const k = tbase(); delete k.qian.temple; T.ok(!('temple' in GG.reading.createQian(k).slip));

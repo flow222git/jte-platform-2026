@@ -204,4 +204,28 @@ T.suite('store', async () => {
     T.ok(!('photo' in o.readings.find(r => r.id === 'old').slip));
     T.deepEq(o.readings.find(r => r.id === 'new').slip.photo, PHOTO);
   });
+  // 3d：關帝一百籤紀錄與籤紙 paper 原樣保存、匯出；舊 60jiazi 紀錄的匯出不變
+  const GD_SNAP = { palace: '癸丙', title: '某籤題', lines: ['一', '二', '三', '四'], grades: [{ sourceId: 'temple01-guandi100', text: '大吉' }],
+    allusions: [], status: 'verified', checkedAgainst: ['goodfate-guandi100'] };
+  const gdRd = id => ({ id, castAt: '2026-12-02T03:05:00.000Z', method: 'qian', castMethod: 'manual', question: 'q' + id, followups: [],
+    slip: { tradition: 'guandi100', version: 'std-100', slipId: 88, textSource: 'canonical', textSnapshot: GD_SNAP,
+      paper: { grade: '上上', matters: ['求財：秋冬可得'] } } });
+  await T.check('3d：關帝紀錄與 slip.paper 經 add/get/exportJSON 原樣保留，可再存回', () => {
+    const { s, st } = mk();
+    T.ok(st.add(gdRd('g')).ok);
+    T.deepEq(st.get('g'), gdRd('g'));
+    T.deepEq(JSON.parse(s.getItem('k'))[0], gdRd('g'), '存檔原樣');
+    const o = JSON.parse(st.exportJSON());
+    T.deepEq(o.readings[0], gdRd('g'), '匯出整筆原樣（含 paper）');
+    const { st: st2 } = mk();
+    T.ok(st2.add(o.readings[0]).ok); T.deepEq(st2.get('g'), gdRd('g'));
+  });
+  await T.check('3d：舊 60jiazi 籤紀錄與關帝紀錄並存時，舊紀錄的讀取與匯出逐字不變', () => {
+    const { st } = mk();
+    T.ok(st.add(qianRd('old')).ok); T.ok(st.add(gdRd('g')).ok);
+    T.eq(JSON.stringify(st.get('old')), JSON.stringify(qianRd('old')));
+    const o = JSON.parse(st.exportJSON());
+    T.eq(JSON.stringify(o.readings.find(r => r.id === 'old')), JSON.stringify(qianRd('old')));
+    T.ok(!('paper' in o.readings.find(r => r.id === 'old').slip));
+  });
 });
