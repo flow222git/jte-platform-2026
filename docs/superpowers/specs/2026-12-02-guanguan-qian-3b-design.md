@@ -1,7 +1,7 @@
 # 觀觀 子專案三 3b：擲筊與六十甲子籤 設計文件
 
 - 日期：2026-12-02
-- 狀態：設計定案（兩輪拷問 Q1–Q14，使用者全部同意），待審閱後寫實作計畫
+- 狀態：實作完成（3b 分支 guanguan-qian），待合併；第 13 節待使用者確認
 - 上位文件：`guanguan/guanguan-spec.html` 第 07 章「籤詩拍照、搜尋與解籤」、第 08 章「籤卦合參與 AI 解讀」；3a 設計 `2026-12-02-guanguan-heshen-3a-design.md`
 - 分支：`guanguan-qian`（從 main 87dfd96 切出，3a 已上線）
 
