@@ -135,10 +135,16 @@
   }
   // 擲筊紀錄。一問一筊，不重擲；沒有卦，所以不寫 primaryHex 等卦欄位（讀紀錄的程式依 GG.methods.methodOf 分流）。
   // toss 來自 GG.jiaobei.toss（線上，帶兩片的面）或 GG.jiaobei.fromResult（實體筊杯，pieces 為 null）。
+  // 擲筊與求籤共用：castAt 必須是可解析的 ISO 時間字串，timezone 必須是非空字串。
+  function checkTime(castAt, timezone) {
+    if (typeof castAt !== 'string' || !castAt || Number.isNaN(Date.parse(castAt))) throw new Error('castAt 必須是可解析的 ISO 時間字串');
+    if (typeof timezone !== 'string' || !timezone.trim()) throw new Error('timezone 必須是非空字串');
+  }
   function createJiaobei(input) {
     const question = String(input.question || '').trim();
     if (!question) throw new Error('請先寫下要問的事');
     if (input.castMethod !== 'crypto' && input.castMethod !== 'manual') throw new Error('castMethod 只能是 crypto 或 manual');
+    checkTime(input.castAt, input.timezone);
     const t = input.toss;
     if (!t || typeof t !== 'object') throw new Error('缺少擲筊結果');
     GG.jiaobei.info(t.result);
@@ -166,6 +172,94 @@
     if (input.sessionId) r.sessionId = input.sessionId;
     return r;
   }
+  // 求籤紀錄。欄位同擲筊紀錄（不含 jiaobei），另加 slip。
+  // 線上：qian = { mode:'online', draws }，draws 來自 GG.qian.process().draws，最後一筆必為聖筊、之前每筆都不是聖筊。
+  // 實體：qian = { mode:'temple', tradition:'60jiazi'|null, slipId?, matches, userText?, temple? }。
+  //   matches true 用資料檔快照（canonical）；matches false 或其他籤系（tradition null）存使用者自貼原文（user）。
+  // 快照是深拷貝，日後資料檔更正不改舊紀錄。
+  const QIAN_TRADITION = '60jiazi', QIAN_VERSION = 'std-60', USER_TEXT_MAX = 400;
+  function slipNumber(n) {
+    if (!Number.isInteger(n) || n < 1 || n > GG.qian.COUNT) throw new Error('籤號必須是 1–' + GG.qian.COUNT + ' 的整數');
+    return n;
+  }
+  function userTextOf(v) {
+    const s = typeof v === 'string' ? v.trim() : '';
+    const len = Array.from(s).length;
+    if (len < 1 || len > USER_TEXT_MAX) throw new Error('請貼上籤詩原文（1–' + USER_TEXT_MAX + ' 字）');
+    return s;
+  }
+  function canonicalSnapshot(slipId) {
+    const s = GG.qian.find(QIAN_TRADITION, QIAN_VERSION, slipId);
+    if (!s) throw new Error('資料檔查不到第 ' + slipId + ' 籤');
+    return GG.qian.snapshot(s);
+  }
+  function onlineSlip(q) {
+    if (!Array.isArray(q.draws) || !q.draws.length) throw new Error('線上求籤缺少抽籤紀錄');
+    const draws = q.draws.map((d, i) => {
+      if (!d || typeof d !== 'object') throw new Error('抽籤紀錄格式錯誤');
+      if (!d.confirm) throw new Error('第 ' + (i + 1) + ' 支籤還沒擲筊確認');
+      const t = GG.qian.checkToss(d.confirm);
+      const last = i === q.draws.length - 1;
+      if (last && t.result !== 'sheng') throw new Error('最後一支籤必須是聖筊');
+      if (!last && t.result === 'sheng') throw new Error('聖筊即揭曉，之後不可再抽');
+      return { at: d.at, number: slipNumber(d.number), confirm: { at: d.confirm.at, result: t.result, pieces: t.pieces } };
+    });
+    const slipId = draws[draws.length - 1].number;
+    return { tradition: QIAN_TRADITION, version: QIAN_VERSION, slipId, textSource: 'canonical', textSnapshot: canonicalSnapshot(slipId), draws };
+  }
+  function templeSlip(q) {
+    let slip;
+    if (q.tradition === QIAN_TRADITION) {
+      const slipId = slipNumber(q.slipId);
+      if (q.matches === true) {
+        slip = { tradition: QIAN_TRADITION, version: QIAN_VERSION, slipId, textSource: 'canonical', textSnapshot: canonicalSnapshot(slipId) };
+      } else if (q.matches === false) {
+        slip = { tradition: QIAN_TRADITION, version: QIAN_VERSION, slipId, textSource: 'user', textSnapshot: null, userText: userTextOf(q.userText) };
+      } else {
+        throw new Error('請說明廟裡的籤詩與本工具的版本是否一致');
+      }
+    } else if (q.tradition === null) {
+      if (q.matches != null) throw new Error('其他籤系沒有可比對的版本');
+      slip = { tradition: null, version: null, slipId: null, textSource: 'user', textSnapshot: null, userText: userTextOf(q.userText) };
+    } else {
+      throw new Error('籤系只能是 60jiazi 或 null');
+    }
+    const temple = typeof q.temple === 'string' ? q.temple.trim() : '';
+    if (temple) slip.temple = temple;
+    return slip;
+  }
+  function createQian(input) {
+    const question = String(input.question || '').trim();
+    if (!question) throw new Error('請先寫下要問的事');
+    checkTime(input.castAt, input.timezone);
+    const q = input.qian;
+    if (!q || typeof q !== 'object') throw new Error('缺少求籤內容');
+    let castMethod, slip;
+    if (q.mode === 'online') { castMethod = 'crypto'; slip = onlineSlip(q); }
+    else if (q.mode === 'temple') { castMethod = 'manual'; slip = templeSlip(q); }
+    else throw new Error('求籤方式只能是 online 或 temple');
+    if (input.castMethod !== undefined && input.castMethod !== castMethod) {
+      throw new Error((q.mode === 'online' ? '線上求籤' : '實體籤') + '的 castMethod 固定為 ' + castMethod);
+    }
+    const r = {
+      id: input.id || newId(),
+      schema: 1,
+      method: 'qian',
+      question,
+      askedAt: input.askedAt,
+      castAt: input.castAt,
+      timezone: input.timezone,
+      timePrecision: input.timePrecision || 'exact',
+      castMethod,
+      slip,
+      riskFlags: GG.risk.flags(question),
+      watch: {},
+      followups: [],
+      createdAt: input.now || new Date().toISOString()
+    };
+    if (input.sessionId) r.sessionId = input.sessionId;
+    return r;
+  }
   function anchor(r) {
     // 沒有主讀時（例如三爻變不標主從）取第一讀。
     const p = r.ruleTrace.readings.find(x => x.primary) || r.ruleTrace.readings[0];
@@ -180,5 +274,5 @@
     };
   }
   // najiaSnapshot 也供畫面的「補排盤」使用（舊紀錄沒有 najia 時），算法與起卦當下同一份。
-  GG.reading = { create, createMeihua, createJiaobei, anchor, najiaSnapshot };
+  GG.reading = { create, createMeihua, createJiaobei, createQian, checkTime, anchor, najiaSnapshot };
 })();

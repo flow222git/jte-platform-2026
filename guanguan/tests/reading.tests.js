@@ -197,4 +197,98 @@ T.suite('reading', async () => {
     const d = jbase(); d.toss = { pieces: ['flat', 'flat'], result: 'sheng' }; T.throws(() => GG.reading.createJiaobei(d));
     const e = jbase(); e.toss = { pieces: ['flat', 'edge'], result: 'sheng' }; T.throws(() => GG.reading.createJiaobei(e));
   });
+  await T.check('createJiaobei:castAt 必須是可解析的 ISO 時間、timezone 必須是非空字串', () => {
+    ['', 'not-a-date', undefined, null, 12345, '2026-13-45T99:00:00Z'].forEach(v => { const i = jbase(); i.castAt = v; T.throws(() => GG.reading.createJiaobei(i), 'castAt ' + v); });
+    ['', '   ', undefined, null, 8].forEach(v => { const i = jbase(); i.timezone = v; T.throws(() => GG.reading.createJiaobei(i), 'timezone ' + v); });
+  });
+  // 求籤紀錄
+  const fr = GG.jiaobei.fromResult;
+  const onlineDraws = () => {
+    const p = GG.qian.process();
+    p.draw(n => Uint8Array.from([6]), '2026-12-01T03:05:00.000Z'); p.confirm(fr('xiao'), '2026-12-01T03:05:10.000Z');
+    p.draw(n => Uint8Array.from([32]), '2026-12-01T03:06:00.000Z'); p.confirm(GG.jiaobei.toss(n => Uint8Array.from([2, 3])), '2026-12-01T03:06:10.000Z');
+    return p.draws;
+  };
+  const qbase = () => ({ question: ' 換工作的事 ', askedAt: '2026-12-01T03:00:00.000Z', castAt: '2026-12-01T03:05:00.000Z', timezone: 'Asia/Taipei', castMethod: 'crypto', id: 'gg-q', now: '2026-12-01T03:06:11.000Z', qian: { mode: 'online', draws: onlineDraws() } });
+  const tbase = () => ({ question: '換工作的事', askedAt: '2026-12-01T03:00:00.000Z', castAt: '2026-12-01T03:05:00.000Z', timezone: 'Asia/Taipei', castMethod: 'manual', id: 'gg-t', now: '2026-12-01T03:06:11.000Z', qian: { mode: 'temple', tradition: '60jiazi', slipId: 60, matches: true, temple: ' 龍山寺 ' } });
+  await T.check('createQian 線上：欄位同擲筊紀錄＋slip，快照等於資料檔該首，draws 全存', () => {
+    const i = qbase();
+    const r = GG.reading.createQian(i);
+    T.deepEq(Object.keys(r).sort(), ['askedAt', 'castAt', 'castMethod', 'createdAt', 'followups', 'id', 'method', 'question', 'riskFlags', 'schema', 'slip', 'timePrecision', 'timezone', 'watch'].sort());
+    T.eq(r.id, 'gg-q'); T.eq(r.schema, 1); T.eq(r.method, 'qian'); T.eq(r.question, '換工作的事'); T.eq(r.castMethod, 'crypto');
+    T.eq(r.askedAt, '2026-12-01T03:00:00.000Z'); T.eq(r.castAt, '2026-12-01T03:05:00.000Z'); T.eq(r.timezone, 'Asia/Taipei'); T.eq(r.timePrecision, 'exact');
+    T.deepEq(r.riskFlags, []); T.deepEq(r.watch, {}); T.deepEq(r.followups, []); T.eq(r.createdAt, '2026-12-01T03:06:11.000Z');
+    T.deepEq(Object.keys(r.slip).sort(), ['draws', 'slipId', 'textSnapshot', 'textSource', 'tradition', 'version'].sort());
+    T.eq(r.slip.tradition, '60jiazi'); T.eq(r.slip.version, 'std-60'); T.eq(r.slip.slipId, 33); T.eq(r.slip.textSource, 'canonical');
+    T.deepEq(r.slip.textSnapshot, GG.qian.snapshot(GG.qian.find('60jiazi', 'std-60', 33)));
+    T.eq(r.slip.textSnapshot.ganzhi, '己巳');
+    T.deepEq(r.slip.draws, i.qian.draws);
+    T.eq(r.slip.draws.length, 2); T.eq(r.slip.draws[1].confirm.result, 'sheng');
+    i.qian.draws[0].number = 9; T.eq(r.slip.draws[0].number, 7, '不共用輸入陣列');
+    T.eq(GG.methods.methodOf(r), 'qian');
+  });
+  await T.check('createQian 線上：最後一筆非聖筊、未確認、中途聖筊、空 draws、壞籤號都丟錯；castMethod 固定 crypto', () => {
+    const p = GG.qian.process(); p.draw(n => Uint8Array.from([0])); p.confirm(fr('yin'));
+    const a = qbase(); a.qian.draws = p.draws; T.throws(() => GG.reading.createQian(a), '最後一筆陰筊');
+    const p2 = GG.qian.process(); p2.draw(n => Uint8Array.from([0]));
+    const b = qbase(); b.qian.draws = p2.draws; T.throws(() => GG.reading.createQian(b), '最後一筆未確認');
+    const c = qbase(); c.qian.draws[0].confirm.result = 'sheng'; T.throws(() => GG.reading.createQian(c), '中途聖筊');
+    const d = qbase(); d.qian.draws = []; T.throws(() => GG.reading.createQian(d), '空 draws');
+    const e = qbase(); delete e.qian.draws; T.throws(() => GG.reading.createQian(e), '沒有 draws');
+    const f = qbase(); f.qian.draws[1].number = 61; T.throws(() => GG.reading.createQian(f), '籤號 61');
+    const g = qbase(); g.qian.draws[1].confirm.pieces = ['flat', 'flat']; T.throws(() => GG.reading.createQian(g), 'pieces 與結果不符');
+    const h = qbase(); h.castMethod = 'manual'; T.throws(() => GG.reading.createQian(h), '線上不可為 manual');
+    const k = qbase(); delete k.castMethod; T.eq(GG.reading.createQian(k).castMethod, 'crypto');
+    const m = qbase(); m.qian.mode = 'dream'; T.throws(() => GG.reading.createQian(m), '未知 mode');
+    const n = qbase(); delete n.qian; T.throws(() => GG.reading.createQian(n), '沒有 qian');
+    const o = qbase(); o.question = ' '; T.throws(() => GG.reading.createQian(o), '空問題');
+  });
+  await T.check('createQian 實體一致：用資料檔快照，canonical，castMethod 固定 manual', () => {
+    const r = GG.reading.createQian(tbase());
+    T.eq(r.method, 'qian'); T.eq(r.castMethod, 'manual');
+    T.deepEq(r.slip, { tradition: '60jiazi', version: 'std-60', slipId: 60, textSource: 'canonical', textSnapshot: GG.qian.snapshot(GG.qian.find('60jiazi', 'std-60', 60)), temple: '龍山寺' });
+    const i = tbase(); i.castMethod = 'crypto'; T.throws(() => GG.reading.createQian(i), '實體不可為 crypto');
+    const j = tbase(); delete j.castMethod; T.eq(GG.reading.createQian(j).castMethod, 'manual');
+    const k = tbase(); delete k.qian.temple; T.ok(!('temple' in GG.reading.createQian(k).slip));
+    const m = tbase(); m.qian.userText = '不該存'; T.ok(!('userText' in GG.reading.createQian(m).slip), 'canonical 不存 userText');
+    [0, 61, 1.5, '1', undefined, null].forEach(v => { const x = tbase(); x.qian.slipId = v; T.throws(() => GG.reading.createQian(x), 'slipId ' + v); });
+    const n = tbase(); n.qian.matches = null; T.throws(() => GG.reading.createQian(n), '六十甲子籤要表明是否一致');
+  });
+  await T.check('createQian 實體不一致：自貼原文，user，textSnapshot 為 null，userText 1–400 字', () => {
+    const i = tbase(); i.qian.matches = false; i.qian.slipId = 12; i.qian.userText = '  廟裡的詩第一句\n第二句  '; i.timePrecision = 'approx';
+    const r = GG.reading.createQian(i);
+    T.deepEq(r.slip, { tradition: '60jiazi', version: 'std-60', slipId: 12, textSource: 'user', textSnapshot: null, userText: '廟裡的詩第一句\n第二句', temple: '龍山寺' });
+    T.eq(r.timePrecision, 'approx');
+    ['', '   ', undefined, null, 'x'.repeat(401)].forEach(v => { const x = tbase(); x.qian.matches = false; x.qian.userText = v; T.throws(() => GG.reading.createQian(x), 'userText ' + String(v).length); });
+    const ok = tbase(); ok.qian.matches = false; ok.qian.userText = '籤'.repeat(400); T.eq(GG.reading.createQian(ok).slip.userText.length, 400);
+  });
+  await T.check('createQian 實體其他籤系：tradition、version、slipId 皆 null，user', () => {
+    const i = tbase(); i.qian = { mode: 'temple', tradition: null, matches: null, userText: '其他廟的籤詩' };
+    const r = GG.reading.createQian(i);
+    T.deepEq(r.slip, { tradition: null, version: null, slipId: null, textSource: 'user', textSnapshot: null, userText: '其他廟的籤詩' });
+    const j = tbase(); j.qian = { mode: 'temple', tradition: null, slipId: 5, matches: null, userText: '詩' }; T.eq(GG.reading.createQian(j).slip.slipId, null);
+    const k = tbase(); k.qian = { mode: 'temple', tradition: null, matches: null }; T.throws(() => GG.reading.createQian(k), '其他籤系要自貼原文');
+    const m = tbase(); m.qian = { mode: 'temple', tradition: null, matches: true, userText: '詩' }; T.throws(() => GG.reading.createQian(m), '其他籤系不可宣稱一致');
+    const n = tbase(); n.qian.tradition = '100'; T.throws(() => GG.reading.createQian(n), '未知籤系');
+  });
+  await T.check('createQian：快照與資料檔脫鉤，改 GG.QIAN 不影響已建紀錄', () => {
+    const r = GG.reading.createQian(qbase());
+    const t = GG.reading.createQian(tbase());
+    const s33 = GG.qian.find('60jiazi', 'std-60', 33), s60 = GG.qian.find('60jiazi', 'std-60', 60);
+    const keep = JSON.stringify([s33, s60]);
+    const a33 = s33.lines[0], a60 = s60.allusions[0].title;
+    try {
+      s33.lines[0] = '改過的詩句'; s33.allusions[0].title = '改過'; s60.allusions[0].title = '改過'; s60.wuxingNote = '改過';
+      T.eq(r.slip.textSnapshot.lines[0], a33); T.ok(r.slip.textSnapshot.allusions[0].title !== '改過');
+      T.eq(t.slip.textSnapshot.allusions[0].title, a60); T.eq(t.slip.textSnapshot.wuxingNote, '屬水利冬宜其北方');
+    } finally {
+      const orig = JSON.parse(keep);
+      Object.assign(s33, orig[0]); Object.assign(s60, orig[1]);
+    }
+    T.eq(JSON.stringify([s33, s60]), keep, '資料檔要復原');
+  });
+  await T.check('createQian：castAt、timezone 壞值丟錯', () => {
+    ['', 'x', undefined].forEach(v => { const i = qbase(); i.castAt = v; T.throws(() => GG.reading.createQian(i)); const j = tbase(); j.castAt = v; T.throws(() => GG.reading.createQian(j)); });
+    ['', ' ', undefined].forEach(v => { const i = qbase(); i.timezone = v; T.throws(() => GG.reading.createQian(i)); });
+  });
 });
