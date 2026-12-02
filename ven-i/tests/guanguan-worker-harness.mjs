@@ -59,6 +59,8 @@ const SYS_3D = [
     '- 不給分數（例如幾分），也不使用宿命語言（例如命中注定、劫數）。梅花的體用生克可以依傳統說明怎麼讀。'],
   ['- 經文或體用引文中的吉、凶等字可以照原文引用，並標明是原文的說法，但不得轉成你自己的吉凶判斷，也不得據此在方法之間比較高下。',
     '- 經文或體用引文中的吉、凶等字照原文引用時，標明是原文的說法；不得據此在方法之間比較高下。'],
+  // 指揮者裁定：宿命語言例子拿掉「大凶」（仍禁命中注定、劫數）
+  ['不使用宿命語言（例如命中注定、劫數、大凶），不鼓勵為同一件事反覆占問。', '不使用宿命語言（例如命中注定、劫數），不鼓勵為同一件事反覆占問。'],
 ];
 const sysHits = new Set();
 const to3d = (ups) => ups.map((u) => {
@@ -475,7 +477,7 @@ for (const [name, r] of qianCases()) {
       // 3d：可談吉凶；等第與判語只引用提供的；說明新 facts 欄位
       '可依詩意、籤紙等第與事項判語、所問之事談吉凶；等第與判語只引用使用者提供的，不自行加等第', '可依傳統框架直接說吉凶與趨勢；不給機率數字',
       '宮位、籤題：關帝一百籤才有', '各來源等第：關帝一百籤才有', '每則都標出處', '引用等第時標明出處', '各來源寫法不同時並列，不擇一',
-      '籤紙上的吉凶等第、籤紙上的事項判語：只在實體籤', '使用者照手上籤紙抄的', '求財：秋冬可得', '不要替這支籤定等第', '籤題也一樣只照錄，不展開故事',
+      '籤紙上的吉凶等第、籤紙上的事項判語：只在實體籤', '使用者照手上籤紙抄的', '求財：秋冬可得', '不要替這支籤定等第', '籤題也一樣只照錄，不展開故事', '照引 <qian> 內的等第時，可以出現籤紙或資料上的原字',
       '宮位、籤題、詩句、五行季節方位、典故人物標題、各來源等第、籤紙上的吉凶等第與事項判語']) ok(sys.includes(w), 'qian rule: ' + w);
     for (const w of ['不判吉凶等第', '不是必然結果', '不得轉成你自己的吉凶判斷', '傳統框架中的可能性', '吉籤、凶籤']) ok(!sys.includes(w), 'qian rule removed (3d): ' + w);
     ok(!HALF.test(sys.replace(/不要用半形的 , : ; \? ! \( \)/, '')), 'qian system prompt full-width punctuation');
@@ -587,7 +589,7 @@ ok(syn4.methods.map((m) => m.id).join() === 'liuyao,meihua,jiaobei,qian', 'synth
   ok(u.max_tokens === 12000 && u.output_config.effort === 'medium', 'synthesis-new upstream params');
   const pos = ['<liuyao>', '<meihua>', '<jiaobei>', '<qian>'].map((t) => msg.indexOf(t));
   ok(pos.every((x, i) => x > 0 && (i === 0 || x > pos[i - 1])), 'synthesis-new blocks in plan order', pos);
-  ok(msg.includes('【方法三：擲筊】') && msg.includes('【方法四：六十甲子籤】'), 'synthesis-new method names from GG_METHOD_INFO');
+  ok(msg.includes('【方法三：擲筊】') && msg.includes('【方法四：求籤】'), 'synthesis-new method names from GG_METHOD_INFO');
   ok(msg.includes('<jiaobei>\n擲筊方式：線上擲筊\n結果：聖筊（一平一凸）\n傳統意義：允、同意\n</jiaobei>'), 'synthesis jiaobei block', between(msg, '<jiaobei>', '</jiaobei>'));
   ok(msg.includes('<poem>') && msg.includes('依資料檔標示') && noVerifyClaim(msg, 2), 'synthesis qian block, status 依資料檔標示, no 已查證 claim in jiaobei/qian sections');
   // 守則：舊守則逐條保留，另補新方法守則
@@ -725,7 +727,8 @@ let photoOk = 0, photoBlocked = 0;
     // 3d：照抄等第、事項判語、宮位、籤題；仍不抄白話解說；12 鍵
     '鍵名固定為以下 12 個', '吉凶等第（例如上上、中平、下下、大吉）只照抄籤紙上印的字，填 grade', '不要自己判定等第', '事項判語',
     '照抄進 matters，每項一則', '「求財：秋冬可得」', '最多 15 則', '填 slipTitle', '不要依記憶補上', '宮位是兩個天干字', '也不要從籤號推干支或宮位',
-    '籤紙上的白話解說、解曰、聖意、典故故事一律不抄', 'lines 與 matters 填空陣列']) ok(sys && sys.includes(w), 'slipPhoto rule: ' + w);
+    '籤紙上的白話解說、解曰、聖意、典故故事一律不抄', 'lines 與 matters 填空陣列',
+    '用籤紙上的原字', '只允許在事項名與判語之間補一個「：」分隔', '不得改寫、合併或補字']) ok(sys && sys.includes(w), 'slipPhoto rule: ' + w);
   ok(sys && !sys.includes('鍵名固定為以下 8 個') && !/吉凶等第（[^）]*）一律不抄/.test(sys), 'slipPhoto system no longer forbids copying grade (3d)');
   for (const k of ['readable', 'slipNumber', 'ganzhi', 'lines', 'traditionLabel', 'temple', 'deity', 'unclear', 'grade', 'matters', 'palace', 'slipTitle']) ok(sys && sys.includes('"' + k + '"'), 'slipPhoto system names key ' + k);
   ok(sys && (sys.split('\n').pop().match(/"[A-Za-z]+":/g) || []).length === 12, 'slipPhoto output template has exactly 12 keys', sys && sys.split('\n').pop());
@@ -1063,6 +1066,10 @@ for (const [i, [name, mk]] of q3dTamper.entries()) {
     ok(!prompts[k].includes('未來一律描述為「傳統框架中的可能性」'), '3d guardrail ' + k + ' dropped 「未來一律描述為可能性」');
   }
   ok(prompts.GG_PHOTO_SYSTEM.includes('不解籤、不判吉凶、不補字'), '3d photo transcriber still does not judge');
+  // 指揮者裁定：宿命語言例子不再列「大凶」，但仍禁命中注定、劫數
+  for (const [k, t] of Object.entries(prompts)) ok(!/宿命語言（例如[^）]*大凶/.test(t), '3d guardrail ' + k + ' fatalism examples exclude 大凶');
+  for (const k of ['GG_SYSTEM', 'GG_SYN_SYSTEM', 'GG_SYN_SYSTEM_NEW', 'GG_QIAN_SYSTEM']) ok(/不使用宿命語言（例如命中注定、劫數）/.test(prompts[k]), '3d guardrail ' + k + ' still bans 命中注定、劫數');
+  ok(!/寫成「事項：判語」/.test(prompts.GG_PHOTO_SYSTEM), '3d photo matters: no reformatting instruction');
   // 3a 的建議守則（只有六爻、梅花）不動
   ok(prompts.GG_SUGGEST_SYSTEM.includes('不預測結果，不談吉凶，不回答問題本身'), '3d suggest (3a) rule unchanged');
   // 與基準比對時用的守則替換，每一條都在基準的提示裡實際命中過（不是空轉），新行也真的在新提示裡
