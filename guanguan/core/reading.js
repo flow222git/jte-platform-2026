@@ -177,7 +177,7 @@
   // 實體：qian = { mode:'temple', tradition:'60jiazi'|null, slipId?, matches, userText?, temple? }。
   //   matches true 用資料檔快照（canonical）；matches false 或其他籤系（tradition null）存使用者自貼原文（user）。
   // 快照是深拷貝，日後資料檔更正不改舊紀錄。
-  const QIAN_TRADITION = '60jiazi', QIAN_VERSION = 'std-60', USER_TEXT_MAX = 400;
+  const QIAN_TRADITION = GG.qian.TRADITION, QIAN_VERSION = GG.qian.VERSION, USER_TEXT_MAX = 400;
   function slipNumber(n) {
     if (!Number.isInteger(n) || n < 1 || n > GG.qian.COUNT) throw new Error('籤號必須是 1–' + GG.qian.COUNT + ' 的整數');
     return n;
@@ -185,7 +185,8 @@
   function userTextOf(v) {
     const s = typeof v === 'string' ? v.trim() : '';
     const len = Array.from(s).length;
-    if (len < 1 || len > USER_TEXT_MAX) throw new Error('請貼上籤詩原文（1–' + USER_TEXT_MAX + ' 字）');
+    // 空白以清理後的結果判斷（與 AI 事實的切句同一份 GG.qian.userLines），只有控制字元的原文不存。
+    if (len < 1 || len > USER_TEXT_MAX || !GG.qian.userLines(s).length) throw new Error('請貼上籤詩原文（1–' + USER_TEXT_MAX + ' 字）');
     return s;
   }
   function canonicalSnapshot(slipId) {

@@ -551,7 +551,7 @@
     const past = ds.filter(p => p.confirm).map(drawItem).join('');
     render(`${backLink()}${seatHTML()}${head(esc(qianName()) + ' · ' + esc(QT.drawNth(ds.length)), esc(c ? QT.notShengTitle(x.name) : QT.drawnTitle), esc(c ? QT.notShengHint : QT.drawnHint))}
       <div class="buyi-q">你問：${esc(draft.question)}</div>
-      <div class="qn-drawn"><p class="qn-number" id="qn-number">第 ${esc(d.number)} 籤</p><p class="qn-gz">${esc(QUI.ganzhiOf(d.number))}</p></div>
+      <div class="qn-drawn"><p class="qn-number" id="qn-number">${esc(QT.slipNo(d.number))}</p><p class="qn-gz">${esc(QUI.ganzhiOf(d.number))}</p></div>
       ${QUI.piecesHTML(c ? c.pieces : null, 'jb-cast')}
       <div class="coin-result" id="result" role="status">${esc(c ? x.name + '（' + x.faces + '）' : QT.confirmPrompt)}</div>
       ${past ? `<details class="more"><summary>${esc(QT.drawsTitle)}</summary><ol class="qn-past">${past}</ol></details>` : ''}
@@ -600,7 +600,7 @@
     render(`${seated ? backLink() : backLink('← 返回修改')}${seatHTML()}${head(esc(qianName()) + ' · ' + esc(optionName('qian', 'temple')), esc(QT.templeTitle), esc(QT.templeHint))}
       <div class="buyi-q">你問：${esc(draft.question)}</div>
       <fieldset class="method"><legend>${esc(QT.traditionLegend)}</legend>
-        <label><input type="radio" name="trad" value="60jiazi" checked> ${esc(qianName())}</label>
+        <label><input type="radio" name="trad" value="${esc(QUI.TRADITION)}" checked> ${esc(qianName())}</label>
         <label><input type="radio" name="trad" value="other"> ${esc(QT.otherTradition)}</label></fieldset>
       <div id="qt-num-wrap"><label class="field"><span>${esc(QT.numberLabel)}</span>
         <input id="qt-num" type="number" inputmode="numeric" min="1" max="60" step="1"></label></div>
@@ -610,6 +610,7 @@
         <label><input type="radio" name="match" value="no"> ${esc(QT.matchNo)}</label></fieldset>
       <div class="opts" id="qt-user" hidden>
         <label class="field"><span>${esc(QT.userTextLabel)}</span><textarea id="qt-text" rows="5" maxlength="400"></textarea></label>
+        <p class="fine" id="qt-ai-note">${esc(QT.userTextAiNote)}</p>
         <label class="field"><span>${esc(QT.templeLabel)}</span><input id="qt-temple" type="text" maxlength="60"></label>
       </div>
       <label class="field"><span>${esc(QT.timeLabel)}</span><input id="qt-time" type="datetime-local" value="${esc(toLocalInput(new Date()))}"></label>
@@ -639,7 +640,7 @@
         // 換了籤號，先前的「一致／不一致」不再適用。
         $app.querySelectorAll('input[name="match"]').forEach(x => { x.checked = false; });
         const s = n ? lookup(n) : null;
-        by('qt-version').innerHTML = s ? `<p class="fine">本工具版本：第 ${esc(n)} 籤（${esc(s.ganzhi)}）</p><div class="qian-poem">${QUI.poemHTML(s.lines)}</div>`
+        by('qt-version').innerHTML = s ? `<p class="fine">${esc(QT.templeVersion(n, s.ganzhi))}</p><div class="qian-poem">${QUI.poemHTML(s.lines)}</div>`
           : n ? `<div class="notice warn">${esc(QT.dataMissingTemple)}</div>` : '';
         shown = n;
         missing = !!n && !s;
@@ -1059,6 +1060,20 @@
     const c = x && Date.parse(x.createdAt), t = Date.parse(r.castAt);
     return isFinite(c) && isFinite(t) && t < Math.floor(c / 60000) * 60000;
   }
+  // 異文：揭曉後讀資料檔「目前」的 variants 逐條列出（紀錄裡的快照不變）；來源名稱取 GG.SOURCES，查不到就用 id。
+  function variantsHTML(slip) {
+    if (slip.textSource !== 'canonical') return '';
+    let data = null;
+    try { data = GG.qian.find(slip.tradition, slip.version, slip.slipId); } catch (e) { console.error(e); }
+    const vs = data && Array.isArray(data.variants) ? data.variants : [];
+    if (!vs.length) return '';
+    const QT = GG.QIAN_TEXT;
+    const srcName = id => { const x = (GG.SOURCES || []).find(s => s.id === id); return x ? x.title : id; };
+    const item = v => v.field === 'wuxingNote' ? QT.variantWuxing(srcName(v.sourceId), v.text)
+      : Number.isInteger(v.line) ? QT.variantLine(v.line, srcName(v.sourceId), v.text) : '';
+    const lis = vs.map(item).filter(Boolean).map(t => `<li>${esc(t)}</li>`).join('');
+    return lis ? `<div class="qian-variants" id="qian-variants"><h3>${esc(QT.labels.variants)}</h3><ul>${lis}</ul></div>` : '';
+  }
   // 籤詩頁（線上揭曉與實體籤共用）：資料檔快照照錄詩四句、干支、五行方位、典故人物標題與對校狀態；
   // 使用者自貼的原文標「未確認」，一律 escape。AI 解籤只在 aiQian 與 aiNewMethods 都開啟時出現按鈕。
   function renderQian(r, saveError, seatError) {
@@ -1066,7 +1081,7 @@
     const QT = GG.QIAN_TEXT, L = QT.labels, slip = r.slip;
     const online = r.castMethod === 'crypto';
     const draws = online && Array.isArray(slip.draws) ? slip.draws : [];
-    const title = qianMethodName(r) + (slip.slipId != null ? ' 第 ' + slip.slipId + ' 籤' : '');
+    const title = qianMethodName(r) + (slip.slipId != null ? ' ' + QT.slipNo(slip.slipId) : '');
     let body;
     if (slip.textSource === 'user') {
       const sm = GG.methods.summary(r);
@@ -1085,8 +1100,10 @@
           <div><dt>${esc(L.status)}</dt><dd>${esc(QT.status[s.status] || s.status)}</dd></div>
           ${draws.length ? `<div><dt>${esc(L.draws)}</dt><dd>${esc(QT.drawCount(draws.length))}</dd></div>` : ''}
         </dl>
-        ${al.length ? `<div class="qian-allusions"><h3>${esc(L.allusions)}</h3><ul>${al.map(a =>
-          `<li>${esc(a.title)}${a.status === 'disputed' ? `<span class="tag warn">${esc(STATUS.disputed)}</span>` : ''}</li>`).join('')}</ul></div>` : ''}
+        ${variantsHTML(slip)}
+        ${al.length ? `<div class="qian-allusions"><h3>${esc(L.allusions)}</h3>
+          ${al.some(a => a.status === 'pending') ? `<p class="fine" id="qian-allusions-note">${esc(QT.allusionsNote)}</p>` : ''}<ul>${al.map(a =>
+          `<li>${esc(a.title)}${a.status === 'disputed' || a.status === 'pending' ? `<span class="tag warn">${esc(STATUS[a.status])}</span>` : ''}</li>`).join('')}</ul></div>` : ''}
       </section>`;
     }
     const drawList = draws.map(drawItem).join('');
@@ -1587,7 +1604,7 @@
         } else if (m === 'qian') {
           const s = r.slip, QT = GG.QIAN_TEXT;
           gua = s.slipId != null
-            ? esc('第 ' + s.slipId + ' 籤' + (s.textSnapshot && s.textSnapshot.ganzhi ? '（' + s.textSnapshot.ganzhi + '）' : '')
+            ? esc(QT.slipNo(s.slipId) + (s.textSnapshot && s.textSnapshot.ganzhi ? '（' + s.textSnapshot.ganzhi + '）' : '')
               + (s.textSource === 'user' ? '・' + QT.unconfirmed : ''))
             : esc(QT.userTitle) + `<span class="tag warn">${esc(QT.unconfirmed)}</span>`;
         } else {

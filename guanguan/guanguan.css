@@ -297,9 +297,10 @@ details.rules p{margin-top:6px}
 .qian-poem{margin:8px 0 12px}
 .qian-line{font-family:var(--serif);font-size:18px;line-height:1.9;margin:0;letter-spacing:.06em;overflow-wrap:anywhere}
 .qian-usertext{white-space:pre-line;overflow-wrap:anywhere;margin:6px 0}
-.qian-allusions{border-top:1px solid var(--line);margin-top:12px;padding-top:8px}
-.qian-allusions h3{font-size:13px;font-weight:400;color:var(--ink-soft);letter-spacing:.14em;margin:0 0 4px}
-.qian-allusions ul{margin:0;padding-left:18px;font-size:14px}
+.qian-allusions,.qian-variants{border-top:1px solid var(--line);margin-top:12px;padding-top:8px}
+.qian-allusions h3,.qian-variants h3{font-size:13px;font-weight:400;color:var(--ink-soft);letter-spacing:.14em;margin:0 0 4px}
+.qian-allusions ul,.qian-variants ul{margin:0;padding-left:18px;font-size:14px}
+.qian-allusions .fine{margin:0 0 4px}
 .qian-allusions .tag{margin-left:6px}
 .qt-version{border-left:2px solid var(--line);padding-left:12px}
 .qt-version .qian-line{font-size:16px}

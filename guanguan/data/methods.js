@@ -56,11 +56,20 @@
     // 其他籤系（slip.tradition 為 null）摘要的方法名稱，不掛「六十甲子籤」。
     otherTraditionName: '籤詩（其他籤系）',
     userCore: '未確認：使用者自貼的籤詩原文，未與本工具的版本比對。',
+    // disputed 涵蓋兩種情況：詩句不同，或詩句相同、只有五行方位不同（如第 7、54 籤）；判讀頁另逐條列出異文。
     status: {
       verified: '詩文已與對校來源逐字一致',
-      disputed: '詩文有異文，各本寫法不同',
+      disputed: '詩句或五行方位有異文，各本寫法不同',
       pending: '詩文只見底本，尚未對校'
     },
+    // 判讀頁逐條列出資料檔目前的異文（variants）；來源名稱取 GG.SOURCES 的 title。
+    variantLine: (line, source, text) => '第 ' + line + ' 句，' + source + '作：' + text,
+    variantWuxing: (source, text) => '五行方位，' + source + '作：' + text,
+    // 典故區說明：多數典故標題只見底本一處（pending），逐條另掛「待查證」。
+    allusionsNote: '典故標題多數只見底本一處，尚未對校；只見一處的標「待查證」。',
+    slipNo: n => '第 ' + n + ' 籤',
+    slipTitle: (name, n, ganzhi) => name + ' 第 ' + n + ' 籤（' + ganzhi + '）',
+    templeVersion: (n, ganzhi) => '本工具版本：第 ' + n + ' 籤（' + ganzhi + '）',
     drawCount: n => (n === 1 ? '抽 1 次即得聖筊' : '抽了 ' + n + ' 次才得聖筊'),
     // 席中含擲筊或籤、但 AI 服務尚未支援（CONFIG.aiNewMethods 不為 true）時，AI 合參的說明。
     synthesisPending: '這一席含擲筊或籤詩，AI 合參待服務更新後開放。',
@@ -78,7 +87,7 @@
     confirmPrompt: '按下方按鈕擲筊確認',
     drawsTitle: '抽籤經過',
     frame: '以下照錄籤詩原文、五行方位與典故人物標題，不附白話解說與吉凶等第；籤詩是一面鏡子，不是預言。',
-    labels: { wuxing: '五行方位', status: '對校', draws: '抽籤', allusions: '典故人物' },
+    labels: { wuxing: '五行方位', status: '對校', draws: '抽籤', allusions: '典故人物', variants: '異文' },
     templeTitle: '記下你抽到的籤',
     templeHint: '選籤系、輸入籤號，再對照本工具的版本；求籤時間可以補錄。',
     traditionLegend: '籤系',
@@ -90,6 +99,8 @@
     matchNone: '請選擇與你手上的籤詩是否一致。',
     userTextLabel: '貼上你手上的籤詩原文（必填，400 字內）',
     userTextMissing: '請貼上籤詩原文（1 到 400 字）。',
+    // 與 GG.qian.LINES_MAX、LINE_LEN 一致（測試核對）。
+    userTextAiNote: '送 AI 解籤時，原文最多取 8 句、每句 40 字；整段貼上會先依標點切句。',
     templeLabel: '廟名（選填）',
     templeShown: '廟名：',
     timeLabel: '求籤時間',

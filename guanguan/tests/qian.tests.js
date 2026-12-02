@@ -13,13 +13,13 @@ T.suite('qian', async () => {
     T.eq(GG.qian.find('60jiazi', 'std-64', 1), null);
     T.eq(GG.qian.find('100', 'std-60', 1), null);
   });
-  await T.check('snapshot:只取五個欄位、深拷貝（含 allusions.alt），不帶 variants', () => {
+  await T.check('snapshot:只取六個欄位（含 checkedAgainst）、深拷貝（含 allusions.alt），不帶 variants', () => {
     const slips = GG.QIAN.traditions[0].versions[0].slips;
     slips.forEach(s => {
       const p = GG.qian.snapshot(s);
-      T.deepEq(Object.keys(p), ['ganzhi', 'lines', 'wuxingNote', 'allusions', 'status']);
-      T.deepEq(p, { ganzhi: s.ganzhi, lines: s.lines, wuxingNote: s.wuxingNote, allusions: s.allusions, status: s.status });
-      T.ok(p.lines !== s.lines && p.allusions !== s.allusions && p.allusions[0] !== s.allusions[0], '第 ' + s.id + ' 首沒有深拷貝');
+      T.deepEq(Object.keys(p), ['ganzhi', 'lines', 'wuxingNote', 'allusions', 'status', 'checkedAgainst']);
+      T.deepEq(p, { ganzhi: s.ganzhi, lines: s.lines, wuxingNote: s.wuxingNote, allusions: s.allusions, status: s.status, checkedAgainst: s.checkedAgainst });
+      T.ok(p.lines !== s.lines && p.allusions !== s.allusions && p.allusions[0] !== s.allusions[0] && p.checkedAgainst !== s.checkedAgainst, '第 ' + s.id + ' 首沒有深拷貝');
     });
     const withAlt = slips.find(s => s.allusions.some(a => a.alt));
     T.ok(withAlt, '資料檔沒有帶 alt 的典故');

@@ -271,6 +271,18 @@ T.suite('reading', async () => {
     ['', '   ', undefined, null, 'x'.repeat(401)].forEach(v => { const x = tbase(); x.qian.matches = false; x.qian.userText = v; T.throws(() => GG.reading.createQian(x), 'userText ' + String(v).length); });
     const ok = tbase(); ok.qian.matches = false; ok.qian.userText = '籤'.repeat(400); T.eq(GG.reading.createQian(ok).slip.userText.length, 400);
   });
+  await T.check('createQian 自貼原文只有控制字元（清理後為空）不存；有字的照存原文', () => {
+    ['\u0001\u0002', '\u0007 \u001B', '\u0090\u0085\u0001', '，。'].forEach((v, k) => {
+      const x = tbase(); x.qian.matches = false; x.qian.userText = v;
+      T.throws(() => GG.reading.createQian(x), '清理後為空 #' + k);
+      const y = tbase(); y.qian = { mode: 'temple', tradition: null, userText: v };
+      T.throws(() => GG.reading.createQian(y), '其他籤系清理後為空 #' + k);
+    });
+    const z = tbase(); z.qian = { mode: 'temple', tradition: null, userText: '\u0001詩句' };
+    const r = GG.reading.createQian(z);
+    T.eq(r.slip.userText, '\u0001詩句', '原文照存不改寫');
+    T.deepEq(GG.methods.aiFacts(r).lines, ['詩句']);
+  });
   await T.check('createQian:timePrecision 只接受 exact 或 approx，沒給預設 exact', () => {
     const a = tbase(); T.eq(GG.reading.createQian(a).timePrecision, 'exact');
     const b = qbase(); b.timePrecision = 'approx'; T.eq(GG.reading.createQian(b).timePrecision, 'approx');

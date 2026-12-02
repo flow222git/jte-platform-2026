@@ -438,6 +438,73 @@ T.suite('page', async () => {
     } finally { cleanup(GG, before); f.remove(); }
   });
 
+  // ───── 3b 終審修正：對校狀態文案、異文逐條列出、典故待查證、自貼原文送 AI 的上限說明 ─────
+  await T.check('籤詩判讀頁：第 5 籤列出詩句異文、第 7 籤列出五行方位異文；對校狀態文案涵蓋兩種；典故 pending 標「待查證」並附說明', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, QT = GG.QIAN_TEXT;
+    const before = idsOf(GG);
+    const srcTitle = id => GG.SOURCES.find(s => s.id === id).title;
+    const open = (n, first) => {
+      if (!first) q(f, '#new').click(); else q(f, '#enter').click();
+      ask(f, '測試：終審異文第 ' + n + ' 籤', 'qian', 'qno', 'temple');
+      setVal(f, '#qt-num', String(n));
+      T.ok(q(f, '#qt-version').textContent.indexOf(QT.templeVersion(n, GG.qian.find('60jiazi', 'std-60', n).ganzhi)) >= 0, '實體籤本工具版本標示');
+      pick(f, 'match', 'yes');
+      q(f, '#save').click();
+      return waitFor(f, '#qian-poem');
+    };
+    try {
+      T.ok(/詩句/.test(QT.status.disputed) && /五行方位/.test(QT.status.disputed), 'disputed 文案要涵蓋詩句與五行方位：' + QT.status.disputed);
+      // 第 5 籤：詩句異文（第 1 句）。
+      await open(5, true);
+      const s5 = GG.qian.find('60jiazi', 'std-60', 5);
+      const v5 = q(f, '#qian-variants');
+      T.ok(v5, '第 5 籤要列出異文');
+      const lines5 = [...v5.querySelectorAll('li')].map(x => x.textContent);
+      T.deepEq(lines5, s5.variants.map(v => QT.variantLine(v.line, srcTitle(v.sourceId), v.text)));
+      T.ok(lines5[0].indexOf('第 1 句，') === 0 && lines5[0].indexOf('作：只恐前途命有變') > 0, '第 5 籤異文文案：' + lines5[0]);
+      T.ok(text(f).indexOf(QT.status.disputed) >= 0, '第 5 籤對校狀態');
+      const al = [...W.document.querySelectorAll('.qian-allusions li')];
+      const pend = s5.allusions.filter(a => a.status === 'pending').length;
+      T.eq(al.filter(li => [...li.querySelectorAll('.tag')].some(t => t.textContent === '待查證')).length, pend, 'pending 典故都要標「待查證」');
+      T.ok(al.filter(li => !li.querySelector('.tag')).length === s5.allusions.filter(a => a.status === 'verified').length, 'verified 典故不掛標籤');
+      T.eq(q(f, '#qian-allusions-note') && q(f, '#qian-allusions-note').textContent, QT.allusionsNote, '典故區說明');
+      noHScroll(f, '第 5 籤判讀頁');
+      // 第 7 籤：詩句一致、只有五行方位不同。
+      await open(7);
+      const s7 = GG.qian.find('60jiazi', 'std-60', 7);
+      const lines7 = [...q(f, '#qian-variants').querySelectorAll('li')].map(x => x.textContent);
+      T.deepEq(lines7, [QT.variantWuxing(srcTitle('xinzhuang-dizangan-qian'), '屬金利秋宜其西方')]);
+      T.ok(lines7[0].indexOf('五行方位，') === 0, '第 7 籤異文文案：' + lines7[0]);
+      T.ok(s7.variants.every(v => v.field === 'wuxingNote'), '第 7 籤只有五行方位異文');
+      T.ok(text(f).indexOf(QT.status.disputed) >= 0, '第 7 籤對校狀態');
+      // 第 2 籤 verified：不列異文。
+      await open(2);
+      T.ok(!q(f, '#qian-variants'), 'verified 的籤不列異文');
+      // 異文經 escape：暫改 iframe 記憶體裡的資料檔。
+      const v = s5.variants[0], keep = v.text;
+      try {
+        v.text = '<b id="xssv">x</b>';
+        await open(5);
+        T.ok(!q(f, '#xssv'), '異文要 escape');
+        T.ok(q(f, '#qian-variants').textContent.indexOf('<b id="xssv">x</b>') >= 0, '異文照字顯示');
+      } finally { v.text = keep; }
+    } finally { cleanup(GG, before); f.remove(); }
+  });
+  await T.check('實體籤原文欄附近說明送 AI 的上限（與 GG.qian.LINES_MAX、LINE_LEN 一致）', async () => {
+    const f = await openApp();
+    const GG = f.contentWindow.GG, QT = GG.QIAN_TEXT;
+    try {
+      q(f, '#enter').click();
+      ask(f, '測試：實體籤原文說明', 'qian', 'qno', 'temple');
+      pick(f, 'trad', 'other');
+      const n = q(f, '#qt-ai-note');
+      T.ok(n && !q(f, '#qt-user').hidden && q(f, '#qt-user').contains(n), '原文欄附近要有說明');
+      T.eq(n.textContent, QT.userTextAiNote);
+      T.ok(QT.userTextAiNote.indexOf(GG.qian.LINES_MAX + ' 句') >= 0 && QT.userTextAiNote.indexOf(GG.qian.LINE_LEN + ' 字') >= 0, '文案數字與程式一致');
+    } finally { f.remove(); }
+  });
+
   // ───── 3b Task 8：多法合參接上擲筊與六十甲子籤 ─────
   const sidsOf = GG => GG.sessionStore.create().list().map(s => s.id);
   const newSids = (GG, before) => sidsOf(GG).filter(id => before.indexOf(id) < 0);

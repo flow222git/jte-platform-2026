@@ -169,13 +169,14 @@ T.suite('methods', async () => {
     T.eq(M.methodOf(jb()), 'jiaobei'); T.eq(M.methodOf(online()), 'qian');
   });
 
-  await T.check('擲筊 summary：只照錄名稱、faces 與 meaning', () => {
+  await T.check('擲筊 summary：只照錄名稱、faces 與 meaning；未實讀的來源不列（sources 為空）', () => {
     const r = jb(), s = M.summary(r);
     keysOk(s);
     T.eq(s.methodName, '擲筊'); T.eq(s.castAt, r.castAt);
     T.deepEq(s.anchor, { title: '擲筊', label: '聖筊', original: '允、同意' });
     T.eq(s.core, '聖筊（一平一凸）：允、同意');
-    T.deepEq(s.sources, ['wikipedia-jiaobei']);
+    T.deepEq(s.sources, [], '維基筊杯條未實讀（verifiedAt null），不當成來源顯示');
+    T.eq(GG.JIAOBEI.sourceId, 'wikipedia-jiaobei', '資料檔的 sourceId 保留');
     const y = M.summary(jb({ castMethod: 'manual', toss: fr('yin') }));
     T.eq(y.core, '陰筊（兩凸）：否、不允'); T.eq(y.anchor.label, '陰筊');
     T.eq(M.summary(jb({ toss: { result: 'xiao', pieces: ['flat', 'flat'] } })).core, '笑筊（兩平）：不明，或請再想清楚');
@@ -253,6 +254,56 @@ T.suite('methods', async () => {
     const o = M.aiFacts(otherUser(long));
     T.eq(o.tradition, null); T.eq(o.version, null); T.eq(o.slipId, null);
     T.eq(o.lines.length, 8); T.eq(o.lines[0], '甲'.repeat(40)); T.eq(o.lines[7], '第7行');
+  });
+
+  // ───── 3b 終審修正 ─────
+  await T.check('籤 summary 對校狀態：第 5 籤（詩句異文）與第 7 籤（五行方位異文）都用 disputed 文案；文案涵蓋兩種；pending 分支', () => {
+    const Q = GG.QIAN_TEXT;
+    T.eq(Q.status.disputed, '詩句或五行方位有異文，各本寫法不同');
+    const t = n => qian({ mode: 'temple', tradition: '60jiazi', slipId: n, matches: true });
+    [5, 7].forEach(n => {
+      T.eq(GG.qian.find('60jiazi', 'std-60', n).status, 'disputed', '第 ' + n + ' 籤應為 disputed');
+      T.eq(M.summary(t(n)).core, Q.status.disputed, '第 ' + n + ' 籤 core');
+    });
+    T.ok(GG.qian.find('60jiazi', 'std-60', 7).variants.every(v => v.field === 'wuxingNote'), '第 7 籤只有五行方位異文');
+    const p = t(1); p.slip.textSnapshot.status = 'pending';
+    T.eq(M.summary(p).core, Q.status.pending, 'pending 分支');
+    T.eq(M.summary(t(1)).core, Q.status.verified, 'verified 分支');
+  });
+
+  await T.check('籤 summary sources 以快照的 checkedAgainst 為準；舊紀錄沒有才查資料檔', () => {
+    const r = templeOk();
+    T.deepEq(r.slip.textSnapshot.checkedAgainst, GG.qian.find('60jiazi', 'std-60', 60).checkedAgainst, '快照存下 checkedAgainst');
+    r.slip.textSnapshot.checkedAgainst = ['donghai-tianshenggong-qian'];
+    T.deepEq(M.summary(r).sources, ['donghai-tianshenggong-qian'], '用快照裡的');
+    T.ok(M.summary(r).sources !== r.slip.textSnapshot.checkedAgainst, '回傳複本');
+    delete r.slip.textSnapshot.checkedAgainst;
+    T.deepEq(M.summary(r).sources, GG.qian.find('60jiazi', 'std-60', 60).checkedAgainst, '舊紀錄退回資料檔');
+  });
+
+  await T.check('自貼原文整段貼上：行數不足時依句讀切句再截斷；換行已足 8 行就不再切', () => {
+    const one = '日出便見風雲散，光明清淨照世間。一向前途通大道，萬事清吉保平安。';
+    T.deepEq(M.aiFacts(otherUser(one)).lines, ['日出便見風雲散', '光明清淨照世間', '一向前途通大道', '萬事清吉保平安']);
+    T.eq(M.summary(otherUser(one)).anchor.label, '日出便見風雲散');
+    T.eq(M.summary(otherUser(one)).anchor.original, one, '摘要原文照錄不切');
+    T.deepEq(GG.qian.userLines('甲；乙！丙？丁、戊\u3000己'), ['甲', '乙', '丙', '丁', '戊', '己'], '；！？、與全形空白都算句讀');
+    T.deepEq(GG.qian.userLines('一，二\n三。四'), ['一', '二', '三', '四'], '換行與句讀並用');
+    const many = Array.from({ length: 10 }, (_, i) => '第' + i + '句').join('，');
+    T.deepEq(GG.qian.userLines(many), Array.from({ length: 8 }, (_, i) => '第' + i + '句'), '最多 8 句');
+    T.deepEq(GG.qian.userLines('乙'.repeat(50) + '，短句'), ['乙'.repeat(40), '短句'], '切句後每句仍截 40 字');
+    const eight = Array.from({ length: 8 }, (_, i) => '行' + i + '，尾').join('\n');
+    T.deepEq(GG.qian.userLines(eight), Array.from({ length: 8 }, (_, i) => '行' + i + '，尾'), '換行已 8 行不再依句讀切');
+    T.deepEq(GG.qian.userLines('\u0001\u0002\u0090'), [], '只有控制字元清理後為空');
+    T.eq(GG.qian.LINES_MAX, 8); T.eq(GG.qian.LINE_LEN, 40);
+    T.ok(GG.QIAN_TEXT.userTextAiNote.indexOf('8 句') >= 0 && GG.QIAN_TEXT.userTextAiNote.indexOf('40 字') >= 0, '畫面說明與上限一致');
+  });
+
+  await T.check('M4：籤系與版本 id 單一來源；新文案在資料檔', () => {
+    T.eq(GG.qian.TRADITION, '60jiazi'); T.eq(GG.qian.VERSION, 'std-60');
+    T.eq(online().slip.tradition, GG.qian.TRADITION); T.eq(online().slip.version, GG.qian.VERSION);
+    T.eq(GG.QIAN_TEXT.slipNo(5), '第 5 籤');
+    T.eq(GG.QIAN_TEXT.templeVersion(5, '甲申'), '本工具版本：第 5 籤（甲申）');
+    T.eq(M.summary(online()).anchor.title, GG.QIAN_TEXT.slipTitle('六十甲子籤', 33, '己巳'));
   });
 
   await T.check('舊紀錄照常：缺 method 的六爻 summary 與 aiFacts 不受影響', () => {

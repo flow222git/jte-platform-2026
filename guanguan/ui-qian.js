@@ -1,5 +1,5 @@
 // 觀觀畫面小零件（擲筊與籤詩）：筊杯圖、籤號干支、詩句排版。只產生 HTML 字串，不碰 DOM、不含使用者文字。
-// 線上求籤揭曉前的畫面只用 ganzhiOf（由籤號公式算出），這個檔案不讀 GG.QIAN，也不呼叫 GG.qian.find／snapshot。
+// 線上求籤揭曉前的畫面只用 ganzhiOf（由籤號公式算出），這個檔案不讀 GG.QIAN，也不呼叫 GG.qian.find／snapshot（只引用 GG.qian 的籤系與版本 id）。
 (() => {
   const GG = window.GG = window.GG || {};
   const STEMS = '甲乙丙丁戊己庚辛壬癸', BRANCHES = '子丑寅卯辰巳午未申酉戌亥';
@@ -37,5 +37,5 @@
     return ls.map((l, i) => `<p class="qian-line">${esc(l)}${i % 2 === 0 ? '，' : '。'}</p>`).join('');
   }
 
-  GG.uiQian = { ganzhiOf, pieceSVG, pieceHTML, piecesHTML, poemHTML, TRADITION: '60jiazi', VERSION: 'std-60' };
+  GG.uiQian = { ganzhiOf, pieceSVG, pieceHTML, piecesHTML, poemHTML, TRADITION: GG.qian.TRADITION, VERSION: GG.qian.VERSION };
 })();

@@ -21,14 +21,11 @@
 
   // ---- 擲筊與六十甲子籤 ----
   const jiaobeiInfo = r => GG.jiaobei.info(r.jiaobei.result);
-  const QIAN_LINES_MAX = 8, QIAN_LINE_LEN = 40;
   const isUserText = slip => slip.textSource === 'user';
   // 詩句加全形標點：單句後「，」、雙句後「。」。
   const punctuate = lines => lines.map((l, i) => l + (i % 2 === 0 ? '，' : '。')).join('');
-  // 使用者自貼原文依換行（\r\n、\r、\n、U+0085、U+2028、U+2029）切分；行內其餘控制字元換成空白並壓縮，去空行，最多 8 行、每行最多 40 字。
-  const userLines = text => String(text || '').split(/\r\n|\r|\n|\u0085|\u2028|\u2029/)
-    .map(x => x.replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/ {2,}/g, ' ').trim()).filter(Boolean)
-    .slice(0, QIAN_LINES_MAX).map(x => Array.from(x).slice(0, QIAN_LINE_LEN).join(''));
+  // 使用者自貼原文的清理與切句在 GG.qian.userLines（建紀錄時的空白檢查也用同一份）。
+  const userLines = text => GG.qian.userLines(text);
   const traditionOf = slip => (slip.tradition && GG.QIAN.traditions.find(t => t.id === slip.tradition)) || null;
   const versionOf = slip => { const t = traditionOf(slip); return (t && t.versions.find(v => v.id === slip.version)) || null; };
   // 線上抽籤次數＝draws 筆數；實體籤沒有抽籤紀錄，回 null。
@@ -47,11 +44,13 @@
     const snap = slip.textSnapshot, t = traditionOf(slip);
     const data = GG.qian.find(slip.tradition, slip.version, slip.slipId);
     const n = drawCountOf(r);
+    // 來源以快照當時核對過的為準；舊紀錄的快照沒有 checkedAgainst，才退回查資料檔。
+    const checked = Array.isArray(snap.checkedAgainst) ? snap.checkedAgainst : data ? data.checkedAgainst : [];
     return {
       methodName: name, castAt: r.castAt,
-      anchor: { title: (t ? t.name : name) + ' 第 ' + slip.slipId + ' 籤（' + snap.ganzhi + '）', label: snap.lines[0], original: punctuate(snap.lines) },
+      anchor: { title: Q.slipTitle(t ? t.name : name, slip.slipId, snap.ganzhi), label: snap.lines[0], original: punctuate(snap.lines) },
       core: (Q.status[snap.status] || snap.status) + (n ? '；' + Q.drawCount(n) : ''),
-      sources: data ? data.checkedAgainst.slice() : []
+      sources: checked.slice()
     };
   }
 
@@ -79,7 +78,8 @@
         methodName: name, castAt: r.castAt,
         anchor: { title: name, label: x.name, original: x.meaning },
         core: x.name + '（' + x.faces + '）：' + x.meaning,
-        sources: [GG.JIAOBEI.sourceId]
+        // GG.JIAOBEI.sourceId（維基「筊杯」條）未實讀、verifiedAt 為 null，不在畫面上當成來源顯示。
+        sources: []
       };
     }
     if (m === 'qian') return qianSummary(r, name);

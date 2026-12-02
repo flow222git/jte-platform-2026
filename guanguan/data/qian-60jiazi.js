@@ -1,7 +1,7 @@
 // 觀觀籤詩資料（canonical）。只收詩四句、干支、五行季節方位、典故人物標題；
 // 白話解說、事項判語、典故故事一律不收，也不加吉凶等第。對校紀錄見 guanguan/docs/qian-verification.md。
 // 詩句不含標點（四句分開存），畫面組成時再加全形標點。
-// status：verified＝底本與對校來源四句及五行方位逐字一致；disputed＝有異文（見 variants）；pending＝只有底本。
+// status：verified＝底本與對校來源四句及五行方位逐字一致；disputed＝詩句或五行方位有異文（見 variants：line 為第幾句、field:'wuxingNote' 為五行方位；詩句相同而只有五行方位不同也算，如第 7、54 籤）；pending＝只有底本。
 // 典故 status：verified＝兩站寫法相同；disputed＝寫法不同（title 取底本，alt 列其他寫法）；pending＝只見一處。
 (() => {
   const GG = window.GG = window.GG || {};
