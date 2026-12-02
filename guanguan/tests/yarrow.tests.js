@@ -38,7 +38,8 @@ T.suite('yarrow', async () => {
     for (let i = 0; i < 200; i++) { const v = GG.yarrow.defaultRand(3, 9); T.ok(v >= 3 && v <= 9 && Number.isInteger(v)); }
     T.ok([6, 7, 8, 9].includes(GG.yarrow.line().value));
   });
-  await T.check('10 萬次模擬:四種爻值比例在傳統機率 ±1% 內', () => {
+  // 此測試只檢驗「符合餘數均勻假設下的傳統機率」，不代表與實際用手分堆的分布一致。
+  await T.check('10 萬次模擬符合餘數均勻假設下的傳統機率（±1%）', () => {
     const rnd = seeded(20261202), cnt = { 6: 0, 7: 0, 8: 0, 9: 0 }, N = 100000;
     for (let i = 0; i < N; i++) cnt[GG.yarrow.line(rnd).value]++;
     const exp = { 6: 1 / 16, 7: 5 / 16, 8: 7 / 16, 9: 3 / 16 };

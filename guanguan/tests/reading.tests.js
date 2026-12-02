@@ -117,9 +117,9 @@ T.suite('reading', async () => {
     const a = GG.reading.anchor(r);
     T.eq(a.title, GG.hex.byNumber(5).fullName + '（六爻不變）');
   });
-  const yl = (value, removed3) => ({ value, changes: [] });
+  const yl = value => ({ value, changes: [] });
   const YAR = () => [7, 7, 9, 8, 6, 8].map(v => yl(v));
-  await T.check('create:不帶 castTool 時為 coins/liuyao,yarrow 為 null', () => {
+  await T.check('create:不帶 castTool 時為 coins/liuyao,無 yarrow 欄位', () => {
     const r = GG.reading.create(base());
     T.eq(r.method, 'liuyao'); T.eq(r.castTool, 'coins'); T.ok(!('yarrow' in r) || r.yarrow === undefined);
     T.ok(!('sessionId' in r));
