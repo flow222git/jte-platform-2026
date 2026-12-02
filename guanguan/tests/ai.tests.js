@@ -1144,6 +1144,33 @@ T.suite('ai', async () => {
     });
   });
 
+  await T.check('recognizeSlip：送出前再驗 data（base64、長度、FF D8、無 EXIF），不合格不呼叫 fetch', async () => {
+    const E = GG.PHOTO_TEXT.errors;
+    const b64 = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); };
+    // FF D8 之後接一段 APP1 Exif 區段。
+    const exif = b64(new Uint8Array([0xFF, 0xD8, 0xFF, 0xE1, 0, 16, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x4D, 0x4D, 0, 0x2A, 0, 0, 0, 8, 0xFF, 0xD9]));
+    const png = b64(new Uint8Array([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13]));
+    const big = new Uint8Array(GG.photo.MAX_BYTES + 1); big[0] = 0xFF; big[1] = 0xD8;
+    const cases = [
+      ['帶 EXIF 的 JPEG', exif, E.decode], ['PNG', png, E.decode],
+      ['非法字元', '/9j/4AAQ*kZJRgABAQ==', E.decode], ['長度不是 4 的倍數', '/9j/4AAQSkZJRgABAQ=', E.decode],
+      ['等號太多', '/9j/4AAQSkZJRgAB===', E.decode], ['中間有等號', '/9j/4A==SkZJRgABAQ==', E.decode],
+      ['有空白', '/9j/ 4AAQSkZJRgABAQ=', E.decode], ['只有等號', '====', E.decode],
+      ['超過上限', b64(big), E.tooLarge]
+    ];
+    await withFlag('aiSlipPhoto', true, async () => {
+      let n = 0;
+      const f = () => { n += 1; return resp(200, { ocr: ocrOk(), model: 'm' }); };
+      for (const [name, data, err] of cases) {
+        const res = await GG.ai.recognizeSlip({ ok: true, data, width: 1, height: 1, bytes: 1 }, f);
+        T.deepEq(res, { ok: false, error: err }, name);
+      }
+      T.eq(n, 0, '都不該送出');
+      const ok = await GG.ai.recognizeSlip(prepFake(), f);
+      T.eq(ok.ok, true); T.eq(n, 1, '合格的照常送出');
+    });
+  });
+
   await T.check('recognizeSlip 成功：回 ocr 與 model；送出的是 slipPhoto 契約 JSON', async () => {
     await withFlag('aiSlipPhoto', true, async () => {
       let sent = null;
@@ -1159,13 +1186,20 @@ T.suite('ai', async () => {
   await T.check('recognizeSlip 錯誤：400／502 照片無法辨識、413 太大、429、其他、網路錯誤、逾時', async () => {
     await withFlag('aiSlipPhoto', true, async () => {
       const E = GG.PHOTO_TEXT.errors;
-      const map = { 400: E.rejected, 502: E.rejected, 413: E.tooLarge, 429: '今天的解讀次數已用完', 403: '來源不被允許', 500: '服務暫時無法回應' };
+      const map = { 400: E.rejected, 502: E.rejected, 413: E.tooLarge, 429: E.quota, 403: '來源不被允許', 500: '服務暫時無法回應' };
       T.eq(E.rejected, '這張照片沒辦法辨識，請補拍或手動填寫。');
+      T.eq(E.quota, '今天的辨識次數已用完，請明天再試，或先手動填寫。');
       for (const s of Object.keys(map)) {
         const res = await GG.ai.recognizeSlip(prepFake(), () => resp(+s, { error: 'x' }));
         T.eq(res.ok, false); T.eq(res.error, map[s], 'status ' + s); T.eq(res.ocr, undefined);
       }
       let res = await GG.ai.recognizeSlip(prepFake(), () => Promise.reject(new TypeError('Failed to fetch')));
+      T.deepEq(res, { ok: false, error: E.network });
+      // 網路錯誤靠 send 的標記判斷，不比對文案：MSG.network 換掉也一樣認得。
+      const saved = GG.ai.MSG.network;
+      GG.ai.MSG.network = '改過的文案';
+      try { res = await GG.ai.recognizeSlip(prepFake(), () => Promise.reject(new TypeError('Failed to fetch'))); }
+      finally { GG.ai.MSG.network = saved; }
       T.deepEq(res, { ok: false, error: E.network });
       let aborted = false;
       res = await GG.ai.recognizeSlip(prepFake(), (url, init) => new Promise((resolve, reject) => {

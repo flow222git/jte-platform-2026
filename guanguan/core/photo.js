@@ -200,13 +200,76 @@
     return false;
   }
 
+  // 只讀檔頭取原始尺寸（JPEG 的 SOF、PNG 的 IHDR），不解碼像素。回 { w, h, swap } 或 null（讀不出來）。
+  // swap：JPEG 的 EXIF 方向不是 1–4（解碼後寬高會對調，或讀不出方向），這時寧可不帶 resize。
+  const be16 = (b, i) => (b[i] << 8) | b[i + 1];
+  const be32 = (b, i) => b[i] * 0x1000000 + (b[i + 1] << 16) + (b[i + 2] << 8) + b[i + 3];
+  function exifOrientation(b, start, end) {
+    const t = start + 6; // TIFF 檔頭（Exif\0\0 之後）
+    if (t + 8 > end) return 0;
+    const le = b[t] === 0x49 && b[t + 1] === 0x49;
+    if (!le && !(b[t] === 0x4D && b[t + 1] === 0x4D)) return 0;
+    const u16 = i => le ? b[i] | (b[i + 1] << 8) : be16(b, i);
+    const u32 = i => le ? b[i] + (b[i + 1] << 8) + (b[i + 2] << 16) + b[i + 3] * 0x1000000 : be32(b, i);
+    const ifd = t + u32(t + 4);
+    if (ifd + 2 > end) return 0;
+    const n = u16(ifd);
+    for (let k = 0; k < n; k++) {
+      const e = ifd + 2 + k * 12;
+      if (e + 12 > end) return 0;
+      if (u16(e) === 0x0112) return u16(e + 8);
+    }
+    return 1; // 沒有方向欄位＝正常方向
+  }
+  async function probeSize(blob) {
+    let b;
+    try { b = new Uint8Array(await blob.slice(0, 256 * 1024).arrayBuffer()); } catch (e) { return null; }
+    if (b.length >= 24 && be32(b, 0) === 0x89504E47 && be32(b, 12) === 0x49484452) {
+      const w = be32(b, 16), h = be32(b, 20);
+      return w > 0 && h > 0 ? { w, h, swap: false } : null;
+    }
+    if (b.length < 4 || b[0] !== 0xFF || b[1] !== 0xD8) return null;
+    let i = 2, orient = 1;
+    while (i + 4 <= b.length) {
+      if (b[i] !== 0xFF) return null;
+      const m = b[i + 1];
+      if (m === 0xFF) { i += 1; continue; }
+      if (m === 0xDA || m === 0xD9) return null;
+      if (m === 0x01 || (m >= 0xD0 && m <= 0xD7)) { i += 2; continue; }
+      const len = be16(b, i + 2);
+      if (len < 2) return null;
+      if (m === 0xE1 && EXIF_SIG.every((x, k) => b[i + 4 + k] === x)) {
+        orient = exifOrientation(b, i + 4, Math.min(b.length, i + 2 + len));
+      }
+      // SOF0–SOF15；C4（DHT）、C8、CC（DAC）不是 SOF。
+      if (m >= 0xC0 && m <= 0xCF && m !== 0xC4 && m !== 0xC8 && m !== 0xCC) {
+        if (i + 9 > b.length) return null;
+        const h = be16(b, i + 5), w = be16(b, i + 7);
+        return w > 0 && h > 0 ? { w, h, swap: !(orient >= 1 && orient <= 4) } : null;
+      }
+      i += 2 + len;
+    }
+    return null;
+  }
+
   // 解碼：先用 createImageBitmap，失敗退回 <img>＋object URL。回傳 { src, w, h, close } 或 null；close() 釋放資源（含 revoke）。
-  async function decodeImage(blob) {
+  // 檔頭讀得出尺寸、長邊超過 1600、且方向不會讓寬高對調時，先帶 resize 直接解碼成縮小版，省下整張大圖的記憶體；
+  // resize 失敗（瀏覽器不支援等）再不帶 resize 解碼一次。
+  async function decodeImage(blob, size) {
     if (typeof createImageBitmap === 'function') {
-      try {
-        const b = await createImageBitmap(blob);
-        if (b && b.width > 0 && b.height > 0) return { src: b, w: b.width, h: b.height, close: () => { if (b.close) b.close(); } };
-      } catch (e) { /* 退回 <img> */ }
+      const tries = [];
+      if (size && !size.swap && Math.max(size.w, size.h) > MAX_SIDE) {
+        const s = MAX_SIDE / Math.max(size.w, size.h);
+        tries.push({ resizeWidth: Math.max(1, Math.round(size.w * s)), resizeHeight: Math.max(1, Math.round(size.h * s)), resizeQuality: 'high' });
+      }
+      tries.push(undefined);
+      for (const opt of tries) {
+        try {
+          const b = opt ? await createImageBitmap(blob, opt) : await createImageBitmap(blob);
+          if (b && b.width > 0 && b.height > 0) return { src: b, w: b.width, h: b.height, close: () => { if (b.close) b.close(); } };
+          if (b && b.close) b.close();
+        } catch (e) { /* 換下一種解碼方式 */ }
+      }
     }
     const url = URL.createObjectURL(blob);
     const release = () => URL.revokeObjectURL(url);
@@ -228,15 +291,16 @@
 
   // prepare(blob, rotation) → Promise<{ok:true, data:<base64>, width, height, bytes} | {ok:false, error}>；不丟錯。
   // 長邊最多 1600px（不放大）、順時針旋轉 0／90／180／270、JPEG 品質 0.85，超過 1,500,000 bytes 改 0.7 再試，仍超過回錯誤。
-  // opts.maxBytes 只給測試用（模擬照片太大），正式呼叫不帶。
+  // opts.maxBytes 只給測試用（模擬照片太大），正式呼叫不帶；只能把上限調低，比 MAX_BYTES 大的值不採用。
   async function prepare(blob, rotation, opts) {
     const E = GG.PHOTO_TEXT.errors;
     const rot = rotation === undefined ? 0 : rotation;
     if (ROTATIONS.indexOf(rot) < 0) return { ok: false, error: E.rotation };
-    const max = opts && opts.maxBytes > 0 ? opts.maxBytes : MAX_BYTES;
+    const max = opts && opts.maxBytes > 0 ? Math.min(opts.maxBytes, MAX_BYTES) : MAX_BYTES;
     if (typeof Blob === 'undefined' || !(blob instanceof Blob) || !blob.size) return { ok: false, error: E.decode };
-    const img = await decodeImage(blob);
-    if (!img) return { ok: false, error: E.decode };
+    const size = await probeSize(blob);
+    const img = await decodeImage(blob, size);
+    if (!img) return { ok: false, error: size && Math.max(size.w, size.h) > MAX_SIDE ? E.decodeLarge : E.decode };
     let canvas = null;
     try {
       const scale = Math.min(1, MAX_SIDE / Math.max(img.w, img.h));

@@ -13,6 +13,8 @@
     timeout: '等候逾時，服務暫時無法回應',
     empty: '服務沒有回傳解讀內容'
   };
+  // send 在連線失敗時加上的標記（Symbol：不進 JSON、不改變既有回傳內容），呼叫端靠它判斷，不比對文案。
+  const NETWORK = Symbol('network');
 
   // 依 UTF-16 長度截斷（與 Worker 的 .length 一致），超過時以「…」收尾，不切斷代理對。
   function clip(s, max) {
@@ -263,12 +265,32 @@
     return { mode: 'slipPhoto', image: { mediaType: 'image/jpeg', data: prepared.data } };
   }
 
+  // 送出前再驗一次 data（不只信 prepare 的結果）：base64 格式、解碼後 1 到 MAX_BYTES、FF D8 開頭、沒有 EXIF。
+  // 回 PHOTO_TEXT.errors 的鍵（'decode'／'tooLarge'）或 null。
+  function checkSlipPhotoData(data) {
+    const P = GG.photo;
+    if (data.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) return 'decode';
+    // base64 每 4 字對應 3 bytes；先用長度擋掉超過上限的，免得解碼大字串。
+    const pad = data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0;
+    const n = data.length / 4 * 3 - pad;
+    if (n < 1) return 'decode';
+    if (n > P.MAX_BYTES) return 'tooLarge';
+    let bytes;
+    try { bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0)); } catch (e) { return 'decode'; }
+    if (bytes.length < 1) return 'decode';
+    if (bytes.length > P.MAX_BYTES) return 'tooLarge';
+    if (bytes[0] !== 0xFF || bytes[1] !== 0xD8 || P.hasExif(bytes)) return 'decode';
+    return null;
+  }
+
   // → Promise<{ok:true, ocr, model} | {ok:false, error, status?}>；不丟錯。需 CONFIG.aiSlipPhoto 為 true。
-  // 400／502（照片無法辨識）、413（太大）、網路錯誤與回應 ocr 不合格用 PHOTO_TEXT 的說明；429、逾時等沿用 MSG。
+  // 400／502（照片無法辨識）、413（太大）、429（今日次數用完）、網路錯誤與回應 ocr 不合格用 PHOTO_TEXT 的說明；403、逾時等沿用 MSG。
   async function recognizeSlip(prepared, fetchImpl, opts) {
     if (!GG.CONFIG || GG.CONFIG.aiSlipPhoto !== true) return { ok: false, error: NEW_MODE_MSG.disabled };
     const E = GG.PHOTO_TEXT.errors;
     if (!prepared || prepared.ok !== true || typeof prepared.data !== 'string' || !prepared.data) return { ok: false, error: E.decode };
+    const bad = checkSlipPhotoData(prepared.data);
+    if (bad) return { ok: false, error: E[bad] };
     const body = JSON.stringify(buildSlipPhotoRequest(prepared));
     const f = resolveFetch(fetchImpl);
     if (!f) return { ok: false, error: E.network };
@@ -281,7 +303,8 @@
     if (res.ok) return res;
     if (res.status === 400 || res.status === 502) return { ok: false, status: res.status, error: E.rejected };
     if (res.status === 413) return { ok: false, status: 413, error: E.tooLarge };
-    if (res.error === MSG.network) return { ok: false, error: E.network };
+    if (res.status === 429) return { ok: false, status: 429, error: E.quota };
+    if (res[NETWORK]) return { ok: false, error: E.network };
     return res;
   }
 
@@ -310,7 +333,7 @@
       if (!text) return { ok: false, status: 200, error: MSG.empty };
       return { ok: true, text, model: data && typeof data.model === 'string' ? data.model : '' };
     } catch (e) {
-      return { ok: false, error: timedOut ? MSG.timeout : MSG.network };
+      return timedOut ? { ok: false, error: MSG.timeout } : { ok: false, error: MSG.network, [NETWORK]: true };
     } finally {
       clearTimeout(timer);
     }

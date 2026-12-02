@@ -36,7 +36,7 @@
     // 拍照辨籤（3c，mode:'slipPhoto'）。Worker 部署、真模型驗收通過後才改 true；關閉時不出現「拍照辨識」按鈕。
     aiSlipPhoto: false,
     aiSlipPhotoConsent: '按下『送出辨識』後，這張照片會經 Cloudflare 送到 Anthropic 的 Claude 辨識籤紙上的字。照片在送出前已縮小並移除拍攝資訊（含位置），本工具不保存照片；照片中若有人臉或其他個人資料，請先避開再拍。',
-    aiLabel:'AI 詮釋，非經文、非預言；以傳統框架提供參考'
+    aiLabel: 'AI 詮釋，非經文、非預言；以傳統框架提供參考'
   };
   // 裝飾圖案（使用者提供，webp，360px 內）：檔名與原始像素尺寸。顯示大小由 guanguan.css 的 class 控制。
   // v 與 index.html 的 ?v= 發版號一致（page.tests.js 核對）。

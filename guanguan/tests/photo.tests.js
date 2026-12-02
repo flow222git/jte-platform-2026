@@ -266,7 +266,7 @@ T.suite('photo', async () => {
     T.eq(TX.buttons.retake, '重拍'); T.eq(TX.buttons.cancel, '取消');
     ['processing', 'recognizing'].forEach(k => T.ok(typeof TX.status[k] === 'string' && TX.status[k], 'status.' + k));
     ['consistent', 'conflict', 'poemMatch', 'other', 'unreadable'].forEach(k => T.ok(typeof TX.results[k] === 'string' && TX.results[k], 'results.' + k));
-    ['decode', 'tooLarge', 'unreadable', 'network', 'rotation', 'rejected', 'invalid'].forEach(k => T.ok(typeof TX.errors[k] === 'string' && TX.errors[k], 'errors.' + k));
+    ['decode', 'tooLarge', 'unreadable', 'network', 'rotation', 'rejected', 'invalid', 'quota', 'decodeLarge'].forEach(k => T.ok(typeof TX.errors[k] === 'string' && TX.errors[k], 'errors.' + k));
     T.eq(TX.fromPoem, '由詩句比對推得');
     T.eq(TX.unconfirmed, '未確認');
     T.eq(TX.conflictFields.ganzhi(12, '乙未', 10), '籤紙印第 12 籤，但干支乙未對應的是第 10 籤');
@@ -386,6 +386,56 @@ T.suite('photo', async () => {
     T.eq(P.hasExif(b64bytes(lower.data)), false);
     T.deepEq(await P.prepare(src, 0, { maxBytes: 100 }), { ok: false, error: TX.errors.tooLarge });
     T.eq(P.MAX_BYTES, 1500000); T.eq(P.MAX_SIDE, 1600); T.deepEq(P.QUALITY, [0.85, 0.7]);
+  });
+
+  // 在 Exif 區段放一個 Orientation（0x0112）欄位。
+  const withOrientation = (bytes, v) => {
+    const payload = [0x45, 0x78, 0x69, 0x66, 0, 0, 0x4D, 0x4D, 0x00, 0x2A, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, v, 0, 0, 0, 0, 0, 0];
+    const len = payload.length + 2;
+    const seg = [0xFF, 0xE1, len >> 8, len & 255].concat(payload);
+    const out = new Uint8Array(bytes.length + seg.length);
+    out.set(bytes.subarray(0, 2), 0); out.set(seg, 2); out.set(bytes.subarray(2), 2 + seg.length);
+    return out;
+  };
+  const spyBitmap = async fn => {
+    const orig = window.createImageBitmap, calls = [];
+    window.createImageBitmap = function (b, o) { calls.push(o); return orig.apply(window, arguments); };
+    try { await fn(); } finally { window.createImageBitmap = orig; }
+    return calls;
+  };
+
+  await T.check('prepare：大圖用 createImageBitmap 的 resize 直接解碼到 1600 以內', async () => {
+    let r;
+    let calls = await spyBitmap(async () => { r = await P.prepare(await exifBlob(2000, 1000), 0); });
+    T.eq(r.ok, true); T.eq(r.width, 1600); T.eq(r.height, 800);
+    T.deepEq(calls[0], { resizeWidth: 1600, resizeHeight: 800, resizeQuality: 'high' }, 'JPEG');
+    calls = await spyBitmap(async () => { r = await P.prepare(await mkBlob(1000, 2400, 'image/png'), 90); });
+    T.eq(r.ok, true); T.eq(r.width, 1600); T.eq(r.height, 667);
+    T.deepEq(calls[0], { resizeWidth: 667, resizeHeight: 1600, resizeQuality: 'high' }, 'PNG');
+    calls = await spyBitmap(async () => { r = await P.prepare(await mkBlob(300, 200), 0); });
+    T.eq(r.ok, true); T.eq(calls[0], undefined, '小圖不帶 resize');
+    // EXIF 方向 5–8 會讓寬高對調，resize 的寬高不確定對應哪一邊，改成不帶 resize 解碼。
+    const turned = new Blob([withOrientation(await bytesOf(await mkBlob(2000, 1000)), 6)], { type: 'image/jpeg' });
+    calls = await spyBitmap(async () => { r = await P.prepare(turned, 0); });
+    T.eq(r.ok, true); T.eq(calls[0], undefined, '方向 6 不帶 resize'); T.eq(Math.max(r.width, r.height), 1600);
+    const upright = new Blob([withOrientation(await bytesOf(await mkBlob(2000, 1000)), 1)], { type: 'image/jpeg' });
+    calls = await spyBitmap(async () => { r = await P.prepare(upright, 0); });
+    T.eq(r.ok, true); T.deepEq(calls[0], { resizeWidth: 1600, resizeHeight: 800, resizeQuality: 'high' }, '方向 1');
+  });
+
+  await T.check('prepare：resize 解碼失敗退回一般解碼；大圖解碼失敗提示換一張或截圖縮小', async () => {
+    const orig = window.createImageBitmap, origImage = window.Image;
+    let r, n = 0;
+    window.createImageBitmap = function (b, o) { n += 1; if (o) return Promise.reject(new Error('no resize')); return orig.apply(window, arguments); };
+    try { r = await P.prepare(await exifBlob(2000, 1000), 0); } finally { window.createImageBitmap = orig; }
+    T.eq(r.ok, true); T.eq(r.width, 1600); T.eq(n, 2, 'resize 失敗後再試一次不帶 resize');
+    // 標頭讀得到、長邊超過 1600，但解碼全部失敗（例如記憶體不足）。
+    const big = await exifBlob(2000, 1000);
+    window.createImageBitmap = () => Promise.reject(new Error('oom'));
+    window.Image = function () { const i = {}; setTimeout(() => i.onerror && i.onerror(new Error('decode')), 0); return i; };
+    try { r = await P.prepare(big, 0); } finally { window.createImageBitmap = orig; window.Image = origImage; }
+    T.deepEq(r, { ok: false, error: TX.errors.decodeLarge });
+    T.ok(TX.errors.decodeLarge.indexOf('照片太大，請換一張或先截圖縮小') >= 0, TX.errors.decodeLarge);
   });
 
   await T.check('prepare：createImageBitmap 失敗時退回 <img>，object URL 用完 revoke', async () => {
