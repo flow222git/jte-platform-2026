@@ -1518,7 +1518,7 @@ function ggParseSuggest(text, allowed) {
 // 拍照辨籤:模型輸出去掉前後空白與 ``` 圍欄後 JSON.parse,再過 ggValidateOcr;不合格回 null(不修補、不轉原文)。
 function ggParseOcr(text) {
   let s = String(text).trim();
-  const fence = /^```[A-Za-z]*[ \t]*\n([\s\S]*?)\n?```$/.exec(s);
+  const fence = /^```[ \t]*[A-Za-z]*[ \t]*\r?\n([\s\S]*?)\r?\n?```$/.exec(s);
   if (fence) s = fence[1].trim();
   let o;
   try { o = JSON.parse(s); } catch { return null; }
@@ -1712,10 +1712,18 @@ async function ggHandleMode(request, env, corsHeaders, p) {
   return json({ reading: out.text, model: out.model }, 200, corsHeaders);
 }
 
+// 請求本文上限:拍照辨籤的照片(base64 約 2MB)加上外框;超過就不解析。
+const GG_MAX_BODY_CHARS = 2100000;
+
 async function handleGuanguan(request, env, corsHeaders) {
+  const declared = Number(request.headers.get('Content-Length') || 0);
+  if (declared > GG_MAX_BODY_CHARS) return json({ error: '請求太大。' }, 413, corsHeaders);
   let payload;
-  try { payload = await request.json(); }
-  catch { return json({ error: 'Invalid JSON' }, 400, corsHeaders); }
+  try {
+    const raw = await request.text();
+    if (raw.length > GG_MAX_BODY_CHARS) return json({ error: '請求太大。' }, 413, corsHeaders);
+    payload = JSON.parse(raw);
+  } catch { return json({ error: 'Invalid JSON' }, 400, corsHeaders); }
   // 3a:帶 mode 欄位才分流到新模式;沒有 mode 走原本的單卦解讀
   if (payload && typeof payload === 'object' && !Array.isArray(payload)
     && Object.prototype.hasOwnProperty.call(payload, 'mode')) {

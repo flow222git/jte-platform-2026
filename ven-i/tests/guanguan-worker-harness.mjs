@@ -2,7 +2,7 @@
 //
 // 執行（repo 根目錄）:
 //   node ven-i/tests/guanguan-worker-harness.mjs
-// 成功時最後一行為 RESULT pass=N fail=0（3a 為 198 項；3b 加上解籤、擲筊與籤的合參與建議；3c 加上拍照辨籤，共 538 項）。
+// 成功時最後一行為 RESULT pass=N fail=0（3a 為 198 項；3b 加上解籤、擲筊與籤的合參與建議；3c 加上拍照辨籤；總數以實跑為準）。
 //
 // 不會呼叫真的 Anthropic:globalThis.fetch 被換成假的，對 api.anthropic.com 的請求都在記憶體內回應。
 //
@@ -690,11 +690,19 @@ for (const [name, text, want] of [
   ['fenced no lang', '```\n' + JSON.stringify(ocrOk()) + '\n```', ocrOk()],
   ['padded', '\n  ' + JSON.stringify(ocrOk()) + '  \n', ocrOk()],
   ['unreadable', JSON.stringify(ocrNone()), ocrNone()],
+  ['fenced crlf spaced lang', '``` json\r\n' + JSON.stringify(ocrOk()) + '\r\n```', ocrOk()],
 ]) {
   upstream = []; nextReply = () => anth(text);
   const r = await call(W_NEW, mkEnv(), photoReq());
   const good = r.status === 200 && JSON.stringify(r.body.ocr) === JSON.stringify(want);
   ok(good, 'slipPhoto parse ' + name, r); if (good) photoOk++;
+}
+{
+  // 請求本文超過上限：不解析、不扣額度、不呼叫模型
+  upstream = [];
+  const big = JSON.stringify({ mode: 'slipPhoto', image: { mediaType: 'image/jpeg', data: '/9j/' + 'A'.repeat(2100000) } });
+  const r = await call(W_NEW, mkEnv(), null, big);
+  ok(r.status === 413 && upstream.length === 0, 'oversized body -> 413 without upstream call', r.status);
 }
 const SECRET = '秘密詩句甲乙丙';
 for (const [name, text] of [
