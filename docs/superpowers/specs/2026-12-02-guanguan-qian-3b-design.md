@@ -94,7 +94,7 @@ GG.QIAN = { traditions: [ {
    - 一致 → 照常，`textSource: 'canonical'`。
    - 不一致 → 讓使用者貼上手上的原文，`textSource: 'user'`，標「未確認」。
 3. 其他／不確定：直接貼原文（可附籤號、廟名），`textSource: 'user'`、`tradition: null`，標「未確認」。
-4. 求籤時間：可補錄，並標精度（`exact` / `day` / `part-of-day`，沿用既有補錄精度欄位的做法）。在一席中，若求籤時間早於開席，總結卡照實寫「求籤時間早於開席」。
+4. 求籤時間：可補錄，並標精度，沿用既有 `timePrecision`（`exact` 精確／`approx` 大約）。在一席中，若求籤時間早於開席，總結卡照實寫「求籤時間早於開席」。
 5. 使用者自貼的原文只存在本機；送 AI 時標明是使用者提供、未經對校。
 
 ## 7. 一問一席整合（Q12）
@@ -133,7 +133,7 @@ GG.QIAN = { traditions: [ {
           textSource: 'canonical'|'user', textSnapshot: { ganzhi, lines, wuxingNote, allusions, status },
           userText?: string, temple?: string,
           draws?: [ { at, number, confirm: 'sheng'|'xiao'|'yin' } ]   // 線上求籤，只增不減
-          drawnAt?, drawnAtPrecision? }
+          }   // 實體籤的求籤時間走 Reading 既有的 castAt＋timePrecision
   ```
 - 紀錄裡存原文快照，日後資料檔更正不改舊紀錄。
 - 舊紀錄 `slip: null` 不受影響；匯出格式不變（readings、sessions 兩鍵）。
