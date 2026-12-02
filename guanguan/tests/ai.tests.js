@@ -368,19 +368,23 @@ T.suite('ai', async () => {
     T.eq(noModel.ok, true); T.eq(noModel.text, '內容'); T.eq(noModel.model, '');
   });
 
-  // ══ 3a 新模式（suggest／synthesis）══
-  // 以下 ggValidateSuggest／ggValidateSynthesis 是 Task 9 要「逐字貼進 ven-i/worker.js」的標準版本。
+  // ══ 3a 新模式（suggest／synthesis），3b 加上 qian 與擲筊、籤的 facts ══
+  // 以下標準版區塊（3a 由 Task 9、3b 由 Task 6）要「逐字貼進 ven-i/worker.js」；3b 新增 ggValidateJiaobeiFacts、
+  // ggValidateQianFacts、ggValidateQian，並擴充 ggValidateSuggest、ggValidateSynthesis 的方法 id。
   // 依賴（Worker 內已有同名函式，上方為其逐字副本）：ggIsStr、ggValidHex、ggValidate（單卦請求驗證）、ggValidateNajia。
-  // ── 標準版開始（Task 9 逐字複製）──
+  // ── 標準版開始（3a Task 9、3b Task 6 逐字複製）──
   // /guanguan 新模式的請求驗證。回傳錯誤字串，合法時回傳 null。未知欄位一律拒收。
   // 契約：
   //   suggest   請求 { mode:'suggest', question, methods:[{ id, name, goodFor:[string] }] }
   //             回應 { items:[{ id, reason }], model }
   //   synthesis 請求 { mode:'synthesis', question, riskFlags:[string], methods:[{ id, castAt, facts }] }（1–4 種、id 不重複）
-  //             facts 依 id：liuyao＝{ method, cast, readings, najia? }；meihua＝見 ggValidateMeihuaFacts
+  //             facts 依 facts.method（須與 id 相同）：liuyao＝{ method, cast, readings, najia? }；meihua＝見 ggValidateMeihuaFacts；
+  //             jiaobei＝見 ggValidateJiaobeiFacts；qian＝見 ggValidateQianFacts
+  //             回應 { reading, model }
+  //   qian      請求 { mode:'qian', question, facts, riskFlags:[string] }（單支籤解讀；facts 同 synthesis 的 qian）
   //             回應 { reading, model }
   function ggValidateSuggest(p) {
-    const METHOD_IDS = ['liuyao', 'meihua'];
+    const METHOD_IDS = ['liuyao', 'meihua', 'jiaobei', 'qian'];
     const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
     const onlyKeys = (o, keys) => Object.keys(o).every((k) => keys.includes(k));
     const isStr = ggIsStr;
@@ -484,7 +488,8 @@ T.suite('ai', async () => {
   }
 
   function ggValidateSynthesis(p) {
-    const METHOD_IDS = ['liuyao', 'meihua'];
+    const METHOD_IDS = ['liuyao', 'meihua', 'jiaobei', 'qian'];
+    const FACTS = { liuyao: ggValidateLiuyaoFacts, meihua: ggValidateMeihuaFacts, jiaobei: ggValidateJiaobeiFacts, qian: ggValidateQianFacts };
     const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
     const onlyKeys = (o, keys) => Object.keys(o).every((k) => keys.includes(k));
     const isStr = ggIsStr;
@@ -501,10 +506,88 @@ T.suite('ai', async () => {
       if (typeof m.id !== 'string' || !METHOD_IDS.includes(m.id) || seen.includes(m.id)) return '方法編號不對。';
       seen.push(m.id);
       if (!isStr(m.castAt, 20, 30) || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/.test(m.castAt)) return '起卦時間不對。';
-      const bad = m.id === 'liuyao' ? ggValidateLiuyaoFacts(m.facts) : ggValidateMeihuaFacts(m.facts);
+      // 依 facts.method 分派，且必須與 id 相同
+      if (!isObj(m.facts) || m.facts.method !== m.id) return '方法資料與編號不一致。';
+      const bad = FACTS[m.facts.method](m.facts);
       if (bad) return bad;
     }
     return null;
+  }
+
+  // 擲筊的 AI 事實（GG.methods.aiFacts 的 jiaobei 分支）；回傳錯誤字串或 null。名稱、faces、meaning 須成組對應。
+  function ggValidateJiaobeiFacts(f) {
+    const RESULTS = {
+      聖筊: { faces: '一平一凸', meaning: '允、同意' },
+      笑筊: { faces: '兩平', meaning: '不明，或請再想清楚' },
+      陰筊: { faces: '兩凸', meaning: '否、不允' }
+    };
+    const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+    const onlyKeys = (o, keys) => Object.keys(o).every((k) => keys.includes(k));
+    if (!isObj(f) || !onlyKeys(f, ['method', 'castBy', 'result', 'faces', 'meaning'])) return '擲筊資料格式不對。';
+    if (f.method !== 'jiaobei') return '擲筊資料的方法不對。';
+    if (f.castBy !== 'online' && f.castBy !== 'physical') return '擲筊方式不對。';
+    if (typeof f.result !== 'string' || !Object.prototype.hasOwnProperty.call(RESULTS, f.result)) return '擲筊結果不對。';
+    if (f.faces !== RESULTS[f.result].faces || f.meaning !== RESULTS[f.result].meaning) return '擲筊結果與意義不一致。';
+    return null;
+  }
+
+  // 籤詩的 AI 事實（GG.methods.aiFacts 的 qian 分支）；回傳錯誤字串或 null。
+  // textSource：canonical＝工具資料檔的詩文快照；user＝使用者自貼原文（ganzhi、wuxingNote、status 為 null，slipId 可為 null）。
+  // 干支只在 canonical 時依籤號公式檢查：天干索引 s＝floor((n−1)÷6)，地支索引＝(s mod 2)＋2×((n−1) mod 6)。
+  function ggValidateQianFacts(f) {
+    const STEMS = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'];
+    const BRANCHES = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
+    const TEXT_STATUS = ['verified', 'disputed', 'pending'];
+    const KEYS = ['method', 'castBy', 'tradition', 'version', 'slipId', 'ganzhi', 'lines', 'wuxingNote', 'allusions',
+      'status', 'textSource', 'drawCount'];
+    const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+    const onlyKeys = (o, keys) => Object.keys(o).every((k) => keys.includes(k));
+    const hasAll = (o, keys) => keys.every((k) => Object.prototype.hasOwnProperty.call(o, k));
+    // 依碼點計字數（前端以碼點截斷自貼原文，罕用字不會被算成兩字）
+    const isText = (v, max) => typeof v === 'string' && v.trim().length >= 1 && Array.from(v).length <= max;
+    const textOrNull = (v, max) => v === null || isText(v, max);
+    const isGanzhi = (v) => typeof v === 'string' && v.length === 2 && STEMS.includes(v[0]) && BRANCHES.includes(v[1])
+      && STEMS.indexOf(v[0]) % 2 === BRANCHES.indexOf(v[1]) % 2;
+    const ganzhiOf = (n) => {
+      const s = Math.floor((n - 1) / 6);
+      return STEMS[s] + BRANCHES[(s % 2) + 2 * ((n - 1) % 6)];
+    };
+    if (!isObj(f) || !onlyKeys(f, KEYS) || !hasAll(f, KEYS)) return '籤詩資料格式不對。';
+    if (f.method !== 'qian') return '籤詩資料的方法不對。';
+    if (f.castBy !== 'online' && f.castBy !== 'temple') return '求籤方式不對。';
+    if (f.textSource !== 'canonical' && f.textSource !== 'user') return '籤詩來源不對。';
+    if (!textOrNull(f.tradition, 20) || !textOrNull(f.version, 40)) return '籤系資料不對。';
+    if (f.slipId !== null && (!Number.isInteger(f.slipId) || f.slipId < 1 || f.slipId > 60)) return '籤號不對。';
+    if (f.ganzhi !== null && !isGanzhi(f.ganzhi)) return '籤的干支不對。';
+    if (!Array.isArray(f.lines) || f.lines.length < 1 || f.lines.length > 8 || !f.lines.every((s) => isText(s, 40))) {
+      return '籤詩詩句應為 1 到 8 行、每行 1 到 40 字。';
+    }
+    if (!textOrNull(f.wuxingNote, 40)) return '籤的五行說明不對。';
+    if (!Array.isArray(f.allusions) || f.allusions.length > 8 || !f.allusions.every((s) => isText(s, 20))) return '籤的典故標題不對。';
+    if (f.status !== null && !TEXT_STATUS.includes(f.status)) return '籤詩查證狀態不對。';
+    // 線上求籤一定用資料檔詩文並有抽籤次數；實體籤沒有抽籤次數
+    if (f.castBy === 'online') {
+      if (f.textSource !== 'canonical' || !Number.isInteger(f.drawCount) || f.drawCount < 1 || f.drawCount > 1000) return '抽籤次數不對。';
+    } else if (f.drawCount !== null) {
+      return '抽籤次數不對。';
+    }
+    if (f.textSource === 'canonical') {
+      if (f.tradition === null || f.slipId === null || f.ganzhi === null) return '籤詩資料缺漏。';
+      if (f.ganzhi !== ganzhiOf(f.slipId)) return '籤號與干支不一致。';
+    }
+    return null;
+  }
+
+  // 單支籤解讀請求 { mode:'qian', question, facts, riskFlags }；回傳錯誤字串或 null。
+  function ggValidateQian(p) {
+    const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+    const onlyKeys = (o, keys) => Object.keys(o).every((k) => keys.includes(k));
+    if (!isObj(p) || !onlyKeys(p, ['mode', 'question', 'facts', 'riskFlags'])) return '請求格式不對。';
+    if (p.mode !== 'qian') return '模式不對。';
+    if (typeof p.question !== 'string' || !p.question.trim() || p.question.trim().length > 300) return '問題請寫 1 到 300 字。';
+    const fl = p.riskFlags;
+    if (!Array.isArray(fl) || fl.length > 20 || !fl.every((s) => ggIsStr(s, 1, 10))) return '風險標記不對。';
+    return ggValidateQianFacts(p.facts);
   }
   // ── 標準版結束 ──
 
@@ -745,5 +828,224 @@ T.suite('ai', async () => {
     bad.forEach((f, i) => { const p = JSON.parse(base); f(p); T.ok(ggValidateSynthesis(p) !== null, '第 ' + i + ' 種應被擋'); });
     T.eq(ggValidateSynthesis(JSON.parse(base)), null);
     T.ok(ggValidateSynthesis(null) !== null && ggValidateSynthesis([]) !== null);
+  });
+
+  // ══ 3b：擲筊與籤（AI 解籤、合參與建議涵蓋新方法）══
+  const jbRec = over => GG.reading.createJiaobei(Object.assign({
+    question: '這週要不要提案？', askedAt: NOW, castAt: NOW, timezone: 'Asia/Taipei', castMethod: 'crypto',
+    toss: { result: 'sheng', pieces: ['flat', 'round'] }, id: 'gg-test', now: NOW
+  }, over || {}));
+  const qianDraws = () => {
+    const p = GG.qian.process(), fr = GG.jiaobei.fromResult;
+    p.draw(() => Uint8Array.from([6]), NOW); p.confirm(fr('xiao'), NOW);
+    p.draw(() => Uint8Array.from([32]), NOW); p.confirm(fr('sheng'), NOW);
+    return p.draws;
+  };
+  const qianRec = (q, question) => GG.reading.createQian({
+    question: question || '換工作的事該怎麼看？', askedAt: NOW, castAt: NOW, timezone: 'Asia/Taipei', id: 'gg-test', now: NOW, qian: q
+  });
+  const qOnline = () => qianRec({ mode: 'online', draws: qianDraws() });
+  const qTemple = n => qianRec({ mode: 'temple', tradition: '60jiazi', slipId: n || 60, matches: true, temple: '某宮' });
+  const qTempleUser = () => qianRec({ mode: 'temple', tradition: '60jiazi', slipId: 5, matches: false, userText: '第一句詩\n第二句詩' });
+  const qOther = t => qianRec({ mode: 'temple', tradition: null, userText: t || '別的籤系一\n別的籤系二' });
+  const qLong = () => qOther('甲'.repeat(45) + '\n' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => '第' + i + '行').join('\n'));
+  const qianCases = () => [['online', qOnline()], ['temple 60', qTemple(60)], ['temple 1', qTemple(1)], ['temple user', qTempleUser()],
+    ['other', qOther()], ['other long', qLong()], ['other 𠀋', qOther('\u{2000B}'.repeat(40))]];
+  const jbCases = () => [['sheng online', jbRec()], ['yin physical', jbRec({ castMethod: 'manual', toss: GG.jiaobei.fromResult('yin') })],
+    ['xiao online', jbRec({ toss: { result: 'xiao', pieces: ['flat', 'flat'] } })]];
+  const clone = x => JSON.parse(JSON.stringify(x));
+
+  await T.check('config：aiQian 預設關閉；aiQianConsent 說明送出問題與籤詩（含自貼原文）、紀錄只在這台裝置；合參同意文補上籤詩與擲筊結果', () => {
+    T.eq(GG.CONFIG.aiQian, false); T.eq(GG.CONFIG.aiNewMethods, false);
+    const t = GG.CONFIG.aiQianConsent;
+    T.ok(typeof t === 'string' && /按下/.test(t) && /問題/.test(t) && /籤詩/.test(t) && /貼/.test(t) && /原文/.test(t) && /這台裝置/.test(t), t);
+    T.ok(!/[,;:?!()]/.test(t), '全形標點');
+    T.ok(GG.CONFIG.aiSynthesisConsent.indexOf('籤詩與擲筊結果') >= 0);
+    T.ok(!/[,;:?!()]/.test(GG.CONFIG.aiSynthesisConsent), '全形標點');
+    T.eq(GG.QIAN_TEXT.synthesisPending, '這一席含擲筊或籤詩，AI 合參待服務更新後開放。');
+  });
+
+  await T.check('buildQianRequest：mode、question、facts 即 aiFacts、riskFlags 依問題重算；各種籤紀錄都通過 ggValidateQian', () => {
+    qianCases().forEach(([name, r]) => {
+      const p = clone(GG.ai.buildQianRequest(r));
+      T.deepEq(Object.keys(p).sort(), ['facts', 'mode', 'question', 'riskFlags'], name);
+      T.eq(p.mode, 'qian'); T.eq(p.question, r.question);
+      T.deepEq(p.facts, clone(GG.methods.aiFacts(r)), name);
+      T.eq(ggValidateQian(p), null, name + '：' + ggValidateQian(p));
+      T.ok(JSON.stringify(p).indexOf('gg-test') < 0 && JSON.stringify(p).indexOf('某宮') < 0, name + ' 不含個資');
+    });
+    const risky = qianRec({ mode: 'temple', tradition: '60jiazi', slipId: 3, matches: true }, '要不要去醫院開刀？');
+    risky.riskFlags = [];
+    T.deepEq(GG.ai.buildQianRequest(risky).riskFlags, ['醫', '開刀']);
+    const longQ = qianRec({ mode: 'temple', tradition: '60jiazi', slipId: 3, matches: true }, '問'.repeat(400));
+    const lp = GG.ai.buildQianRequest(longQ);
+    T.ok(lp.question.length <= 300); T.eq(ggValidateQian(clone(lp)), null);
+    let threw = false;
+    try { GG.ai.buildQianRequest(jbRec()); } catch (e) { threw = true; }
+    T.ok(threw, '非籤紀錄應丟錯');
+  });
+
+  await T.check('ggValidateQianFacts：60 首籤的資料檔快照都合格，干支依籤號公式', () => {
+    const bad = [];
+    for (let n = 1; n <= 60; n += 1) {
+      const p = clone(GG.ai.buildQianRequest(qTemple(n)));
+      const v = ggValidateQian(p);
+      if (v) bad.push(n + ':' + v);
+    }
+    T.eq(bad.length, 0, bad.slice(0, 5).join(' '));
+    const f = clone(GG.ai.buildQianRequest(qTemple(33)).facts);
+    T.eq(f.ganzhi, '己巳'); T.eq(ggValidateQianFacts(f), null);
+  });
+
+  await T.check('ggValidateQian／ggValidateQianFacts 擋下壞請求', () => {
+    const base = JSON.stringify(GG.ai.buildQianRequest(qOnline()));
+    const userBase = JSON.stringify(GG.ai.buildQianRequest(qTempleUser()));
+    const F = p => p.facts;
+    const bad = [
+      p => { p.mode = 'synthesis'; }, p => { delete p.mode; }, p => { p.extra = 1; }, p => { p.question = '  '; },
+      p => { p.question = 'a'.repeat(301); }, p => { p.riskFlags = 'x'; }, p => { p.riskFlags = new Array(21).fill('醫'); },
+      p => { delete p.riskFlags; }, p => { p.riskFlags = ['a'.repeat(11)]; }, p => { p.facts = 'x'; }, p => { delete p.facts; },
+      p => { F(p).extra = 1; }, p => { F(p).method = 'jiaobei'; }, p => { F(p).castBy = 'physical'; }, p => { delete F(p).drawCount; },
+      p => { F(p).lines = []; }, p => { F(p).lines = new Array(9).fill('詩'); }, p => { F(p).lines[0] = 'a'.repeat(41); },
+      p => { F(p).lines[0] = '  '; }, p => { F(p).lines[0] = 5; }, p => { F(p).lines = '詩'; },
+      p => { F(p).textSource = 'web'; }, p => { F(p).tradition = null; }, p => { F(p).slipId = null; },
+      p => { F(p).slipId = 61; }, p => { F(p).slipId = 0; }, p => { F(p).slipId = 1.5; }, p => { F(p).ganzhi = null; },
+      p => { F(p).ganzhi = '甲子'; }, p => { F(p).ganzhi = '甲丑'; }, p => { F(p).status = 'good'; }, p => { F(p).status = '上上'; },
+      p => { F(p).allusions = new Array(9).fill('典故'); }, p => { F(p).allusions = ['a'.repeat(21)]; }, p => { F(p).allusions = [{ title: 'x' }]; },
+      p => { F(p).allusions = 'x'; }, p => { F(p).wuxingNote = 'a'.repeat(41); }, p => { F(p).wuxingNote = 5; },
+      p => { F(p).tradition = 'a'.repeat(21); }, p => { F(p).version = 'a'.repeat(41); }, p => { F(p).drawCount = 0; },
+      p => { F(p).drawCount = null; }, p => { F(p).drawCount = '3'; }
+    ];
+    bad.forEach((f, i) => { const p = JSON.parse(base); f(p); T.ok(ggValidateQian(p) !== null, '第 ' + i + ' 種應被擋'); });
+    T.eq(ggValidateQian(JSON.parse(base)), null);
+    const userBad = [
+      p => { F(p).textSource = 'canonical'; }, p => { F(p).drawCount = 2; }, p => { F(p).ganzhi = '甲'; },
+      p => { F(p).status = 'maybe'; }, p => { F(p).lines = []; }, p => { F(p).extra = 1; }
+    ];
+    userBad.forEach((f, i) => { const p = JSON.parse(userBase); f(p); T.ok(ggValidateQian(p) !== null, '自貼第 ' + i + ' 種應被擋'); });
+    T.eq(ggValidateQian(JSON.parse(userBase)), null);
+    T.ok(ggValidateQian(null) !== null && ggValidateQian([]) !== null && ggValidateQianFacts(null) !== null);
+    T.ok(ggValidateQian(clone(GG.ai.buildRequest(reading))) !== null, '單卦請求不能冒充 qian');
+  });
+
+  await T.check('ggValidateJiaobeiFacts：三種結果合格；名稱、faces、meaning 對不上或有未知鍵就擋', () => {
+    jbCases().forEach(([name, r]) => T.eq(ggValidateJiaobeiFacts(clone(GG.methods.aiFacts(r))), null, name));
+    const base = JSON.stringify(GG.methods.aiFacts(jbRec()));
+    const bad = [
+      f => { f.result = '大吉'; }, f => { f.result = 'sheng'; }, f => { f.meaning = '否、不允'; }, f => { f.faces = '兩平'; },
+      f => { f.extra = 1; }, f => { f.castBy = 'temple'; }, f => { f.method = 'qian'; }, f => { delete f.meaning; }, f => { delete f.castBy; }
+    ];
+    bad.forEach((g, i) => { const f = JSON.parse(base); g(f); T.ok(ggValidateJiaobeiFacts(f) !== null, '第 ' + i + ' 種應被擋'); });
+    T.ok(ggValidateJiaobeiFacts(null) !== null && ggValidateJiaobeiFacts([]) !== null);
+  });
+
+  await T.check('interpretQian：aiQian 關閉、或 aiNewMethods 關閉、或不是籤紀錄，都不送出', async () => {
+    const r = qOnline();
+    let n = 0;
+    const f = () => { n += 1; return resp(200, { reading: 'x', model: 'm' }); };
+    let res = await GG.ai.interpretQian(r, f);
+    T.eq(res.ok, false); T.ok(res.error.length > 0); T.eq(n, 0, '預設關閉');
+    await withFlag('aiQian', true, async () => {
+      res = await GG.ai.interpretQian(r, f);
+      T.eq(res.ok, false); T.eq(n, 0, 'aiNewMethods 關閉時 Worker 還不支援');
+      await withFlag('aiNewMethods', true, async () => {
+        res = await GG.ai.interpretQian(jbRec(), f); T.eq(res.ok, false, '擲筊紀錄');
+        res = await GG.ai.interpretQian(liuyaoRec([7, 7, 7, 7, 7, 7]), f); T.eq(res.ok, false, '六爻紀錄');
+        res = await GG.ai.interpretQian(null, f); T.eq(res.ok, false);
+      });
+    });
+    await withFlag('aiNewMethods', true, async () => {
+      res = await GG.ai.interpretQian(r, f); T.eq(res.ok, false, 'aiQian 關閉');
+    });
+    T.eq(n, 0, '以上都不該送出');
+  });
+
+  await T.check('interpretQian 200：回傳文字與模型，送出的是契約 JSON；HTTP 錯誤照舊對應', async () => {
+    await withFlag('aiQian', true, () => withFlag('aiNewMethods', true, async () => {
+      for (const [name, r] of qianCases()) {
+        let sent = null;
+        const res = await GG.ai.interpretQian(r, (url, init) => { sent = { url, init }; return resp(200, { reading: '【籤詩】\n內容', model: 'claude-x' }); });
+        T.deepEq(res, { ok: true, text: '【籤詩】\n內容', model: 'claude-x' }, name);
+        T.eq(sent.url, GG.CONFIG.aiEndpoint); T.eq(sent.init.method, 'POST');
+        T.eq(ggValidateQian(JSON.parse(sent.init.body)), null, name);
+      }
+      const r = qOnline();
+      T.eq((await GG.ai.interpretQian(r, () => resp(429, {}))).error, '今天的解讀次數已用完');
+      T.eq((await GG.ai.interpretQian(r, () => resp(400, {}))).error, '資料格式不符');
+      T.eq((await GG.ai.interpretQian(r, () => resp(403, {}))).error, '來源不被允許');
+      T.eq((await GG.ai.interpretQian(r, () => resp(502, {}))).error, '服務暫時無法回應');
+      T.eq((await GG.ai.interpretQian(r, () => resp(200, {}))).error, '服務沒有回傳解讀內容');
+      T.eq((await GG.ai.interpretQian(r, () => Promise.reject(new TypeError('x')))).error, '連不上解讀服務');
+    }));
+  });
+
+  await T.check('aiNewMethods 開啟：建議清單含四種方法並通過 ggValidateSuggest；suggest 收下擲筊與籤', async () => {
+    await withFlag('aiNewMethods', true, async () => {
+      const p = clone(GG.ai.buildSuggestRequest('要不要換工作？'));
+      T.deepEq(p.methods.map(m => m.id), ['liuyao', 'meihua', 'jiaobei', 'qian']);
+      T.eq(ggValidateSuggest(p), null);
+      await withFlag('aiSuggest', true, async () => {
+        const res = await GG.ai.suggest('要不要換工作？', () => resp(200, { model: 'm', items: [{ id: 'qian', reason: '看籤詩。' }, { id: 'jiaobei', reason: '問可否。' }] }));
+        T.eq(res.ok, true); T.deepEq(res.items.map(x => x.id), ['qian', 'jiaobei']);
+      });
+    });
+    const five = clone(GG.ai.buildSuggestRequest('x'));
+    five.methods = ['liuyao', 'meihua', 'jiaobei', 'qian', 'tarot'].map(id => ({ id, name: 'a', goodFor: ['a'] }));
+    T.ok(ggValidateSuggest(five) !== null, '清單外 id 仍擋');
+  });
+
+  await T.check('buildSynthesisRequest：含擲筊與籤的席（四種並列、各種籤紀錄）都通過 ggValidateSynthesis', () => {
+    const a = liuyaoRec([9, 7, 7, 7, 7, 7]), b = mkMeihua({ method: 'time' });
+    let n = 0;
+    qianCases().forEach(([qn, q]) => jbCases().forEach(([jn, j]) => {
+      const s = mkSession([{ id: 'liuyao', castOption: 'coins' }, { id: 'meihua', castOption: 'time' },
+        { id: 'jiaobei', castOption: 'online' }, { id: 'qian', castOption: 'online' }]);
+      const p = clone(GG.ai.buildSynthesisRequest(s, [a, b, j, q]));
+      n += 1;
+      T.deepEq(p.methods.map(m => m.id), ['liuyao', 'meihua', 'jiaobei', 'qian']);
+      T.deepEq(p.methods[3].facts, clone(GG.methods.aiFacts(q)));
+      T.eq(ggValidateSynthesis(p), null, qn + '/' + jn + '：' + ggValidateSynthesis(p));
+    }));
+    T.eq(n, 21);
+    const solo = clone(GG.ai.buildSynthesisRequest(mkSession([{ id: 'qian', castOption: 'temple' }]), [qTempleUser()]));
+    T.eq(ggValidateSynthesis(solo), null);
+  });
+
+  await T.check('ggValidateSynthesis：依 facts.method 分派；新方法的 facts 壞掉或與 id 不符都擋', () => {
+    const s = mkSession([{ id: 'jiaobei', castOption: 'online' }, { id: 'qian', castOption: 'online' }]);
+    const base = JSON.stringify(GG.ai.buildSynthesisRequest(s, [jbRec(), qOnline()]));
+    const J = p => p.methods[0].facts, Q = p => p.methods[1].facts;
+    const bad = [
+      p => { p.methods[0].id = 'qian'; }, p => { p.methods[1].id = 'jiaobei'; }, p => { J(p).method = 'qian'; },
+      p => { J(p).result = '大吉'; }, p => { J(p).meaning = '否、不允'; }, p => { J(p).extra = 1; },
+      p => { Q(p).ganzhi = '甲子'; }, p => { Q(p).lines = new Array(9).fill('詩'); }, p => { Q(p).extra = 1; },
+      p => { Q(p).status = '上上'; }, p => { Q(p).method = 'liuyao'; }, p => { p.methods[1].facts = p.methods[0].facts; },
+      p => { p.methods[0].id = 'tarot'; J(p).method = 'tarot'; }
+    ];
+    bad.forEach((f, i) => { const p = JSON.parse(base); f(p); T.ok(ggValidateSynthesis(p) !== null, '第 ' + i + ' 種應被擋'); });
+    T.eq(ggValidateSynthesis(JSON.parse(base)), null);
+  });
+
+  await T.check('synthesize：aiNewMethods 關閉時，席中有擲筊或籤就不送出，回 synthesisPending；開啟後照常送出', async () => {
+    await withFlag('aiSynthesis', true, async () => {
+      const a = liuyaoRec([9, 7, 7, 7, 7, 7]);
+      const s1 = mkSession([{ id: 'liuyao', castOption: 'coins' }, { id: 'jiaobei', castOption: 'online' }]);
+      const s2 = mkSession([{ id: 'qian', castOption: 'online' }]);
+      let n = 0;
+      const f = () => { n += 1; return resp(200, { reading: '合參', model: 'm' }); };
+      let res = await GG.ai.synthesize(s1, [a, jbRec()], f);
+      T.deepEq(res, { ok: false, error: GG.QIAN_TEXT.synthesisPending });
+      res = await GG.ai.synthesize(s2, [qOnline()], f);
+      T.deepEq(res, { ok: false, error: GG.QIAN_TEXT.synthesisPending });
+      T.eq(n, 0, '不該送出');
+      res = await GG.ai.synthesize(mkSession([{ id: 'liuyao', castOption: 'coins' }]), [a], f);
+      T.eq(res.ok, true, '只有六爻照常'); T.eq(n, 1);
+      await withFlag('aiNewMethods', true, async () => {
+        let sent = null;
+        res = await GG.ai.synthesize(s1, [a, jbRec()], (url, init) => { sent = init; return resp(200, { reading: '合參', model: 'm' }); });
+        T.deepEq(res, { ok: true, text: '合參', model: 'm' });
+        T.eq(ggValidateSynthesis(JSON.parse(sent.body)), null);
+      });
+    });
   });
 });

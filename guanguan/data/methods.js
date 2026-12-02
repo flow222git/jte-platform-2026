@@ -61,7 +61,9 @@
       disputed: '詩文有異文，各本寫法不同',
       pending: '詩文只見底本，尚未對校'
     },
-    drawCount: n => '抽了 ' + n + ' 次才得聖筊'
+    drawCount: n => '抽了 ' + n + ' 次才得聖筊',
+    // 席中含擲筊或籤、但 AI 服務尚未支援（CONFIG.aiNewMethods 不為 true）時，AI 合參的說明。
+    synthesisPending: '這一席含擲筊或籤詩，AI 合參待服務更新後開放。'
   };
 
   GG.CAST_ODDS_NOTE = '銅錢與蓍草的機率不同：銅錢法老陰、老陽各 1/8，少陽、少陰各 3/8；大衍筮法傳統的機率則是老陰 1/16、少陽 5/16、少陰 7/16、老陽 3/16。' +
