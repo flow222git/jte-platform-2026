@@ -4,32 +4,66 @@ T.suite('ai', async () => {
     question: question || '我該不該在年底前接下這個合作？', askedAt: '2026-12-01T00:00:00.000Z', castAt: '2026-12-01T00:00:00.000Z',
     timezone: 'Asia/Taipei', castMethod: 'crypto', coins: lines.map(v => COIN[v].slice()), id: 'gg-test'
   });
-  // 照 Worker 端的檢查逐條驗，回傳第一個不合的理由（合格回傳 null）。
-  function violation(p) {
-    const str = (v, min, max) => typeof v === 'string' && v.length >= min && v.length <= max;
-    const hex = h => h && Number.isInteger(h.number) && h.number >= 1 && h.number <= 64 && str(h.name, 1, 20) && str(h.fullName, 1, 20);
-    if (!str(p.question, 1, 300) || !p.question.trim()) return 'question';
-    const c = p.cast;
-    if (!c || !hex(c.primary)) return 'primary';
-    if (!Array.isArray(c.movingLines) || c.movingLines.some(n => !Number.isInteger(n) || n < 1 || n > 6)) return 'movingLines';
-    if (new Set(c.movingLines).size !== c.movingLines.length) return 'movingLines 重複';
-    if ((c.changed === null) !== (c.movingLines.length === 0)) return 'changed';
-    if (c.changed !== null && !hex(c.changed)) return 'changed 格式';
-    if (!/^ZX-[0-6]$/.test(c.ruleId) || +c.ruleId.slice(3) !== c.movingLines.length) return 'ruleId';
-    if (!str(c.ruleText, 1, 200)) return 'ruleText';
-    if (!Array.isArray(p.readings) || p.readings.length < 1 || p.readings.length > 2) return 'readings 數量';
-    if (p.readings.filter(x => x.primary === true).length > 1) return '多個 primary';
-    for (const x of p.readings) {
-      if (!str(x.hexName, 1, 20) || !str(x.label, 1, 20)) return 'hexName/label';
-      if (!(x.role === '貞' || x.role === '悔' || x.role === null)) return 'role';
-      if (typeof x.primary !== 'boolean') return 'primary 型別';
-      if (!str(x.original, 1, 200)) return 'original';
-      if (!str(x.literal, 0, 400)) return 'literal';
-      if (['verified', 'disputed', 'pending'].indexOf(x.textStatus) < 0) return 'textStatus';
+  // ── 以下逐字複製自 ven-i/worker.js（ggIsStr、ggValidHex、ggValidate 與常數）。這是 Worker 的副本，請勿在此修改；
+  //    Worker 改了就整段重貼。標準版驗證區塊直接呼叫這些真函式，不再用手寫替身。──
+  const GG_ROLES = ['貞', '悔'];
+  const GG_TEXT_STATUS = ['verified', 'disputed', 'pending'];
+  function ggIsStr(v, min, max) {
+    return typeof v === 'string' && v.trim().length >= min && v.length <= max;
+  }
+
+  function ggValidHex(h) {
+    return !!h && typeof h === 'object' && !Array.isArray(h)
+      && Number.isInteger(h.number) && h.number >= 1 && h.number <= 64
+      && ggIsStr(h.name, 1, 10) && ggIsStr(h.fullName, 1, 20);
+  }
+
+  // 依契約 §2.2 驗證;回傳錯誤字串,合法時回傳 null
+  function ggValidate(p) {
+    if (!p || typeof p !== 'object' || Array.isArray(p)) return '請求格式不對。';
+    if (typeof p.question !== 'string' || !p.question.trim() || p.question.trim().length > 300) {
+      return '問題請寫 1 到 300 字。';
     }
-    if (!Array.isArray(p.riskFlags) || p.riskFlags.length > 20 || p.riskFlags.some(f => !str(f, 1, 10))) return 'riskFlags';
+    const c = p.cast;
+    if (!c || typeof c !== 'object' || Array.isArray(c)) return '排盤資料缺漏。';
+    if (!ggValidHex(c.primary)) return '本卦資料不對。';
+    if (c.changed !== null && !ggValidHex(c.changed)) return '之卦資料不對。';
+    if (!Array.isArray(c.movingLines) || c.movingLines.length > 6
+      || !c.movingLines.every((n) => Number.isInteger(n) && n >= 1 && n <= 6)
+      || new Set(c.movingLines).size !== c.movingLines.length) {
+      return '動爻資料不對。';
+    }
+    if (typeof c.ruleId !== 'string' || !/^ZX-[0-6]$/.test(c.ruleId)) return '規則編號不對。';
+    if (typeof c.ruleText !== 'string' || c.ruleText.length > 200) return '規則說明不對。';
+    // 跨欄位一致:有動爻才有之卦;規則編號的數字=動爻數
+    if ((c.movingLines.length === 0) !== (c.changed === null)) return '之卦與動爻不一致。';
+    if (Number(c.ruleId.slice(3)) !== c.movingLines.length) return '規則編號與動爻數不一致。';
+    const r = p.readings;
+    if (!Array.isArray(r) || r.length < 1 || r.length > 2) return '經文資料應為 1 到 2 筆。';
+    let primaries = 0;
+    for (const x of r) {
+      if (!x || typeof x !== 'object' || Array.isArray(x)) return '經文資料格式不對。';
+      if (!ggIsStr(x.hexName, 1, 20) || !ggIsStr(x.label, 1, 40)) return '經文標題不對。';
+      if (x.role !== null && !GG_ROLES.includes(x.role)) return '經文角色不對。';
+      if (typeof x.primary !== 'boolean') return '經文主讀標記不對。';
+      if (x.primary) primaries += 1;
+      if (!ggIsStr(x.original, 1, 200) || typeof x.literal !== 'string' || x.literal.length > 400) {
+        return '經文長度不對。';
+      }
+      if (!GG_TEXT_STATUS.includes(x.textStatus)) return '經文查證狀態不對。';
+    }
+    if (primaries > 1) return '主讀最多一筆。';
+    const f = p.riskFlags;
+    if (!Array.isArray(f) || f.length > 20 || !f.every((s) => ggIsStr(s, 1, 10))) return '風險標記不對。';
+    // 選填:納甲排盤事實(子專案 2a);有送就嚴格驗證
+    if (p.najia !== undefined) {
+      const nj = ggValidateNajia(p.najia, c.movingLines);
+      if (nj) return nj;
+    }
     return null;
   }
+  // ── Worker 副本結束 ──
+  const violation = ggValidate;
 
   // ── 以下 ggValidateNajia 逐字複製自 ven-i/worker.js（feat/guanguan-worker-najia），兩邊要一起改 ──
   // 驗證選填的 najia 排盤事實(契約見 docs/superpowers/specs/2026-12-01-guanguan-najia-2a-design.md §6);
@@ -135,7 +169,11 @@ T.suite('ai', async () => {
   const withNajiaFlag = (on, fn) => {
     const prev = GG.CONFIG.aiSendNajia;
     GG.CONFIG.aiSendNajia = on;
-    try { return fn(); } finally { GG.CONFIG.aiSendNajia = prev; }
+    let out;
+    try { out = fn(); } catch (e) { GG.CONFIG.aiSendNajia = prev; throw e; }
+    if (out && typeof out.then === 'function') return out.finally(() => { GG.CONFIG.aiSendNajia = prev; });
+    GG.CONFIG.aiSendNajia = prev;
+    return out;
   };
   const NAJIA_DATES = [
     ['2026-12-01T00:00:00.000Z', 'Asia/Taipei', '23'],
@@ -332,9 +370,7 @@ T.suite('ai', async () => {
 
   // ══ 3a 新模式（suggest／synthesis）══
   // 以下 ggValidateSuggest／ggValidateSynthesis 是 Task 9 要「逐字貼進 ven-i/worker.js」的標準版本。
-  // 依賴（Worker 內已有同名函式）：ggValidate（單卦請求驗證）、ggValidateNajia。
-  // 此測試檔以下面的別名 ggValidate = violation 代替（兩者契約相同：合格回 null，否則回字串）。
-  const ggValidate = violation;
+  // 依賴（Worker 內已有同名函式，上方為其逐字副本）：ggIsStr、ggValidHex、ggValidate（單卦請求驗證）、ggValidateNajia。
   // ── 標準版開始（Task 9 逐字複製）──
   // /guanguan 新模式的請求驗證。回傳錯誤字串，合法時回傳 null。未知欄位一律拒收。
   // 契約：
@@ -347,7 +383,7 @@ T.suite('ai', async () => {
     const METHOD_IDS = ['liuyao', 'meihua'];
     const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
     const onlyKeys = (o, keys) => Object.keys(o).every((k) => keys.includes(k));
-    const isStr = (v, min, max) => typeof v === 'string' && v.length >= min && v.length <= max;
+    const isStr = ggIsStr;
     if (!isObj(p) || !onlyKeys(p, ['mode', 'question', 'methods'])) return '請求格式不對。';
     if (p.mode !== 'suggest') return '模式不對。';
     if (!isStr(p.question, 1, 300) || !p.question.trim()) return '問題請寫 1 到 300 字。';
@@ -372,9 +408,19 @@ T.suite('ai', async () => {
     const TEXT_STATUS = ['verified', 'disputed', 'pending'];
     const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
     const onlyKeys = (o, keys) => Object.keys(o).every((k) => keys.includes(k));
-    const isStr = (v, min, max) => typeof v === 'string' && v.length >= min && v.length <= max;
-    const hexOk = (h) => isObj(h) && onlyKeys(h, ['number', 'name', 'fullName']) && Number.isInteger(h.number)
-      && h.number >= 1 && h.number <= 64 && isStr(h.name, 1, 20) && isStr(h.fullName, 1, 20);
+    const isStr = ggIsStr;
+    // 生剋由五行算出：生＝木火土金水依序相生；克＝隔一位相克
+    const ORDER = ['木', '火', '土', '金', '水'];
+    const generates = (a, b) => ORDER[(ORDER.indexOf(a) + 1) % 5] === b;
+    const overcomes = (a, b) => ORDER[(ORDER.indexOf(a) + 2) % 5] === b;
+    const relationOf = (ti, yong) => {
+      if (ti === yong) return '比和';
+      if (generates(yong, ti)) return '用生體';
+      if (generates(ti, yong)) return '體生用';
+      if (overcomes(ti, yong)) return '體克用';
+      return '用克體';
+    };
+    const hexOk = (h) => isObj(h) && onlyKeys(h, ['number', 'name', 'fullName']) && ggValidHex(h);
     const sideOk = (s) => isObj(s) && onlyKeys(s, ['trigram', 'element']) && typeof s.trigram === 'string'
       && TRIGRAMS.includes(s.trigram) && s.element === TRIGRAM_ELEMENT[s.trigram];
     if (!isObj(f) || !onlyKeys(f, ['method', 'castBy', 'primary', 'mutual', 'changed', 'movingLine', 'ti', 'yong',
@@ -385,6 +431,7 @@ T.suite('ai', async () => {
     if (!Number.isInteger(f.movingLine) || f.movingLine < 1 || f.movingLine > 6) return '梅花動爻不對。';
     if (!sideOk(f.ti) || !sideOk(f.yong)) return '梅花體用資料不對。';
     if (typeof f.relation !== 'string' || !RELATIONS.includes(f.relation)) return '梅花體用關係不對。';
+    if (f.relation !== relationOf(f.ti.element, f.yong.element)) return '梅花體用關係與五行不一致。';
     if (!Array.isArray(f.readings) || f.readings.length !== 2) return '梅花經文資料應為 2 筆。';
     let primaries = 0;
     for (const x of f.readings) {
@@ -410,6 +457,7 @@ T.suite('ai', async () => {
   // 六爻的 AI 事實：沿用單卦請求的檢查（cast、readings），najia 另驗。
   function ggValidateLiuyaoFacts(f) {
     const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+    const onlyKeys = (o, keys) => Object.keys(o).every((k) => keys.includes(k));
     if (!isObj(f) || !Object.keys(f).every((k) => ['method', 'cast', 'readings', 'najia'].includes(k))) {
       return '六爻資料格式不對。';
     }
@@ -420,6 +468,11 @@ T.suite('ai', async () => {
     if (!Array.isArray(f.readings) || !f.readings.every((x) => isObj(x)
       && Object.keys(x).every((k) => ['hexName', 'label', 'role', 'primary', 'original', 'literal', 'textStatus'].includes(k)))) {
       return '經文資料有不認得的欄位。';
+    }
+    const hexKeys = (h) => onlyKeys(h, ['number', 'name', 'fullName']);
+    if (!isObj(f.cast.primary) || !hexKeys(f.cast.primary)
+      || (f.cast.changed !== null && (!isObj(f.cast.changed) || !hexKeys(f.cast.changed)))) {
+      return '排盤的卦資料有不認得的欄位。';
     }
     const single = ggValidate({ question: 'x', cast: f.cast, readings: f.readings, riskFlags: [] });
     if (single) return single;
@@ -434,7 +487,7 @@ T.suite('ai', async () => {
     const METHOD_IDS = ['liuyao', 'meihua'];
     const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
     const onlyKeys = (o, keys) => Object.keys(o).every((k) => keys.includes(k));
-    const isStr = (v, min, max) => typeof v === 'string' && v.length >= min && v.length <= max;
+    const isStr = ggIsStr;
     if (!isObj(p) || !onlyKeys(p, ['mode', 'question', 'riskFlags', 'methods'])) return '請求格式不對。';
     if (p.mode !== 'synthesis') return '模式不對。';
     if (!isStr(p.question, 1, 300) || !p.question.trim()) return '問題請寫 1 到 300 字。';
@@ -618,6 +671,30 @@ T.suite('ai', async () => {
       T.eq((await GG.ai.synthesize(s, [a, b], () => resp(403, {}))).error, '來源不被允許');
     });
   });
+  await T.check('synthesize：najia 被 400 擋下時拿掉 najia 重送一次，結果帶 chartDropped', async () => {
+    await withFlag('aiSynthesis', true, async () => {
+      const a = liuyaoRec([9, 7, 7, 7, 7, 7]), b = mkMeihua({ method: 'numbers', numbers: [2, 3] });
+      const s = mkSession([{ id: 'liuyao', castOption: 'coins' }, { id: 'meihua', castOption: 'numbers' }]);
+      await withNajiaFlag(true, async () => {
+        const bodies = [];
+        const res = await GG.ai.synthesize(s, [a, b], (url, init) => {
+          const p = JSON.parse(init.body); bodies.push(p);
+          return 'najia' in p.methods[0].facts ? resp(400, {}) : resp(200, { reading: '無排盤解讀', model: 'm' });
+        });
+        T.eq(bodies.length, 2); T.ok('najia' in bodies[0].methods[0].facts); T.ok(!('najia' in bodies[1].methods[0].facts));
+        T.eq(ggValidateSynthesis(bodies[1]), null);
+        T.deepEq(res, { ok: true, text: '無排盤解讀', model: 'm', chartDropped: true });
+        const bodies2 = [];
+        const res2 = await GG.ai.synthesize(s, [a, b], (u, init) => { bodies2.push(JSON.parse(init.body)); return resp(400, {}); });
+        T.eq(bodies2.length, 2, '只重送一次'); T.eq(res2.ok, false); T.eq(res2.chartDropped, true);
+        const res3 = await GG.ai.synthesize(s, [a, b], () => resp(429, {}));
+        T.eq(res3.chartDropped, undefined, '非 400 不重送');
+      });
+      let n = 0;
+      await withNajiaFlag(false, async () => { await GG.ai.synthesize(s, [a, b], () => { n += 1; return resp(400, {}); }); });
+      T.eq(n, 1, '沒有 najia 就不重送');
+    });
+  });
   await T.check('單卦 interpret 請求不帶 mode，仍通過原驗證，且不能冒充新模式', () => {
     const p = JSON.parse(JSON.stringify(GG.ai.buildRequest(reading)));
     T.ok(!('mode' in p)); T.eq(violation(p), null);
@@ -635,13 +712,16 @@ T.suite('ai', async () => {
       p => { p.methods[0].id = 'tarot'; }, p => { p.methods[0].extra = 1; }, p => { p.methods[0].castAt = '昨天'; },
       p => { p.methods[0].castAt = '2026-12-01'; }, p => { delete p.methods[0].facts; }, p => { p.methods[0].facts = 'x'; },
       p => { p.methods[0].id = 'meihua'; },
-      p => { L(p).extra = 1; }, p => { L(p).method = 'meihua'; }, p => { L(p).cast.extra = 1; }, p => { L(p).cast.ruleId = 'ZX-5'; },
+      p => { L(p).extra = 1; }, p => { L(p).method = 'meihua'; }, p => { L(p).cast.extra = 1; }, p => { L(p).cast.primary.extra = 1; }, p => { L(p).cast.changed.extra = 'x'; },
+      p => { L(p).cast.primary.name = 'a'.repeat(11); }, p => { L(p).cast.primary = 'x'; }, p => { L(p).cast.ruleId = 'ZX-5'; },
       p => { L(p).cast.movingLines = [1, 1]; }, p => { L(p).readings = []; }, p => { L(p).readings[0].extra = 1; },
       p => { L(p).readings[0].textStatus = 'ok'; }, p => { L(p).najia.pillars.year = '甲丑'; }, p => { L(p).najia.extra = 1; },
       p => { M(p).extra = 1; }, p => { M(p).method = 'liuyao'; }, p => { M(p).castBy = 'dice'; }, p => { M(p).primary.number = 65; },
       p => { M(p).mutual.extra = 1; }, p => { delete M(p).changed; }, p => { M(p).movingLine = 7; }, p => { M(p).movingLine = 1.5; },
       p => { M(p).ti.trigram = '巽'; }, p => { M(p).ti.trigram = '龍'; M(p).ti.element = '金'; }, p => { M(p).yong.element = '木水'; },
       p => { M(p).ti.extra = 1; }, p => { M(p).relation = 'yong-ke-ti'; }, p => { M(p).relation = '大吉'; },
+      p => { M(p).relation = M(p).relation === '比和' ? '體克用' : '比和'; },
+      p => { M(p).primary.name = 'a'.repeat(11); },
       p => { M(p).readings.pop(); }, p => { M(p).readings[0].role = '貞'; }, p => { M(p).readings.forEach(x => { x.primary = false; }); },
       p => { M(p).readings.forEach(x => { x.primary = true; }); }, p => { M(p).readings[0].original = ''; },
       p => { M(p).readings[1].literal = 'a'.repeat(401); }, p => { M(p).readings[0].extra = 1; },

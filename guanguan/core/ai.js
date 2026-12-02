@@ -139,7 +139,7 @@
   //           回應 { reading, model }（與單卦解讀相同）
   // 兩者都由 CONFIG 旗標控制，Worker 部署前預設不送；單卦 interpret 請求不帶 mode。
   const REASON_MAX = 120;
-  const SUGGEST_MSG = { disabled: '這項 AI 功能尚未開放', question: '請先寫下要問的事', notDone: '這一席還沒占完，占完才能合參', mismatch: '紀錄與本席的計畫不符' };
+  const NEW_MODE_MSG = { disabled: '這項 AI 功能尚未開放', question: '請先寫下要問的事', notDone: '這一席還沒占完，占完才能合參', mismatch: '紀錄與本席的計畫不符' };
 
   function buildSuggestRequest(question) {
     return {
@@ -152,18 +152,20 @@
   }
 
   // 席與紀錄依計畫順序一一對應；方法不符或席未完成就丟錯，由 synthesize 轉成 ok:false。
+  // 失敗時丟出帶 code 的錯誤：'notDone'（席未占完）、'mismatch'（紀錄與計畫不符）。
+  const planError = code => Object.assign(new Error(NEW_MODE_MSG[code]), { code });
   function buildSynthesisRequest(session, records) {
     const q = String(session && session.question || '').trim();
     const recs = Array.isArray(records) ? records : [];
-    if (!session || session.status !== 'complete') throw new Error(SUGGEST_MSG.notDone);
-    if (!q || recs.length < 1 || recs.length !== session.plannedMethods.length) throw new Error(SUGGEST_MSG.mismatch);
+    if (!session || session.status !== 'complete') throw planError('notDone');
+    if (!q || recs.length < 1 || recs.length !== session.plannedMethods.length) throw planError('mismatch');
     return {
       mode: 'synthesis',
       question: clip(q, LIMIT.question),
       riskFlags: GG.risk.flags(q).slice(0, LIMIT.flags).map(x => clip(x, LIMIT.flag)),
       methods: recs.map((r, i) => {
         const id = GG.methods.methodOf(r);
-        if (id !== session.plannedMethods[i].id) throw new Error(SUGGEST_MSG.mismatch);
+        if (id !== session.plannedMethods[i].id) throw planError('mismatch');
         return { id, castAt: r.castAt, facts: GG.methods.aiFacts(r) };
       })
     };
@@ -173,9 +175,9 @@
 
   // → Promise<{ok:true, items:[{id, reason}], model} | {ok:false, error}>；不丟錯。清單外 id、重複 id 丟棄。
   async function suggest(question, fetchImpl, opts) {
-    if (!GG.CONFIG || GG.CONFIG.aiSuggest !== true) return { ok: false, error: SUGGEST_MSG.disabled };
+    if (!GG.CONFIG || GG.CONFIG.aiSuggest !== true) return { ok: false, error: NEW_MODE_MSG.disabled };
     const req = buildSuggestRequest(question);
-    if (!req.question) return { ok: false, error: SUGGEST_MSG.question };
+    if (!req.question) return { ok: false, error: NEW_MODE_MSG.question };
     const f = resolveFetch(fetchImpl);
     if (!f) return { ok: false, error: MSG.network };
     const o = Object.assign({ timeoutMs: TIMEOUT_MS, endpoint: GG.CONFIG.aiEndpoint }, opts);
@@ -194,13 +196,19 @@
 
   // → Promise<{ok:true, text, model} | {ok:false, error}>；只在席 complete、紀錄與計畫相符時送出。
   async function synthesize(session, records, fetchImpl, opts) {
-    if (!GG.CONFIG || GG.CONFIG.aiSynthesis !== true) return { ok: false, error: SUGGEST_MSG.disabled };
-    let body;
-    try { body = JSON.stringify(buildSynthesisRequest(session, records)); }
-    catch (e) { return { ok: false, error: e && /占完|不符/.test(e.message) ? e.message : MSG[400] }; }
+    if (!GG.CONFIG || GG.CONFIG.aiSynthesis !== true) return { ok: false, error: NEW_MODE_MSG.disabled };
+    let req, body;
+    try { req = buildSynthesisRequest(session, records); body = JSON.stringify(req); }
+    catch (e) { return { ok: false, error: e && NEW_MODE_MSG[e.code] ? NEW_MODE_MSG[e.code] : MSG[400] }; }
     const f = resolveFetch(fetchImpl);
     if (!f) return { ok: false, error: MSG.network };
-    return send(f, Object.assign({ timeoutMs: TIMEOUT_MS, endpoint: GG.CONFIG.aiEndpoint }, opts), body);
+    const o = Object.assign({ timeoutMs: TIMEOUT_MS, endpoint: GG.CONFIG.aiEndpoint }, opts);
+    const first = await send(f, o, body);
+    // 與單卦 interpret 相同：帶了 najia 被 400 擋下，就拿掉所有六爻的 najia 重送一次，結果標 chartDropped。
+    const liuyao = req.methods.filter(m => m.id === 'liuyao' && m.facts && m.facts.najia);
+    if (first.ok || first.status !== 400 || !liuyao.length) return first;
+    liuyao.forEach(m => { delete m.facts.najia; });
+    return Object.assign(await send(f, o, JSON.stringify(req)), { chartDropped: true });
   }
 
   // pick(data)：把 200 的回應轉成成功結果，回 null 表示內容不可用；省略時為單卦解讀的 {reading, model}。
