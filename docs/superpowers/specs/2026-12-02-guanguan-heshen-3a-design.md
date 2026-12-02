@@ -87,7 +87,7 @@ canonical 資料檔 `guanguan/data/methods.js`，每種方法一筆：
 - 程式以 crypto 亂數決定分堆點，**照實模擬**分二、掛一、揲四、歸奇的三變，畫面顯示每一變後剩下的策數，最後得 6、7、8、9。
 - 機率由模擬自然產生，不直接套表；測試以大量模擬驗證分布接近傳統值（老陰 1/16、少陽 5/16、少陰 7/16、老陽 3/16）。
 - 旁附說明：銅錢與蓍草的變爻機率不同（銅錢老陰、老陽各 1/8）。
-- 紀錄記下 `castMethod: 'coins' | 'yarrow'` 與每爻的三變過程。
+- 紀錄記下 `castTool: 'coins' | 'yarrow'`（既有 `castMethod` 仍表示 crypto 或 manual，不改義）與每爻的三變過程。
 - 判讀、排盤、AI 與現有六爻完全相同。
 
 ## 8. 合參總結（Q4、Q10）
@@ -110,7 +110,7 @@ canonical 資料檔 `guanguan/data/methods.js`，每種方法一筆：
 
 - 每一占仍是獨立的 `Reading` 紀錄（`guanguan_readings_v1`，append-only），新增：
   - `method: 'liuyao' | 'meihua'`（舊紀錄缺此欄位時視為 `liuyao`）
-  - `castMethod`（六爻）、`meihua`（梅花排盤快照與 `ruleTrace`）
+  - `castTool`（六爻，舊紀錄缺此欄位視為 `coins`）、`yarrow`（三變過程）、`meihua`（梅花排盤快照與 `ruleTrace`）
   - `sessionId?`
 - 新增「席」紀錄 `guanguan_sessions_v1`：
   - `id, createdAt, timezone, question, plannedMethods: [ids], suggestion?: { by: 'ai' | 'none', items }, readingIds: [], status: 'open' | 'complete', synthesis?: [ append-only AI 合參 ]`
