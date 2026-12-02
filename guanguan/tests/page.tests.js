@@ -1,7 +1,7 @@
 // 首頁 index.html 的發版檢查：本機 script 與樣式表都要帶同一個 ?v= 版本號，避免瀏覽器快取到新舊混搭的檔案。
 // 注意：這個測試檔用的是真實同源 localStorage（會建立並清掉測試資料），請在乾淨的瀏覽器設定檔（無個人資料）下執行。
 T.suite('page', async () => {
-  const VERSION = '3d14';
+  const VERSION = '3d15';
   const localRefs = async () => {
     const html = await (await fetch('../index.html', { cache: 'no-store' })).text();
     const refs = [];
@@ -1967,6 +1967,10 @@ T.suite('page', async () => {
       (await waitFor(f, '#sshare')).click();
       const img = await shareImg(f);
       T.eq(img.naturalWidth, 1080, '合參圖卡寬');
+      const imgs = [...f.contentDocument.querySelectorAll('#share-imgs .share-img')];
+      T.eq(imgs.length, 2, '合參分成總覽一張＋梅花一張');
+      T.ok(!q(f, '#share-count').hidden, '多張時說明張數');
+      noHScroll(f, '合參多張預覽');
       T.eq(calls, 0, '產圖過程不該送出網路請求');
     } finally {
       W.fetch = origFetch;

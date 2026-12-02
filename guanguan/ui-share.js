@@ -44,13 +44,15 @@
     };
     const rule = () => blocks.push({ t: 'rule', h: 44 });
     const S = GG.SHARE_TEXT;
-    text(d.methodName + (d.date ? '・' + d.date : ''), 30, 500, SANS, C.accent, 1, 10);
+    // 頁首：合參的方法圖卡前面加「多法合參・」；頁碼畫在右上（draw）。
+    text((d.sessionOf ? d.sessionOf + '・' : '') + d.methodName + (d.date ? '・' + d.date : ''), 30, 500, SANS, C.accent, 1, 10);
     rule();
     text(d.questionShown ? S.questionPrefix + d.question : d.question, 34, 500, SERIF, d.questionShown ? C.soft : C.faint, 2, 0);
     rule();
     if (d.title) text(d.title + (d.tag ? '（' + d.tag + '）' : ''), 60, 700, SERIF, C.ink, 2, 4);
     if (d.subtitle) text(d.subtitle, 32, 400, SANS, C.soft, 1, 4);
-    if (lim.hexes && d.hexes && d.hexes.length) blocks.push({ t: 'hexes', hexes: d.hexes, h: 252 });
+    // hexes：true 為一般大小，'small' 為縮小卦畫（合參方法圖卡的 AI 段落較長時用）。
+    if (lim.hexes && d.hexes && d.hexes.length) blocks.push({ t: 'hexes', hexes: d.hexes, small: lim.hexes === 'small', h: lim.hexes === 'small' ? 186 : 252 });
     else if (d.title) blocks.push({ t: 'gap', h: 18 });
     if (d.aiParts) {
       // 合參三段版：各方法結果縮成一兩行小字（放不下就省略），AI 區分綜合結論、各方法、結論建議。
@@ -63,6 +65,12 @@
         d.aiParts.forEach((p, i) => text(p.text, 32, 500, SERIF, C.ink, i === 0 ? lim.parts[0] : i === last ? lim.parts[2] : lim.parts[1], 12, p.label, col));
       }
     } else (d.plain || []).forEach(p => text(p.text, 36, 500, SERIF, C.ink, lim.plain, 14, p.label));
+    if (d.aiText && lim.syn) {
+      // 合參的方法圖卡：合參 AI 對這個方法的完整段落。
+      rule();
+      text(d.aiTitle || S.aiLabel, 26, 500, SANS, C.accent, 1, 0);
+      text(d.aiText, 32, 500, SERIF, C.ink, lim.syn, 0);
+    }
     if (!d.aiParts && d.aiKey && lim.ai) {
       rule();
       text(S.aiLabel, 26, 500, SANS, C.accent, 1, 0);
@@ -70,9 +78,12 @@
     }
     return { blocks, h: blocks.reduce((a, b) => a + b.h, 0) };
   }
+  // syn：合參方法圖卡的 AI 段落行數上限。
   const LIMITS = [
-    { plain: 3, ai: 5, hexes: true }, { plain: 2, ai: 4, hexes: true }, { plain: 2, ai: 3, hexes: false },
-    { plain: 1, ai: 3, hexes: false }, { plain: 1, ai: 2, hexes: false }, { plain: 1, ai: 0, hexes: false }
+    { plain: 3, ai: 5, syn: 9, hexes: true }, { plain: 2, ai: 4, syn: 7, hexes: true }, { plain: 3, ai: 5, syn: 9, hexes: 'small' },
+    { plain: 2, ai: 4, syn: 7, hexes: 'small' }, { plain: 2, ai: 4, syn: 9, hexes: false },
+    { plain: 2, ai: 3, syn: 7, hexes: false }, { plain: 1, ai: 3, syn: 6, hexes: false }, { plain: 1, ai: 2, syn: 4, hexes: false },
+    { plain: 1, ai: 0, syn: 3, hexes: false }
   ];
   // 合參三段版的限制：parts 為［綜合結論、每種方法、結論建議］的行數上限；rows 為要不要列各方法結果。
   const PART_LIMITS = [
@@ -80,8 +91,8 @@
     { rows: false, parts: [2, 2, 2] }, { rows: false, parts: [2, 1, 2] }, { rows: false, parts: [1, 1, 1] }, { rows: false, parts: null }
   ];
 
-  function drawHexes(ctx, hexes, y) {
-    const bw = 170, bh = 16, gap = 13, colGap = 120;
+  function drawHexes(ctx, hexes, y, small) {
+    const bw = small ? 130 : 170, bh = small ? 12 : 16, gap = small ? 9 : 13, colGap = small ? 100 : 120;
     const total = hexes.length * bw + (hexes.length - 1) * colGap;
     let x = (W - total) / 2;
     hexes.forEach(hx => {
@@ -92,7 +103,7 @@
         else { ctx.fillRect(x, yy, bw * 0.42, bh); ctx.fillRect(x + bw * 0.58, yy, bw * 0.42, bh); }
       }
       ctx.fillStyle = C.soft; ctx.font = font(26, 400, SANS); ctx.textAlign = 'center';
-      ctx.fillText(hx.cap, x + bw / 2, y + 6 * (bh + gap) + 34);
+      ctx.fillText(hx.cap, x + bw / 2, y + 6 * (bh + gap) + (small ? 30 : 34));
       ctx.textAlign = 'left';
       x += bw + colGap;
     });
@@ -113,7 +124,7 @@
     let y = M;
     L.blocks.forEach(b => {
       if (b.t === 'rule') { ctx.fillStyle = C.line; ctx.fillRect(M, y + 20, W - 2 * M, 2); }
-      else if (b.t === 'hexes') drawHexes(ctx, b.hexes, y + 16);
+      else if (b.t === 'hexes') drawHexes(ctx, b.hexes, y + 16, b.small);
       else if (b.t === 'text') {
         if (b.label) { ctx.font = font(26, 500, SANS); ctx.fillStyle = C.accent; ctx.fillText(b.label, M, y + b.size - 3); }
         ctx.font = font(b.size, b.w, b.fam); ctx.fillStyle = b.color;
@@ -121,6 +132,7 @@
       }
       y += b.h;
     });
+    if (d.page) { ctx.font = font(26, 400, SANS); ctx.fillStyle = C.faint; ctx.textAlign = 'right'; ctx.fillText(d.page, W - M, M + 27); ctx.textAlign = 'left'; }
     // 頁尾：細線、logo、標語、網址。
     ctx.fillStyle = C.line; ctx.fillRect(M, footTop, W - 2 * M, 2);
     let tx = M;
@@ -141,7 +153,7 @@
   });
   // 等字型：頁面 CSS 已載入思源宋體與黑體，這裡確保圖卡用到的字重可用；最多等 2.5 秒，逾時就用系統字型。
   // 網頁字型依字元分段載入，所以要用圖卡上實際的字去載。
-  const textOf = d => [d.methodName, d.date, d.question, d.title, d.subtitle, d.tag, d.aiKey, GG.SHARE_TEXT.aiLabel, GG.SHARE_TEXT.questionPrefix,
+  const textOf = d => [d.sessionOf, d.page, d.aiTitle, d.aiText, d.methodName, d.date, d.question, d.title, d.subtitle, d.tag, d.aiKey, GG.SHARE_TEXT.aiLabel, GG.SHARE_TEXT.questionPrefix,
     d.footer && d.footer.motto, d.footer && d.footer.url].concat((d.plain || []).map(p => p.label + '：' + p.text + '、'), (d.hexes || []).map(h => h.cap),
     (d.aiParts || []).map(p => p.label + p.text)).filter(Boolean).join('');
   function fontsReady(d) {
@@ -152,11 +164,13 @@
   }
   const toBlob = canvas => new Promise(res => { try { canvas.toBlob(b => res(b), 'image/png'); } catch (e) { res(null); } });
 
-  // 預覽面板：box 為放面板的容器；getData(showQuestion) 回圖卡內容；name 為下載檔名。再按一次按鈕會收起。
+  // 預覽面板：box 為放面板的容器；getData(showQuestion) 回一張圖卡內容或一組（合參多張）；
+  // name 為下載檔名，或 (i, n) => 檔名。分享時一次帶出全部圖；下載時逐張存。再按一次按鈕會收起。
   function open(box, getData, name) {
     const S = GG.SHARE_TEXT;
     if (box.firstChild) { close(box); return; }
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+    const nameOf = (i, n) => (typeof name === 'function' ? name(i, n) : name);
     const panel = el('section', 'share-panel'); panel.id = 'share-panel';
     panel.setAttribute('aria-labelledby', 'share-h');
     panel.appendChild(el('h3', null, S.title)).id = 'share-h';
@@ -165,8 +179,10 @@
     const cb = el('input'); cb.type = 'checkbox'; cb.id = 'share-q';
     lab.appendChild(cb); lab.appendChild(document.createTextNode(S.showQuestion));
     panel.appendChild(lab);
-    const img = el('img', 'share-img'); img.id = 'share-img'; img.alt = S.previewAlt; img.width = W; img.height = H;
-    panel.appendChild(img);
+    const strip = el('div', 'share-imgs'); strip.id = 'share-imgs';
+    panel.appendChild(strip);
+    const count = el('p', 'fine share-count'); count.id = 'share-count'; count.hidden = true;
+    panel.appendChild(count);
     const msg = el('p', 'notice warn'); msg.id = 'share-msg'; msg.hidden = true; msg.setAttribute('role', 'status');
     panel.appendChild(msg);
     const actions = el('div', 'actions');
@@ -176,41 +192,58 @@
     actions.appendChild(go); actions.appendChild(dl); actions.appendChild(cl);
     panel.appendChild(actions);
     box.appendChild(panel);
-    const canvas = document.createElement('canvas');
-    let blob = null, url = '', seq = 0;
+    let blobs = [], urls = [], seq = 0;
     const say = t => { msg.textContent = t; msg.hidden = !t; };
+    const release = () => { urls.forEach(u => URL.revokeObjectURL(u)); urls = []; };
+    const filesOf = () => blobs.map((b, i) => new File([b], nameOf(i, blobs.length), { type: 'image/png' }));
     async function redraw() {
       const my = ++seq;
       dl.disabled = true; go.hidden = true; say('');
-      const data = getData(cb.checked);
-      const [logo] = await Promise.all([loadLogo(), fontsReady(data)]);
+      const raw = getData(cb.checked);
+      const list = Array.isArray(raw) ? raw : [raw];
+      const [logo] = await Promise.all([loadLogo(), Promise.all(list.map(fontsReady))]);
       if (my !== seq || !panel.isConnected) return;
-      draw(canvas, data, logo);
-      const b = await toBlob(canvas);
-      if (my !== seq || !panel.isConnected) return;
-      if (!b) { say(S.drawFailed); return; }
-      blob = b;
-      if (url) URL.revokeObjectURL(url);
-      url = URL.createObjectURL(b);
-      img.src = url;
+      const out = [];
+      for (const d of list) {
+        const canvas = document.createElement('canvas');
+        draw(canvas, d, logo);
+        const b = await toBlob(canvas);
+        if (my !== seq || !panel.isConnected) return;
+        if (!b) { say(S.drawFailed); return; }
+        out.push(b);
+      }
+      release();
+      blobs = out;
+      urls = out.map(b => URL.createObjectURL(b));
+      // 重畫時沿用原本的 img（張數變了才增刪），預覽不會跳動。
+      while (strip.children.length > urls.length) strip.lastChild.remove();
+      urls.forEach((u, i) => {
+        let img = strip.children[i];
+        if (!img) { img = el('img', 'share-img'); img.width = W; img.height = H; strip.appendChild(img); }
+        if (i === 0) img.id = 'share-img';
+        img.alt = urls.length > 1 ? S.previewAltN(i + 1, urls.length) : S.previewAlt;
+        img.src = u;
+      });
+      strip.classList.toggle('many', urls.length > 1);
+      count.hidden = urls.length < 2;
+      count.textContent = urls.length > 1 ? S.countNote(urls.length) : '';
       dl.disabled = false;
-      const file = fileOf();
-      go.hidden = !(navigator.canShare && navigator.share && navigator.canShare({ files: [file] }));
+      go.hidden = !(navigator.canShare && navigator.share && navigator.canShare({ files: filesOf() }));
     }
-    const fileOf = () => new File([blob], name, { type: 'image/png' });
     cb.onchange = redraw;
     dl.onclick = () => {
-      if (!url) return;
-      const a = el('a'); a.href = url; a.download = name; a.style.display = 'none';
-      document.body.appendChild(a); a.click(); a.remove();
+      urls.forEach((u, i) => {
+        const a = el('a'); a.href = u; a.download = nameOf(i, urls.length); a.style.display = 'none';
+        document.body.appendChild(a); a.click(); a.remove();
+      });
     };
     go.onclick = async () => {
-      if (!blob) return;
-      try { await navigator.share({ files: [fileOf()] }); }
+      if (!blobs.length) return;
+      try { await navigator.share({ files: filesOf() }); }
       catch (e) { if (!e || e.name !== 'AbortError') say(S.shareFailed); }
     };
     cl.onclick = () => close(box);
-    panel._release = () => { seq++; if (url) URL.revokeObjectURL(url); };
+    panel._release = () => { seq++; release(); };
     panel.scrollIntoView && panel.scrollIntoView({ block: 'nearest' });
     return redraw();
   }
