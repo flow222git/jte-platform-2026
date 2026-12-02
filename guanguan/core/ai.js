@@ -132,7 +132,79 @@
     return Object.assign(await send(f, o, JSON.stringify(req)), { chartDropped: true });
   }
 
-  async function send(f, o, body) {
+  // ── 3a 新模式（Worker 契約見 guanguan/tests/ai.tests.js 的標準驗證版）──
+  // suggest   請求 { mode:'suggest', question, methods:[{ id, name, goodFor:[string] }] }
+  //           回應 { items:[{ id, reason }], model }
+  // synthesis 請求 { mode:'synthesis', question, riskFlags:[string], methods:[{ id, castAt, facts }] }
+  //           回應 { reading, model }（與單卦解讀相同）
+  // 兩者都由 CONFIG 旗標控制，Worker 部署前預設不送；單卦 interpret 請求不帶 mode。
+  const REASON_MAX = 120;
+  const SUGGEST_MSG = { disabled: '這項 AI 功能尚未開放', question: '請先寫下要問的事', notDone: '這一席還沒占完，占完才能合參', mismatch: '紀錄與本席的計畫不符' };
+
+  function buildSuggestRequest(question) {
+    return {
+      mode: 'suggest',
+      question: clip(String(question || '').trim(), LIMIT.question),
+      methods: GG.METHODS.filter(m => m.status === 'live').map(m => ({
+        id: m.id, name: m.name, goodFor: m.goodFor.slice(0, 3).map(s => clip(s, 200))
+      }))
+    };
+  }
+
+  // 席與紀錄依計畫順序一一對應；方法不符或席未完成就丟錯，由 synthesize 轉成 ok:false。
+  function buildSynthesisRequest(session, records) {
+    const q = String(session && session.question || '').trim();
+    const recs = Array.isArray(records) ? records : [];
+    if (!session || session.status !== 'complete') throw new Error(SUGGEST_MSG.notDone);
+    if (!q || recs.length < 1 || recs.length !== session.plannedMethods.length) throw new Error(SUGGEST_MSG.mismatch);
+    return {
+      mode: 'synthesis',
+      question: clip(q, LIMIT.question),
+      riskFlags: GG.risk.flags(q).slice(0, LIMIT.flags).map(x => clip(x, LIMIT.flag)),
+      methods: recs.map((r, i) => {
+        const id = GG.methods.methodOf(r);
+        if (id !== session.plannedMethods[i].id) throw new Error(SUGGEST_MSG.mismatch);
+        return { id, castAt: r.castAt, facts: GG.methods.aiFacts(r) };
+      })
+    };
+  }
+
+  function resolveFetch(fetchImpl) { return fetchImpl || (typeof fetch === 'function' ? fetch.bind(window) : null); }
+
+  // → Promise<{ok:true, items:[{id, reason}], model} | {ok:false, error}>；不丟錯。清單外 id、重複 id 丟棄。
+  async function suggest(question, fetchImpl, opts) {
+    if (!GG.CONFIG || GG.CONFIG.aiSuggest !== true) return { ok: false, error: SUGGEST_MSG.disabled };
+    const req = buildSuggestRequest(question);
+    if (!req.question) return { ok: false, error: SUGGEST_MSG.question };
+    const f = resolveFetch(fetchImpl);
+    if (!f) return { ok: false, error: MSG.network };
+    const o = Object.assign({ timeoutMs: TIMEOUT_MS, endpoint: GG.CONFIG.aiEndpoint }, opts);
+    const known = GG.METHODS.filter(m => m.status === 'live').map(m => m.id);
+    return send(f, o, JSON.stringify(req), data => {
+      const seen = [];
+      const items = (data && Array.isArray(data.items) ? data.items : []).filter(x => {
+        if (!x || typeof x.id !== 'string' || typeof x.reason !== 'string' || !x.reason.trim()) return false;
+        if (known.indexOf(x.id) < 0 || seen.indexOf(x.id) >= 0) return false;
+        seen.push(x.id);
+        return true;
+      }).map(x => ({ id: x.id, reason: clip(x.reason.trim(), REASON_MAX) }));
+      return items.length ? { ok: true, items, model: data && typeof data.model === 'string' ? data.model : '' } : null;
+    });
+  }
+
+  // → Promise<{ok:true, text, model} | {ok:false, error}>；只在席 complete、紀錄與計畫相符時送出。
+  async function synthesize(session, records, fetchImpl, opts) {
+    if (!GG.CONFIG || GG.CONFIG.aiSynthesis !== true) return { ok: false, error: SUGGEST_MSG.disabled };
+    let body;
+    try { body = JSON.stringify(buildSynthesisRequest(session, records)); }
+    catch (e) { return { ok: false, error: e && /占完|不符/.test(e.message) ? e.message : MSG[400] }; }
+    const f = resolveFetch(fetchImpl);
+    if (!f) return { ok: false, error: MSG.network };
+    return send(f, Object.assign({ timeoutMs: TIMEOUT_MS, endpoint: GG.CONFIG.aiEndpoint }, opts), body);
+  }
+
+  // pick(data)：把 200 的回應轉成成功結果，回 null 表示內容不可用；省略時為單卦解讀的 {reading, model}。
+  async function send(f, o, body, pick) {
     const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
     let timedOut = false, timer;
     const timeout = new Promise(res => {
@@ -148,6 +220,10 @@
       let data = null;
       try { data = await res.json(); } catch (e) { data = null; }
       if (timedOut) return { ok: false, error: MSG.timeout };
+      if (pick) {
+        const picked = pick(data);
+        return picked || { ok: false, status: 200, error: MSG.empty };
+      }
       const text = data && typeof data.reading === 'string' ? data.reading.trim() : '';
       if (!text) return { ok: false, status: 200, error: MSG.empty };
       return { ok: true, text, model: data && typeof data.model === 'string' ? data.model : '' };
@@ -157,5 +233,6 @@
       clearTimeout(timer);
     }
   }
-  GG.ai = { buildRequest, interpret, clip, LIMIT, MSG, liuyaoFacts, readingFact };
+  GG.ai = { buildRequest, interpret, clip, LIMIT, MSG, liuyaoFacts, readingFact,
+    buildSuggestRequest, buildSynthesisRequest, suggest, synthesize };
 })();
