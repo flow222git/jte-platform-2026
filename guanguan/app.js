@@ -1,9 +1,10 @@
 // 觀觀畫面：唯一碰 DOM 的檔案（古錢與爻條的 HTML 字串在 ui-coins.js）。所有使用者文字都經過 esc() 才進 innerHTML。
+// 首頁只有一個入口「開始問事」（showAsk）：勾一種方法走下面的單卦動線，勾兩種以上走多法合參（確認開席）。
 // 動線照 ven-i 卜易：首頁 → 問事 → 靜心 → 擲錢或分蓍（n/6）→ 六爻已成、按「看卦象」→ 判讀。
 // 梅花易數：問事 → 靜心 → 按下起卦（時間或兩個數字）→ 判讀。紀錄依 GG.methods.methodOf 分流顯示。
 // 擲筊：問事 → 靜心 → 線上擲一次或實體三選一 → 結果（一問一筊，不重擲）。線上求籤：問事 → 靜心 → 求籤（只見籤號與干支）
 // → 擲筊確認，非聖筊只能重抽、聖筊才揭曉並存檔。實體籤：問事 → 輸入籤系與籤號、比對版本 → 存檔。筊杯圖與詩句排版在 ui-qian.js。
-// 多法合參（一問一席）：問題與方法 → 確認開席 → 逐一占（沿用上面的起卦畫面）→ 合參總結。席存在 guanguan_sessions_v1。
+// 多法合參（一問一席）：問事頁勾兩種以上 → 確認開席 → 逐一占（沿用上面的起卦畫面）→ 合參總結。席存在 guanguan_sessions_v1。
 // 席內擲筊一問一筊、擲出即存；席內求籤每抽一支就把籤號記進席（castStarts），中途離開前抽過的次數也計入總結卡。
 (() => {
   const GG = window.GG;
@@ -90,70 +91,80 @@
     else fallback();
   }
 
-  const ET = GG.ENTRY_TEXT || { single: { title: '單一卜卦', sub: '', desc: '' }, multi: { title: '多法合參', sub: '', desc: '' } };
-  const entryHTML = (id, t) => `<button type="button" class="entry" id="${id}"><div class="entry-title">${esc(t.title)}</div><div class="entry-sub">${esc(t.sub)}</div>
-        <p class="entry-desc">${esc(t.desc)}</p><span class="entry-go">進入 →</span></button>`;
+  // 裝飾圖案（GG.ICONS）：裝飾用，alt 空、aria-hidden 不讀出；顯示大小由 guanguan.css 的 class 控制。
+  const IC = GG.ICONS || {};
+  const iconHTML = (key, cls) => {
+    const x = IC[key];
+    return x ? `<img src="assets/icons/${esc(x.file)}?v=${esc(IC.v)}" alt="" aria-hidden="true" width="${+x.w}" height="${+x.h}" loading="lazy" decoding="async" class="ic ${cls}">` : '';
+  };
   function showHome() {
-    render(`<p class="intro-motto">觀己，觀勢，觀其變</p>
-      <div class="intro-block"><p>心裡有一關過不去的時候，<br>先停下來，靜心擲一卦，<br>借古人的框架看看自己站在哪裡。</p></div>
-      <div class="intro-block"><p>卦象<b>不是預言</b>，是一面鏡子：<br>照見<b>此刻的處境</b>與<b>情勢的走向</b>，<br>再決定你要怎麼走。</p></div>
+    const E = GG.ENTRY_TEXT || { title: '開始問事', sub: '', desc: '' };
+    render(`${iconHTML('eye', 'ic-eye')}<p class="intro-motto">觀己，觀勢，觀其變</p>
+      <div class="intro">${iconHTML('mountainPath', 'ic-mountain')}<div class="intro-text">
+        <div class="intro-block"><p>心裡有一關過不去的時候，<br>先停下來，靜心擲一卦，<br>借古人的框架看看自己站在哪裡。</p></div>
+        <div class="intro-block"><p>卦象<b>不是預言</b>，是一面鏡子：<br>照見<b>此刻的處境</b>與<b>情勢的走向</b>，<br>再決定你要怎麼走。</p></div>
+      </div></div>
       ${resumeHTML()}
-      ${entryHTML('enter', ET.single)}
-      ${entryHTML('enter-multi', ET.multi)}
+      <button type="button" class="entry" id="enter">${iconHTML('qianCoins', 'ic-entry')}<div class="entry-title">${esc(E.title)}</div><div class="entry-sub">${esc(E.sub)}</div>
+        <p class="entry-desc">${esc(E.desc)}</p><span class="entry-go">進入 →</span></button>
       <button type="button" class="hist-entry-link" id="hist">我的問事紀錄 →</button>`);
     by('enter').onclick = () => showAsk();
-    by('enter-multi').onclick = () => showHeshenAsk();
     by('hist').onclick = showHistory;
     bindResume();
   }
 
-  const PM_IDS = ['liuyao', 'meihua', 'jiaobei', 'qian'];
-  // 問事：問題、擲錢方式；時間精度與觀察登記收在次要展開區。prev 用於從靜心頁返回修改。
+  // 問事（首頁唯一入口）：問題、AI 建議（旗標開時）、方法清單可勾一種或多種，各自選起卦方式。
+  // 勾一種 → 單卦流程：擲錢方式、梅花的兩個數字、是非題提示、時間精度與觀察登記只在這時出現，
+  //   下一步先查 24 小時內的相似問題，再進靜心頁（實體籤直接進輸入頁）。
+  // 勾兩種以上 → 確認開席（多法合參），行為與原本相同。prev 是這一頁收集的內容，用於返回修改。
   function showAsk(prev) {
-    if (!castReady()) {
-      render(`${backLink()}${head('卜易 · 問事', '想問什麼事？', '')}<div class="notice warn">頁面檔案版本不一致，請重新整理後再起卦。</div>`, '');
+    const A = GG.ENTRY_TEXT && GG.ENTRY_TEXT.ask;
+    if (!castReady() || !A || !GG.HESHEN_TEXT) {
+      render(`${backLink()}${head('問事', '想問什麼事？', '')}<div class="notice warn">${esc(A ? A.notReady : '頁面檔案版本不一致，請重新整理後再起卦。')}</div>`, '');
       by('back').onclick = showHome;
       return;
     }
     const p = prev || {};
+    const T = H();
     const w = p.watch || {};
     const zi = ZI_LABEL[p.ziRule] ? p.ziRule : loadSettings().ziRule;
-    const pm = PM_IDS.indexOf(p.pm) >= 0 ? p.pm : 'liuyao';
-    const jbo = p.pm === 'jiaobei' && p.castOption === 'physical' ? 'physical' : 'online';
-    const qno = p.pm === 'qian' && p.castOption === 'temple' ? 'temple' : 'online';
-    const tool = p.tool === 'yarrow' ? 'yarrow' : 'coins';
-    const mhm = p.mhMethod === 'numbers' ? 'numbers' : 'time';
-    const nums = Array.isArray(p.numbers) ? p.numbers : [];
-    render(`${backLink()}${head('卜易 · 問事', '想問什麼事？', '一次問一件事，寫具體一點，之後比較好對照。')}
-      ${castReady() ? '' : '<div class="notice warn">頁面檔案版本不一致，請重新整理後再起卦。</div>'}
-      <textarea id="q" rows="4" maxlength="300" aria-label="想問的事" placeholder="例如：我該不該在年底前接下這個合作？">${esc(p.question)}</textarea>
-      <fieldset class="method"><legend>占法</legend>
-        ${GG.METHODS.map(m => `<label><input type="radio" name="pm" value="${esc(m.id)}" ${pm === m.id ? 'checked' : ''}> ${esc(m.name)}</label>`).join('')}</fieldset>
-      <p class="fine" id="pmgood"></p>
-      <div class="opts" id="ly">
-        <fieldset class="method"><legend>起卦工具</legend>
-          ${optionsOf('liuyao').map(o => `<label><input type="radio" name="tool" value="${esc(o.id)}" ${tool === o.id ? 'checked' : ''}> ${esc(o.name)}</label>`).join('')}</fieldset>
-        <fieldset class="method" id="mset"><legend>擲錢方式</legend>
-          <label><input type="radio" name="m" value="crypto" ${p.method === 'manual' ? '' : 'checked'}> 線上擲古錢</label>
-          <label><input type="radio" name="m" value="manual" ${p.method === 'manual' ? 'checked' : ''}> 用實體銅錢自己擲</label></fieldset>
-        <p class="fine" id="odds">${esc(GG.CAST_ODDS_NOTE)}</p>
-      </div>
-      <div class="opts" id="mh">
+    const known = GG.METHODS.filter(m => m.status === 'live').map(m => m.id);
+    const order = (p.order || []).filter(id => known.indexOf(id) >= 0);
+    known.forEach(id => { if (order.indexOf(id) < 0) order.push(id); });
+    const checked = p.checked || {}, opt = p.opt || {}, reasons = p.reasons || {};
+    const nums = Array.isArray(p.nums) ? p.nums : [];
+    let suggestion = p.suggestion || null;
+    // 只勾一種時才出現的選項（原本單一卜卦問事頁的內容），放在該方法那一列裡。
+    const soloHTML = id => (id === 'liuyao' ? `<div class="opts hs-solo" data-solo="liuyao">
+          <fieldset class="method" id="mset"><legend>擲錢方式</legend>
+            <label><input type="radio" name="m" value="crypto" ${p.method === 'manual' ? '' : 'checked'}> 線上擲古錢</label>
+            <label><input type="radio" name="m" value="manual" ${p.method === 'manual' ? 'checked' : ''}> 用實體銅錢自己擲</label></fieldset>
+          <p class="fine" id="odds">${esc(GG.CAST_ODDS_NOTE)}</p></div>`
+      : id === 'meihua' ? `<div class="opts hs-solo" data-solo="meihua"><p class="fine" id="mhhint"></p>
+          ${numsHTML(nums)}<p class="fine warn-text" id="nummsg" role="status"></p></div>`
+        : id === 'jiaobei' ? `<div class="opts hs-solo" data-solo="jiaobei"><p class="fine">${esc(GG.JIAOBEI.yesNoHint)}</p></div>` : '');
+    const rowHTML = (id, i) => {
+      const m = GG.methods.get(id);
+      const cur = m.castOptions.some(o => o.id === opt[id]) ? opt[id] : m.castOptions[0].id;
+      return `<li class="hs-method" data-m="${esc(id)}">
+        <div class="hs-top"><label class="hs-pick"><input type="checkbox" value="${esc(id)}" ${checked[id] ? 'checked' : ''}> <span class="hs-name">${esc(m.name)}</span></label>
+          <button type="button" class="link hs-up" ${i === 0 ? 'disabled' : ''} aria-label="把${esc(m.name)}往上移">往上移</button></div>
+        <ul class="hs-good">${m.goodFor.map(g => `<li>${esc(g)}</li>`).join('')}</ul>
         <fieldset class="method"><legend>起卦方式</legend>
-          ${optionsOf('meihua').map(o => `<label><input type="radio" name="mhm" value="${esc(o.id)}" ${mhm === o.id ? 'checked' : ''}> ${esc(o.name)}</label>`).join('')}</fieldset>
-        <p class="fine" id="mhhint"></p>
-        ${numsHTML(nums)}
-        <p class="fine warn-text" id="nummsg" role="status"></p>
-      </div>
-      <div class="opts" id="jb">
-        <p class="fine">${esc(GG.JIAOBEI.yesNoHint)}</p>
-        <fieldset class="method"><legend>${esc(GG.JIAOBEI_TEXT.optLegend)}</legend>
-          ${optionsOf('jiaobei').map(o => `<label><input type="radio" name="jbo" value="${esc(o.id)}" ${jbo === o.id ? 'checked' : ''}> ${esc(o.name)}</label>`).join('')}</fieldset>
-      </div>
-      <div class="opts" id="qn">
-        <fieldset class="method"><legend>${esc(GG.QIAN_TEXT.optLegend)}</legend>
-          ${optionsOf('qian').map(o => `<label><input type="radio" name="qno" value="${esc(o.id)}" ${qno === o.id ? 'checked' : ''}> ${esc(o.name)}</label>`).join('')}</fieldset>
-      </div>
+          ${m.castOptions.map(o => `<label><input type="radio" name="opt-${esc(id)}" value="${esc(o.id)}" ${cur === o.id ? 'checked' : ''}> ${esc(o.name)}</label>`).join('')}</fieldset>
+        ${soloHTML(id)}
+        <p class="fine hs-reason" ${reasons[id] ? '' : 'hidden'}>${esc(reasons[id] ? T.suggestBy + reasons[id] : '')}</p></li>`;
+    };
+    const aiHTML = GG.CONFIG.aiSuggest === true && GG.ai && GG.ai.suggest ? `<div class="hs-ai"><p class="fine">${esc(GG.CONFIG.aiSuggestConsent)}</p>
+        <div class="actions"><button type="button" id="ai-suggest">請 AI 建議</button></div><p class="fine" id="ai-msg" role="status"></p></div>` : '';
+    render(`${backLink()}${head(esc(A.eyebrow), esc(A.title), esc(A.hint))}
+      <textarea id="q" rows="4" maxlength="300" aria-label="想問的事" placeholder="例如：我該不該在年底前接下這個合作？">${esc(p.question)}</textarea>
+      ${aiHTML}
+      <div class="hs-set" role="group" aria-labelledby="hs-l"><div class="hs-legend-row">${iconHTML('guaCard', 'ic-gua')}<p class="hs-legend" id="hs-l">${esc(A.pickLegend)}</p></div>
+        <ol class="hs-list" id="hs-list">${order.map(rowHTML).join('')}</ol></div>
+      <p class="fine" id="modenote"></p>
+      <p class="fine" id="ordernote">${esc(T.orderNote)}</p>
+      <p class="fine">${esc(GG.METHODS_NOTE)}</p>
       <details class="watch" id="watch" ${p.timeEdited || p.intentAtInput || w.until || w.criteria ? 'open' : ''}><summary>起卦時間與預先登記觀察（選填）</summary>
         <label class="field"><span>這件事從什麼時候開始掛在心上</span><input id="it" type="datetime-local" value="${esc(p.intentAtInput || '')}"></label>
         <label class="field inline"><span>這個時間</span>
@@ -172,57 +183,122 @@
         <label class="field"><span>觀察到哪一天</span><input id="wu" type="date" value="${esc(w.until || '')}"></label>
         <label class="field"><span>怎樣算應驗</span><textarea id="wc" rows="2" placeholder="例如：一個月內對方主動回覆">${esc(w.criteria)}</textarea></label>
       </details>
+      <p class="fine warn-text" id="pickmsg" role="status"></p>
       <div id="similar"></div>`,
     '<button type="button" class="btn btn-primary" id="next">下一步</button>');
     by('back').onclick = showHome;
+    const list = by('hs-list');
+    const rows = () => [...list.querySelectorAll('.hs-method')];
     const picked = name => { const x = $app.querySelector(`input[name="${name}"]:checked`); return x ? x.value : ''; };
-    // 依占法與起卦方式顯示對應選項；藏起來的選項不參與這次起卦。
-    const sync = () => {
-      const m = picked('pm'), mm = GG.methods ? GG.methods.get(m) : null;
-      by('pmgood').textContent = mm && mm.goodFor.length ? mm.goodFor[0] : '';
-      by('ly').hidden = m !== 'liuyao';
-      by('mh').hidden = m !== 'meihua';
-      by('jb').hidden = m !== 'jiaobei';
-      by('qn').hidden = m !== 'qian';
-      // 擲筊與籤的紀錄不收觀察登記與起心動念（createJiaobei／createQian 不存這些欄位），起卦時間也固定或另行補錄，所以整區收起。
-      by('watch').hidden = m === 'jiaobei' || m === 'qian';
-      by('tfields').hidden = m === 'meihua';
-      by('tlock').hidden = m !== 'meihua';
-      by('mset').hidden = picked('tool') !== 'coins';
-      by('odds').hidden = picked('tool') !== 'yarrow';
-      const numbers = picked('mhm') === 'numbers';
-      by('nums').hidden = !numbers;
-      by('mhhint').textContent = numbers ? GG.MEIHUA_NOTES.numbers : GG.MEIHUA_NOTES.time;
-    };
-    $app.querySelectorAll('input[name="pm"],input[name="tool"],input[name="mhm"]').forEach(x => x.addEventListener('change', sync));
-    sync();
+    const optOf = id => picked('opt-' + id) || GG.methods.get(id).castOptions[0].id;
+    const pickedIds = () => rows().filter(li => li.querySelector('input[type="checkbox"]').checked).map(li => li.dataset.m);
+    const syncUp = () => rows().forEach((li, i) => { li.querySelector('.hs-up').disabled = i === 0; });
     let timeEdited = !!p.timeEdited;
     // 起心動念晚於起卦時間時只提醒，不擋。
     const checkIntent = () => {
-      const it = by('it').value, t = timeEdited && picked('pm') !== 'meihua' && by('t').value ? by('t').value : toLocalInput(new Date());
+      const ids = pickedIds();
+      const it = by('it').value, t = timeEdited && ids[0] !== 'meihua' && by('t').value ? by('t').value : toLocalInput(new Date());
       by('itmsg').textContent = it && it > t ? '掛在心上的時間晚於起卦時間，請確認是否填錯（不影響起卦）。' : '';
     };
+    // 依勾選數切換說明；只勾一種時顯示那一種的單卦選項。擲筊與籤不收觀察登記與起心動念，整區收起。
+    const sync = () => {
+      const ids = pickedIds(), solo = ids.length === 1 ? ids[0] : null;
+      by('modenote').textContent = !ids.length ? A.modeNone : solo ? A.modeOne : A.modeMany(ids.length);
+      by('ordernote').hidden = ids.length < 2;
+      $app.querySelectorAll('.hs-solo').forEach(x => { x.hidden = x.dataset.solo !== solo; });
+      by('watch').hidden = solo !== 'liuyao' && solo !== 'meihua';
+      by('tfields').hidden = solo === 'meihua';
+      by('tlock').hidden = solo !== 'meihua';
+      by('mset').hidden = optOf('liuyao') !== 'coins';
+      by('odds').hidden = optOf('liuyao') !== 'yarrow';
+      const numbers = optOf('meihua') === 'numbers';
+      by('nums').hidden = !numbers;
+      by('mhhint').textContent = numbers ? GG.MEIHUA_NOTES.numbers : GG.MEIHUA_NOTES.time;
+      checkIntent();
+    };
+    list.addEventListener('change', sync);
+    list.addEventListener('click', e => {
+      const b = e.target.closest('.hs-up');
+      if (!b || b.disabled) return;
+      const li = b.closest('.hs-method');
+      list.insertBefore(li, li.previousElementSibling);
+      syncUp();
+      refocus(li.querySelector('.hs-up').disabled ? li.querySelector('input[type="checkbox"]') : li.querySelector('.hs-up'));
+    });
     by('t').addEventListener('input', () => { timeEdited = true; checkIntent(); });
     by('it').addEventListener('input', checkIntent);
-    checkIntent();
-    $app.querySelectorAll('input[name="pm"]').forEach(x => x.addEventListener('change', checkIntent));
     by('zi').addEventListener('change', () => {
       const ok = saveSettings(Object.assign(loadSettings(), { ziRule: by('zi').value }));
       by('zimsg').textContent = '目前設定：' + ZI_LABEL[by('zi').value] + '。' + (ok ? '這是本機設定，之後起卦都照這個排盤。' : '這個瀏覽器無法保存設定，只用在這次起卦。');
     });
-    const next = force => {
+    sync();
+    // 這一頁的全部內容（返回修改時原樣帶回）。
+    const collect = () => {
+      const st = {
+        question: by('q').value.trim(), order: [], checked: {}, opt: {}, reasons, suggestion, askedAt: p.askedAt,
+        method: picked('m') === 'manual' ? 'manual' : 'crypto', nums: [by('n1').value, by('n2').value],
+        timeEdited, castAtInput: by('t').value, timePrecision: by('p').value,
+        intentAtInput: by('it').value, intentPrecision: by('ip').value, ziRule: by('zi').value,
+        watch: { until: by('wu').value || undefined, criteria: by('wc').value }
+      };
+      rows().forEach(li => {
+        const id = li.dataset.m;
+        st.order.push(id);
+        st.checked[id] = li.querySelector('input[type="checkbox"]').checked;
+        st.opt[id] = optOf(id);
+      });
+      return st;
+    };
+    if (by('ai-suggest')) by('ai-suggest').onclick = async () => {
+      const b = by('ai-suggest'), msg = by('ai-msg');
       const q = by('q').value.trim();
-      if (!q) { by('q').focus(); return; }
-      const pmv = PM_IDS.indexOf(picked('pm')) >= 0 ? picked('pm') : 'liuyao';
-      const mhv = picked('mhm') === 'numbers' ? 'numbers' : 'time';
+      if (!q) { refocus(by('q')); msg.textContent = '請先寫下要問的事。'; return; }
+      b.disabled = true; b.textContent = '建議中…'; msg.textContent = '';
+      const v = view;
+      const res = await GG.ai.suggest(q);
+      if (v !== view) return;
+      b.disabled = false; b.textContent = '請 AI 建議';
+      if (!res.ok) { msg.textContent = T.suggestFail + res.error + '。' + T.suggestFallback; return; }
+      suggestion = { by: 'ai', items: res.items };
+      // 建議的方法勾起來並排到前面（照 AI 給的順序）；理由一律以 textContent 顯示。
+      Object.keys(reasons).forEach(k => delete reasons[k]);
+      res.items.slice().reverse().forEach(it => {
+        const li = rows().find(x => x.dataset.m === it.id);
+        if (!li) return;
+        reasons[it.id] = it.reason;
+        li.querySelector('input[type="checkbox"]').checked = true;
+        list.insertBefore(li, list.firstElementChild);
+      });
+      rows().forEach(li => {
+        const r = li.querySelector('.hs-reason'), why = reasons[li.dataset.m];
+        r.textContent = why ? T.suggestBy + why : '';
+        r.hidden = !why;
+      });
+      syncUp();
+      sync();
+      msg.textContent = '已依建議勾選，仍可自行調整。';
+    };
+    const next = force => {
+      const st = collect();
+      if (!st.question) { refocus(by('q')); return; }
+      const ids = st.order.filter(id => st.checked[id]);
+      if (!ids.length) { by('pickmsg').textContent = T.pickNone; return; }
+      by('pickmsg').textContent = '';
+      if (ids.length > 1) {
+        if (!heshenReady()) { by('pickmsg').textContent = A.notReadyMany; return; }
+        showHeshenConfirm(st);
+        return;
+      }
+      // 只勾一種：照原本單一卜卦的下一步。
+      const pm = ids[0], o = st.opt[pm];
       let numbers = null;
-      if (pmv === 'meihua' && mhv === 'numbers') {
+      if (pm === 'meihua' && o === 'numbers') {
         numbers = readNumbers();
         by('nummsg').textContent = numbers ? '' : GG.MEIHUA_NOTES.numbersInvalid;
         if (!numbers) { refocus(by('n1')); return; }
       }
       if (!force) {
-        const hit = GG.similar.findRecent(q, store.list(), new Date().toISOString());
+        const hit = GG.similar.findRecent(st.question, store.list(), new Date().toISOString());
         if (hit) {
           by('similar').innerHTML = `<div class="notice">這件事在 ${esc(fmt(hit.reading.castAt))} 已經問過（「${esc(hit.reading.question)}」）。同一件事不必反覆占問。
             <button type="button" class="link" id="seeOld">看上次的判讀</button> <button type="button" class="link" id="force">仍要起卦</button></div>`;
@@ -231,17 +307,18 @@
           return;
         }
       }
+      st.askedAt = st.askedAt || new Date().toISOString();
       draft = {
-        question: q, askedAt: p.askedAt || new Date().toISOString(), timeEdited, castAtInput: by('t').value,
-        timePrecision: by('p').value, intentAtInput: by('it').value, intentPrecision: by('ip').value,
-        ziRule: by('zi').value, watch: { until: by('wu').value || undefined, criteria: by('wc').value },
-        method: picked('m') === 'manual' ? 'manual' : 'crypto', coins: [], yarrow: [],
-        pm: pmv, tool: picked('tool') === 'yarrow' ? 'yarrow' : 'coins', mhMethod: mhv, numbers,
-        castOption: pmv === 'jiaobei' ? (picked('jbo') === 'physical' ? 'physical' : 'online')
-          : pmv === 'qian' ? (picked('qno') === 'temple' ? 'temple' : 'online') : undefined
+        question: st.question, askedAt: st.askedAt, timeEdited: st.timeEdited, castAtInput: st.castAtInput,
+        timePrecision: st.timePrecision, intentAtInput: st.intentAtInput, intentPrecision: st.intentPrecision,
+        ziRule: st.ziRule, watch: st.watch, method: st.method, coins: [], yarrow: [],
+        pm, tool: pm === 'liuyao' && o === 'yarrow' ? 'yarrow' : 'coins', mhMethod: pm === 'meihua' && o === 'numbers' ? 'numbers' : 'time', numbers,
+        castOption: pm === 'jiaobei' ? (o === 'physical' ? 'physical' : 'online')
+          : pm === 'qian' ? (o === 'temple' ? 'temple' : 'online') : undefined,
+        ask: st // 返回修改時帶回問事頁
       };
       // 實體籤已在廟裡抽好，不必再靜心，直接輸入。
-      if (pmv === 'qian' && draft.castOption === 'temple') showTempleQian();
+      if (pm === 'qian' && draft.castOption === 'temple') showTempleQian();
       else showCalm();
     };
     by('next').onclick = () => next(false);
@@ -272,12 +349,12 @@
         : (manual ? '準備好三枚銅錢。每一爻擲一次，再照實點出三枚的正反面。' : '接下來擲六次，每次三枚古錢，由下往上排成一卦。') + '擲出的結果不重擲。';
     const eyebrow = meihua ? '梅花易數 · 靜心' : '卜易 · 靜心';
     const label = meihua ? (draft.mhMethod === 'numbers' ? '靜好了，起卦' : '靜好了，以此刻起卦') : yarrow ? '靜好了，開始分蓍' : '靜好了，開始擲錢';
-    render(`${backLink('← 返回修改')}${head(eyebrow, '先靜下來，想著你的問題', '把心定下，將想問的事在心裡想清楚。占問貴在誠，問題越具體，越能對照。')}
+    render(`${backLink('← 返回修改')}${iconHTML('moon', 'ic-moon')}${head(eyebrow, '先靜下來，想著你的問題', '把心定下，將想問的事在心裡想清楚。占問貴在誠，問題越具體，越能對照。')}
       <div class="buyi-q">你問：${esc(draft.question)}</div>
       <p class="fine">${esc(how)}</p>
       <div id="castmsg"></div>`,
     `<button type="button" class="btn btn-primary" id="start">${label}</button>`);
-    by('back').onclick = () => { const d = draft; draft = null; showAsk(d); };
+    by('back').onclick = () => { const d = draft; draft = null; showAsk(d && d.ask); };
     by('start').onclick = () => (meihua ? castMeihua() : yarrow ? showYarrow(false) : showCast());
     refocus(by('start'));
   }
@@ -459,13 +536,13 @@
     const jb = draft.pm === 'jiaobei';
     const JT = GG.JIAOBEI_TEXT, QT = GG.QIAN_TEXT, X = jb ? JT : QT;
     const how = jb ? (draft.castOption === 'physical' ? JT.calmPhysical : JT.calmOnline) : QT.calmOnline;
-    render(`${backLink('← 返回修改')}${seatHTML()}${head(esc(GG.methods.get(draft.pm).name) + ' · ' + esc(X.calmEyebrow), esc(X.calmTitle), esc(X.calmHint))}
+    render(`${backLink('← 返回修改')}${seatHTML()}${iconHTML('moon', 'ic-moon')}${head(esc(GG.methods.get(draft.pm).name) + ' · ' + esc(X.calmEyebrow), esc(X.calmTitle), esc(X.calmHint))}
       <div class="buyi-q">你問：${esc(draft.question)}</div>
       ${jb ? `<p class="fine">${esc(GG.JIAOBEI.yesNoHint)}</p>` : ''}
       <p class="fine">${esc(how)}</p>
       <div id="castmsg"></div>`,
     `<button type="button" class="btn btn-primary" id="start">${esc(jb ? JT.startLabel : QT.drawLabel)}</button>`);
-    by('back').onclick = () => { const d = draft; draft = null; showAsk(d); };
+    by('back').onclick = () => { const d = draft; draft = null; showAsk(d && d.ask); };
     by('start').onclick = () => (jb ? showJiaobei() : startQianDraw());
     refocus(by('start'));
   }
@@ -626,7 +703,7 @@
         if (filled() && !confirm(QT.templeLeaveMsg)) return;
         draft = null; showHome(); return;
       }
-      const d = draft; draft = null; showAsk(d);
+      const d = draft; draft = null; showAsk(d && d.ask);
     };
     const picked = name => { const x = $app.querySelector(`input[name="${name}"]:checked`); return x ? x.value : ''; };
     // 查本工具版本；資料檔缺漏（GG.QIAN 沒載入或查不到這一首）時回 null，由畫面顯示錯誤。
@@ -1270,98 +1347,6 @@
     $app.querySelectorAll('[data-resume]').forEach(b => { b.onclick = () => showTurn(b.dataset.resume); });
   }
 
-  // 問題與方法：勾選本席要用的方法、各自的起卦方式與先後順序。「請 AI 建議」只在設定開啟時出現，按下才送出問題。
-  function showHeshenAsk(prev) {
-    if (!heshenReady()) { notReady('多法合參 · 問事'); return; }
-    const p = prev || {};
-    const T = H();
-    const live = GG.METHODS.filter(m => m.status === 'live');
-    const known = live.map(m => m.id);
-    const order = (p.order || []).filter(id => known.indexOf(id) >= 0);
-    known.forEach(id => { if (order.indexOf(id) < 0) order.push(id); });
-    const checked = p.checked || {}, opt = p.opt || {}, reasons = p.reasons || {};
-    let suggestion = p.suggestion || null;
-    const rowHTML = (id, i) => {
-      const m = GG.methods.get(id);
-      const cur = m.castOptions.some(o => o.id === opt[id]) ? opt[id] : m.castOptions[0].id;
-      return `<li class="hs-method" data-m="${esc(id)}">
-        <div class="hs-top"><label class="hs-pick"><input type="checkbox" value="${esc(id)}" ${checked[id] ? 'checked' : ''}> <span class="hs-name">${esc(m.name)}</span></label>
-          <button type="button" class="link hs-up" ${i === 0 ? 'disabled' : ''} aria-label="把${esc(m.name)}往上移">往上移</button></div>
-        <ul class="hs-good">${m.goodFor.map(g => `<li>${esc(g)}</li>`).join('')}</ul>
-        <fieldset class="method"><legend>起卦方式</legend>
-          ${m.castOptions.map(o => `<label><input type="radio" name="opt-${esc(id)}" value="${esc(o.id)}" ${cur === o.id ? 'checked' : ''}> ${esc(o.name)}</label>`).join('')}</fieldset>
-        <p class="fine hs-reason" ${reasons[id] ? '' : 'hidden'}>${esc(reasons[id] ? T.suggestBy + reasons[id] : '')}</p></li>`;
-    };
-    const aiHTML = GG.CONFIG.aiSuggest === true ? `<div class="hs-ai"><p class="fine">${esc(GG.CONFIG.aiSuggestConsent)}</p>
-        <div class="actions"><button type="button" id="ai-suggest">請 AI 建議</button></div><p class="fine" id="ai-msg" role="status"></p></div>` : '';
-    render(`${backLink()}${head('多法合參 · 問事', '想問什麼事？', T.askHint)}
-      <textarea id="q" rows="4" maxlength="300" aria-label="想問的事" placeholder="例如：我該不該在年底前接下這個合作？">${esc(p.question)}</textarea>
-      ${aiHTML}
-      <div class="hs-set" role="group" aria-labelledby="hs-l"><p class="hs-legend" id="hs-l">${esc(T.pickLegend)}</p>
-        <ol class="hs-list" id="hs-list">${order.map(rowHTML).join('')}</ol></div>
-      <p class="fine">${esc(T.orderNote)}</p>
-      <p class="fine">${esc(GG.METHODS_NOTE)}</p>
-      <p class="fine warn-text" id="pickmsg" role="status"></p>`,
-    '<button type="button" class="btn btn-primary" id="next">下一步</button>');
-    by('back').onclick = showHome;
-    const list = by('hs-list');
-    const rows = () => [...list.querySelectorAll('.hs-method')];
-    const syncUp = () => rows().forEach((li, i) => { li.querySelector('.hs-up').disabled = i === 0; });
-    list.addEventListener('click', e => {
-      const b = e.target.closest('.hs-up');
-      if (!b || b.disabled) return;
-      const li = b.closest('.hs-method');
-      list.insertBefore(li, li.previousElementSibling);
-      syncUp();
-      refocus(li.querySelector('.hs-up').disabled ? li.querySelector('input[type="checkbox"]') : li.querySelector('.hs-up'));
-    });
-    const collect = () => {
-      const st = { question: by('q').value.trim(), order: [], checked: {}, opt: {}, reasons, suggestion };
-      rows().forEach(li => {
-        const id = li.dataset.m;
-        st.order.push(id);
-        st.checked[id] = li.querySelector('input[type="checkbox"]').checked;
-        const o = li.querySelector('input[type="radio"]:checked');
-        st.opt[id] = o ? o.value : GG.methods.get(id).castOptions[0].id;
-      });
-      return st;
-    };
-    if (by('ai-suggest')) by('ai-suggest').onclick = async () => {
-      const b = by('ai-suggest'), msg = by('ai-msg');
-      const q = by('q').value.trim();
-      if (!q) { refocus(by('q')); msg.textContent = '請先寫下要問的事。'; return; }
-      b.disabled = true; b.textContent = '建議中…'; msg.textContent = '';
-      const v = view;
-      const res = await GG.ai.suggest(q);
-      if (v !== view) return;
-      b.disabled = false; b.textContent = '請 AI 建議';
-      if (!res.ok) { msg.textContent = T.suggestFail + res.error + '。' + T.suggestFallback; return; }
-      suggestion = { by: 'ai', items: res.items };
-      // 建議的方法勾起來並排到前面（照 AI 給的順序）；理由一律以 textContent 顯示。
-      Object.keys(reasons).forEach(k => delete reasons[k]);
-      res.items.slice().reverse().forEach(it => {
-        const li = rows().find(x => x.dataset.m === it.id);
-        if (!li) return;
-        reasons[it.id] = it.reason;
-        li.querySelector('input[type="checkbox"]').checked = true;
-        list.insertBefore(li, list.firstElementChild);
-      });
-      rows().forEach(li => {
-        const r = li.querySelector('.hs-reason'), why = reasons[li.dataset.m];
-        r.textContent = why ? T.suggestBy + why : '';
-        r.hidden = !why;
-      });
-      syncUp();
-      msg.textContent = '已依建議勾選，仍可自行調整。';
-    };
-    by('next').onclick = () => {
-      const st = collect();
-      if (!st.question) { refocus(by('q')); return; }
-      if (!st.order.some(id => st.checked[id])) { by('pickmsg').textContent = T.pickNone; return; }
-      showHeshenConfirm(st);
-    };
-  }
-
   // 確認開席：列出計畫與規則（不能追加、不能重占）。按下確定才建立席。
   function showHeshenConfirm(st) {
     const T = H();
@@ -1372,7 +1357,7 @@
       <ul class="hs-rules">${T.confirmRules.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
       <div id="openmsg"></div>`,
     '<button type="button" class="btn btn-primary" id="open">確定開席</button>');
-    by('back').onclick = () => showHeshenAsk(st);
+    by('back').onclick = () => showAsk(st);
     by('open').onclick = () => {
       let s;
       try {
@@ -1429,7 +1414,7 @@
     const done = (s.readingIds || []).map((rid, i) => planLabel(s.plannedMethods[i])).join('、');
     const label = jb ? JT.startLabel : qn ? QT.drawLabel
       : meihua ? (numbers ? '靜好了，起卦' : '靜好了，以此刻起卦') : yarrow ? '靜好了，開始分蓍' : '靜好了，開始擲錢';
-    render(`${backLink()}${seatHTML()}${head('多法合參 · 靜心', '先靜下來，想著你的問題', T.turnHint)}
+    render(`${backLink()}${seatHTML()}${iconHTML('moon', 'ic-moon')}${head('多法合參 · 靜心', '先靜下來，想著你的問題', T.turnHint)}
       <div class="buyi-q">你問：${esc(s.question)}</div>
       ${done ? `<p class="fine">這一席已占：${esc(done)}。</p>` : ''}
       ${startsNote ? `<p class="fine">${esc(startsNote)}</p>` : ''}
@@ -1644,7 +1629,7 @@
       })))
       .sort((a, b) => b.t.localeCompare(a.t));
     const any = list.length || ss.length;
-    render(`${backLink()}${head('卜易 · 紀錄', '我的問事紀錄')}
+    render(`${backLink()}${iconHTML('cloud', 'ic-cloud')}${head('卜易 · 紀錄', '我的問事紀錄')}
       ${entries.length ? '<ul class="hist">' + entries.map(x => x.html).join('') + '</ul>' : '<p class="fine">還沒有紀錄。</p>'}
       <div class="actions"><button type="button" id="export" ${any ? '' : 'disabled'}>匯出 JSON</button>
         <button type="button" class="danger" id="clear" ${any ? '' : 'disabled'}>全部刪除</button></div>

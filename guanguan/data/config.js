@@ -38,4 +38,15 @@
     aiSlipPhotoConsent: '按下『送出辨識』後，這張照片會經 Cloudflare 送到 Anthropic 的 Claude 辨識籤紙上的字。照片在送出前已縮小並移除拍攝資訊（含位置），本工具不保存照片；照片中若有人臉或其他個人資料，請先避開再拍。',
     aiLabel:'AI 詮釋，非經文、非預言；以傳統框架提供參考'
   };
+  // 裝飾圖案（使用者提供，webp，360px 內）：檔名與原始像素尺寸。顯示大小由 guanguan.css 的 class 控制。
+  // v 與 index.html 的 ?v= 發版號一致（page.tests.js 核對）。
+  GG.ICONS = {
+    v: '3c1',
+    eye: { file: 'eye.webp', w: 359, h: 360 },
+    mountainPath: { file: 'mountain-path.webp', w: 360, h: 338 },
+    qianCoins: { file: 'qian-coins.webp', w: 360, h: 355 },
+    moon: { file: 'moon.webp', w: 350, h: 360 },
+    guaCard: { file: 'gua-card.webp', w: 342, h: 360 },
+    cloud: { file: 'cloud.webp', w: 360, h: 360 }
+  };
 })();

@@ -1,7 +1,7 @@
 // 首頁 index.html 的發版檢查：本機 script 與樣式表都要帶同一個 ?v= 版本號，避免瀏覽器快取到新舊混搭的檔案。
 // 注意：這個測試檔用的是真實同源 localStorage（會建立並清掉測試資料），請在乾淨的瀏覽器設定檔（無個人資料）下執行。
 T.suite('page', async () => {
-  const VERSION = '3b2';
+  const VERSION = '3c1';
   const localRefs = async () => {
     const html = await (await fetch('../index.html', { cache: 'no-store' })).text();
     const refs = [];
@@ -54,11 +54,40 @@ T.suite('page', async () => {
     document.body.appendChild(f);
   });
   const q = (f, sel) => f.contentWindow.document.querySelector(sel);
-  await T.check('首頁有「單一卜卦」與「多法合參」兩個入口', async () => {
+  const html = f => f.contentWindow.document.documentElement.outerHTML;
+  const text = f => f.contentWindow.document.body.textContent;
+  const noHScroll = (f, where) => {
+    const d = f.contentWindow.document.documentElement;
+    T.ok(d.scrollWidth <= d.clientWidth, where + ' 在 375px 寬度出現水平捲動：' + d.scrollWidth + ' > ' + d.clientWidth);
+  };
+  // 裝飾圖案：檔名對、帶發版號、alt 空、aria-hidden、有 width／height，且不用 inline style。
+  const icons = (f, names, where) => {
+    const imgs = [...f.contentWindow.document.querySelectorAll('#app img')];
+    names.forEach(n => {
+      const img = imgs.find(x => x.getAttribute('src') === 'assets/icons/' + n + '.webp?v=' + VERSION);
+      T.ok(img, where + ' 缺圖案 ' + n + '：' + imgs.map(x => x.getAttribute('src')).join('|'));
+      if (!img) return;
+      T.eq(img.getAttribute('alt'), '', n + ' 的 alt 要是空字串');
+      T.eq(img.getAttribute('aria-hidden'), 'true', n + ' 要 aria-hidden');
+      T.ok(+img.getAttribute('width') > 0 && +img.getAttribute('height') > 0, n + ' 要有 width／height');
+      T.ok(!img.getAttribute('style'), n + ' 不用 inline style');
+      T.eq(img.getAttribute('loading'), 'lazy', n + ' loading');
+    });
+  };
+  await T.check('首頁只有一個「開始問事」入口（說明列出四種方法），「我的問事紀錄」照舊；首頁圖案 alt 空', async () => {
     const f = await openApp();
     try {
-      T.ok(q(f, '#enter') && /單一卜卦/.test(q(f, '#enter').textContent), '沒有單一卜卦入口');
-      T.ok(q(f, '#enter-multi') && /多法合參/.test(q(f, '#enter-multi').textContent), '沒有多法合參入口');
+      const W = f.contentWindow, E = W.GG.ENTRY_TEXT;
+      T.eq(W.document.querySelectorAll('#app .entry').length, 1, '首頁入口數');
+      T.ok(q(f, '#enter') && q(f, '#enter .entry-title').textContent === E.title, '入口標題要取 ENTRY_TEXT.title');
+      T.eq(E.title, '開始問事');
+      T.eq(q(f, '#enter .entry-sub').textContent, E.sub);
+      ['六爻', '梅花易數', '擲筊', '六十甲子籤'].forEach(k => T.ok(q(f, '#enter .entry-desc').textContent.indexOf(k) >= 0, '入口說明缺 ' + k));
+      T.ok(!q(f, '#enter-multi') && !E.single && !E.multi, '舊的單一／多法入口與文案應移除');
+      T.ok(!/單一卜卦|多法合參/.test(q(f, '#app').textContent), '首頁不該再出現兩種入口的名稱');
+      T.ok(q(f, '#hist'), '要有「我的問事紀錄」');
+      icons(f, ['eye', 'mountain-path', 'qian-coins'], '首頁');
+      noHScroll(f, '首頁');
     } finally { f.remove(); }
   });
   await T.check('多法合參問題頁：列出方法；設定檔 aiSuggest 已開；關閉時不顯示「請 AI 建議」', async () => {
@@ -67,13 +96,13 @@ T.suite('page', async () => {
       const W = f.contentWindow;
       T.eq(W.GG.CONFIG.aiSuggest, true, '設定檔的 aiSuggest 應為 true（Worker 已上線）');
       W.GG.CONFIG.aiSuggest = false; // 只改 iframe 內的記憶體，檢查關閉時的畫面
-      q(f, '#enter-multi').click();
+      q(f, '#enter').click();
       const rows = W.document.querySelectorAll('.hs-method');
       T.eq(rows.length, W.GG.METHODS.filter(m => m.status === 'live').length, '方法清單筆數');
       T.ok(!q(f, '#ai-suggest'), 'aiSuggest 為 false 卻出現建議按鈕');
       W.GG.CONFIG.aiSuggest = true; // 只改 iframe 內的記憶體，不送任何請求
       q(f, '#logo').click();
-      q(f, '#enter-multi').click();
+      q(f, '#enter').click();
       T.ok(q(f, '#ai-suggest'), 'aiSuggest 為 true 時應出現建議按鈕');
     } finally { f.remove(); }
   });
@@ -160,38 +189,236 @@ T.suite('page', async () => {
     x.dispatchEvent(new f.contentWindow.Event('input', { bubbles: true }));
     x.dispatchEvent(new f.contentWindow.Event('change', { bubbles: true }));
   };
-  // 在問事頁填問題、選方法與起卦方式，按下一步；遇到「已經問過」提示就按「仍要起卦」。
-  const ask = (f, question, pm, optName, optVal) => {
+  // 問事頁：只勾 ids 這幾種方法（其餘取消），並觸發 change 讓畫面同步。
+  const check = (f, ids) => {
+    f.contentWindow.document.querySelectorAll('.hs-method').forEach(li => {
+      const c = li.querySelector('input[type="checkbox"]');
+      const want = ids.indexOf(li.dataset.m) >= 0;
+      if (c.checked !== want) { c.checked = want; c.dispatchEvent(new f.contentWindow.Event('change', { bubbles: true })); }
+    });
+  };
+  // 在問事頁填問題、只勾一種方法並選起卦方式，按下一步；遇到「已經問過」提示就按「仍要起卦」。
+  const ask = (f, question, pm, optVal) => {
     q(f, '#q').value = question;
-    pick(f, 'pm', pm);
-    if (optName) pick(f, optName, optVal);
+    check(f, [pm]);
+    if (optVal) pick(f, 'opt-' + pm, optVal);
     q(f, '#next').click();
     if (q(f, '#force')) q(f, '#force').click();
   };
-  const html = f => f.contentWindow.document.documentElement.outerHTML;
-  const text = f => f.contentWindow.document.body.textContent;
-  const noHScroll = (f, where) => {
-    const d = f.contentWindow.document.documentElement;
-    T.ok(d.scrollWidth <= d.clientWidth, where + ' 在 375px 寬度出現水平捲動：' + d.scrollWidth + ' > ' + d.clientWidth);
-  };
 
-  await T.check('單一卜卦：入口說明涵蓋四種方法；問事頁可選擲筊與六十甲子籤；選擲筊時顯示是非題提示', async () => {
+  // ───── 首頁單一入口（2026-12-02）：勾一種走單卦，勾兩種以上開席 ─────
+  const sidsOf = GG => GG.sessionStore.create().list().map(s => s.id);
+  const newSids = (GG, before) => sidsOf(GG).filter(id => before.indexOf(id) < 0);
+  const cleanupS = (GG, before) => newSids(GG, before).forEach(id => GG.sessionStore.create().remove(id));
+  const until = (fn, ms = 8000) => new Promise((resolve, reject) => {
+    const t0 = Date.now();
+    (function poll() {
+      let v = null;
+      try { v = fn(); } catch (e) { v = null; }
+      if (v) { resolve(v); return; }
+      if (Date.now() - t0 > ms) { reject(new Error('等候逾時')); return; }
+      setTimeout(poll, 30);
+    })();
+  });
+  const shown = (f, sel) => { const x = q(f, sel); return !!x && !x.closest('[hidden]'); };
+  const appText = f => q(f, '#app').textContent + q(f, '#bar').textContent;
+
+  await T.check('問事頁（單一入口）：標題中性；勾一種時出現該方法的單卦選項且沒有「席」「合參」字樣；勾兩種說明開席；一種都沒勾有提示', async () => {
     const f = await openApp();
     try {
-      const W = f.contentWindow;
-      const desc = q(f, '#enter .entry-desc').textContent;
-      ['六爻', '梅花易數', '擲筊', '六十甲子籤'].forEach(k => T.ok(desc.indexOf(k) >= 0, '入口說明缺 ' + k));
+      const W = f.contentWindow, GG = W.GG, A = GG.ENTRY_TEXT.ask;
       q(f, '#enter').click();
-      ['liuyao', 'meihua', 'jiaobei', 'qian'].forEach(id => T.ok(q(f, `input[name="pm"][value="${id}"]`), '問事頁缺方法 ' + id));
-      pick(f, 'pm', 'jiaobei');
-      T.ok(!q(f, '#jb').hidden && q(f, '#jb').textContent.indexOf(W.GG.JIAOBEI.yesNoHint) >= 0, '選擲筊沒有顯示是非題提示');
-      T.ok(q(f, '#ly').hidden && q(f, '#qn').hidden, '選擲筊時其他方法的選項應收起');
-      pick(f, 'pm', 'qian');
-      T.ok(!q(f, '#qn').hidden && q(f, '#jb').hidden, '選籤時只顯示籤的選項');
-      noHScroll(f, '問事頁');
-      pick(f, 'pm', 'liuyao');
-      T.ok(q(f, '#jb').hidden && q(f, '#qn').hidden && !q(f, '#ly').hidden, '選六爻時擲筊與籤的選項應收起');
+      T.eq(q(f, '.q-eyebrow').textContent, A.eyebrow, '眉標');
+      T.eq(A.eyebrow, '問事');
+      T.ok(!/多法合參/.test(appText(f)), '標題不該再寫多法合參');
+      ['liuyao', 'meihua', 'jiaobei', 'qian'].forEach(id => T.ok(q(f, `.hs-method[data-m="${id}"] input[type="checkbox"]`), '問事頁缺方法 ' + id));
+      icons(f, ['gua-card'], '問事頁');
+      check(f, []);
+      T.eq(q(f, '#modenote').textContent, A.modeNone, '都沒勾的說明');
+      q(f, '#q').value = '測試：都沒勾方法';
+      q(f, '#next').click();
+      T.eq(q(f, '#pickmsg').textContent, GG.HESHEN_TEXT.pickNone, '都沒勾要提示');
+      T.ok(q(f, '#hs-list'), '都沒勾時留在問事頁');
+      // 擲筊：是非題提示；不收觀察登記
+      check(f, ['jiaobei']);
+      T.ok(shown(f, '[data-solo="jiaobei"]') && q(f, '[data-solo="jiaobei"]').textContent.indexOf(GG.JIAOBEI.yesNoHint) >= 0, '只勾擲筊要顯示是非題提示');
+      T.ok(!shown(f, '[data-solo="liuyao"]') && !shown(f, '[data-solo="meihua"]'), '其他方法的單卦選項應收起');
+      T.ok(!shown(f, '#watch'), '擲筊不顯示觀察登記');
+      T.ok(q(f, 'input[name="opt-jiaobei"][value="online"]') && q(f, 'input[name="opt-jiaobei"][value="physical"]'), '擲筊的線上／實體方式');
+      T.eq(q(f, '#modenote').textContent, A.modeOne, '勾一種的說明');
+      T.ok(!/席|合參/.test(appText(f)), '只勾一種時畫面不該有「席」「合參」：' + (appText(f).match(/.{0,12}(席|合參).{0,12}/) || [''])[0]);
+      // 六爻：起卦工具（銅錢／蓍草）與擲錢方式（線上／實體）
+      check(f, ['liuyao']);
+      T.ok(q(f, 'input[name="opt-liuyao"][value="coins"]') && q(f, 'input[name="opt-liuyao"][value="yarrow"]'), '六爻的起卦工具');
+      pick(f, 'opt-liuyao', 'coins');
+      T.ok(shown(f, '#mset') && q(f, 'input[name="m"][value="crypto"]') && q(f, 'input[name="m"][value="manual"]'), '銅錢要能選線上或實體');
+      T.ok(!shown(f, '#odds'), '銅錢不顯示蓍草機率說明');
+      T.ok(shown(f, '#watch') && shown(f, '#tfields') && !shown(f, '#tlock'), '六爻顯示觀察登記與起卦時間');
+      pick(f, 'opt-liuyao', 'yarrow');
+      T.ok(!shown(f, '#mset') && shown(f, '#odds'), '蓍草收起擲錢方式、顯示機率說明');
+      T.ok(!/席|合參/.test(appText(f)), '只勾六爻時畫面不該有「席」「合參」');
+      // 梅花：時間鎖定、數字起卦欄
+      check(f, ['meihua']);
+      T.ok(shown(f, '#watch') && !shown(f, '#tfields') && shown(f, '#tlock'), '梅花的起卦時間鎖定');
+      pick(f, 'opt-meihua', 'numbers');
+      T.ok(shown(f, '#n1') && shown(f, '#n2'), '數字起卦要出現兩個數字欄');
+      pick(f, 'opt-meihua', 'time');
+      T.ok(!shown(f, '#n1'), '時間起卦不顯示數字欄');
+      // 籤：線上／實體，不收觀察登記
+      check(f, ['qian']);
+      T.ok(q(f, 'input[name="opt-qian"][value="online"]') && q(f, 'input[name="opt-qian"][value="temple"]'), '籤的線上／實體');
+      T.ok(!shown(f, '#watch'), '籤不顯示觀察登記');
+      T.ok(!/席|合參/.test(appText(f)), '只勾籤時畫面不該有「席」「合參」');
+      noHScroll(f, '問事頁（勾一種）');
+      // 勾兩種：說明開席，單卦選項全部收起
+      check(f, ['liuyao', 'qian']);
+      T.eq(q(f, '#modenote').textContent, A.modeMany(2), '勾兩種的說明');
+      T.ok(/開席/.test(q(f, '#modenote').textContent), '勾兩種要說明開席');
+      T.ok(shown(f, '#ordernote'), '勾兩種才說明順序');
+      T.ok(!shown(f, '#watch') && !shown(f, '#mset') && !shown(f, '[data-solo="liuyao"]'), '勾兩種時單卦選項收起');
+      noHScroll(f, '問事頁（勾兩種）');
     } finally { f.remove(); }
+  });
+
+  await T.check('只勾六爻・銅錢・線上擲古錢：靜心頁有月亮圖案，擲六爻後存檔；24 小時內同一問題會提醒，返回修改帶回內容', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG;
+    const before = idsOf(GG);
+    const question = '測試：六爻單卦線上擲錢 ' + Date.now();
+    try {
+      q(f, '#enter').click();
+      q(f, '#q').value = question;
+      check(f, ['liuyao']);
+      pick(f, 'opt-liuyao', 'coins');
+      pick(f, 'm', 'crypto');
+      q(f, '#watch').open = true;
+      q(f, '#wc').value = '一週內有回音';
+      q(f, '#next').click();
+      T.ok(!q(f, '#force'), '新問題不該出現相似提醒');
+      T.ok(/靜好了，開始擲錢/.test(q(f, '#start').textContent), '靜心頁按鈕：' + q(f, '#start').textContent);
+      icons(f, ['moon'], '靜心頁');
+      T.ok(!/席|合參/.test(appText(f)), '單卦靜心頁不該有「席」「合參」');
+      noHScroll(f, '靜心頁');
+      q(f, '#start').click();
+      for (let i = 0; i < 6; i++) {
+        await until(() => { const b = q(f, '#toss'); return b && !b.disabled && q(f, '.q-eyebrow').textContent.indexOf('（' + i + '/6）') >= 0; });
+        q(f, '#toss').click();
+      }
+      await until(() => q(f, '#toss') && /看卦象/.test(q(f, '#toss').textContent) && !q(f, '#toss').disabled);
+      const made = newIds(GG, before);
+      T.eq(made.length, 1, '六爻擲完應存一筆');
+      const r = GG.store.create().get(made[0]);
+      T.eq(GG.methods.methodOf(r), 'liuyao', 'method');
+      T.eq(r.castMethod, 'crypto', 'castMethod');
+      T.eq(r.castTool, 'coins', 'castTool');
+      T.eq(r.coins.length, 6, '六爻');
+      T.eq(r.watch.criteria, '一週內有回音', '觀察登記照存');
+      T.ok(!r.sessionId, '單卦不屬於席');
+      q(f, '#toss').click();
+      T.ok(q(f, '#new'), '看卦象後進判讀頁');
+      // 同一問題再問：24 小時內提醒
+      q(f, '#new').click();
+      T.ok(q(f, '#hs-list'), '「再問一件事」回到問事頁');
+      q(f, '#q').value = question;
+      check(f, ['liuyao']);
+      q(f, '#next').click();
+      T.ok(q(f, '#force') && q(f, '#seeOld'), '24 小時內同一問題要提醒');
+      T.eq(newIds(GG, before).length, 1, '提醒時不該存檔');
+      q(f, '#force').click();
+      T.ok(q(f, '#start'), '仍要起卦就進靜心頁');
+      q(f, '#back').click();
+      T.eq(q(f, '#q').value, question, '返回修改要帶回問題');
+      T.ok(q(f, '.hs-method[data-m="liuyao"] input[type="checkbox"]').checked, '返回修改要保留勾選');
+    } finally { cleanup(GG, before); f.remove(); }
+  });
+
+  await T.check('返回修改：單卦（六爻蓍草＋觀察、實體銅錢、實體筊杯、實體籤）與開席確認頁都回到問事頁並保留內容', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG;
+    const before = idsOf(GG), sBefore = sidsOf(GG);
+    const checkedIds = () => [...W.document.querySelectorAll('.hs-method')].filter(li => li.querySelector('input[type="checkbox"]').checked).map(li => li.dataset.m);
+    const val = name => { const x = q(f, `input[name="${name}"]:checked`); return x ? x.value : ''; };
+    const go = () => { q(f, '#next').click(); if (q(f, '#force')) q(f, '#force').click(); };
+    try {
+      q(f, '#enter').click();
+      q(f, '#q').value = '測試：返回修改 ' + Date.now();
+      const question = q(f, '#q').value;
+      check(f, ['liuyao']);
+      pick(f, 'opt-liuyao', 'yarrow');
+      q(f, '#watch').open = true;
+      q(f, '#wc').value = '對方回覆';
+      q(f, '#p').value = 'approx';
+      go();
+      T.ok(/分蓍/.test(q(f, '#start').textContent), '蓍草靜心頁');
+      q(f, '#back').click();
+      T.eq(q(f, '#q').value, question, '問題');
+      T.deepEq(checkedIds(), ['liuyao'], '勾選');
+      T.eq(val('opt-liuyao'), 'yarrow', '起卦工具');
+      T.eq(q(f, '#wc').value, '對方回覆', '怎樣算應驗');
+      T.eq(q(f, '#p').value, 'approx', '時間精度');
+      T.ok(q(f, '#watch').open && shown(f, '#watch'), '觀察區保持展開');
+      pick(f, 'opt-liuyao', 'coins');
+      pick(f, 'm', 'manual');
+      go();
+      T.ok(text(f).indexOf('準備好三枚銅錢') >= 0, '實體銅錢靜心頁');
+      q(f, '#back').click();
+      T.eq(val('m'), 'manual', '擲錢方式');
+      check(f, ['jiaobei']);
+      pick(f, 'opt-jiaobei', 'physical');
+      go();
+      T.ok(text(f).indexOf(GG.JIAOBEI_TEXT.calmPhysical) >= 0, '實體筊杯靜心頁');
+      icons(f, ['moon'], '擲筊靜心頁');
+      q(f, '#back').click();
+      T.deepEq(checkedIds(), ['jiaobei'], '擲筊勾選');
+      T.eq(val('opt-jiaobei'), 'physical', '擲筊方式');
+      check(f, ['qian']);
+      pick(f, 'opt-qian', 'temple');
+      go();
+      T.ok(q(f, '#qt-num'), '實體籤直接進輸入頁');
+      T.ok(/返回修改/.test(q(f, '#back').textContent), '實體籤（單卦）返回鍵');
+      q(f, '#back').click();
+      T.eq(val('opt-qian'), 'temple', '籤的方式');
+      T.eq(q(f, '#q').value, question, '多次返回後問題仍在');
+      // 勾兩種 → 開席確認 → 返回修改
+      check(f, ['liuyao', 'meihua']);
+      pick(f, 'opt-meihua', 'numbers');
+      q(f, '#next').click();
+      T.ok(q(f, '#open') && /開席/.test(text(f)), '勾兩種進確認開席頁');
+      T.eq(newSids(GG, sBefore).length, 0, '確認前不建立席');
+      q(f, '#back').click();
+      T.deepEq(checkedIds(), ['liuyao', 'meihua'], '開席頁返回保留勾選');
+      T.eq(val('opt-meihua'), 'numbers', '開席頁返回保留起卦方式');
+      T.eq(q(f, '#q').value, question, '開席頁返回保留問題');
+      T.eq(newIds(GG, before).length, 0, '都沒有存檔');
+      // 紀錄頁：雲朵圖案
+      q(f, '#logo').click();
+      q(f, '#hist').click();
+      icons(f, ['cloud'], '紀錄頁');
+      noHScroll(f, '紀錄頁');
+    } finally { cleanup(GG, before); cleanupS(GG, sBefore); f.remove(); }
+  });
+
+  await T.check('只勾梅花・數字起卦：數字不合格擋下；合格就靜心並起卦存檔', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG;
+    const before = idsOf(GG);
+    try {
+      q(f, '#enter').click();
+      q(f, '#q').value = '測試：梅花單卦數字 ' + Date.now();
+      check(f, ['meihua']);
+      pick(f, 'opt-meihua', 'numbers');
+      setVal(f, '#n1', '0'); setVal(f, '#n2', '5');
+      q(f, '#next').click();
+      T.eq(q(f, '#nummsg').textContent, GG.MEIHUA_NOTES.numbersInvalid, '數字不合格要提示');
+      setVal(f, '#n1', '12'); setVal(f, '#n2', '34');
+      q(f, '#next').click();
+      if (q(f, '#force')) q(f, '#force').click();
+      T.ok(text(f).indexOf('12、34') >= 0, '靜心頁列出數字');
+      q(f, '#start').click();
+      const made = newIds(GG, before);
+      T.eq(made.length, 1, '梅花起卦存一筆');
+      T.eq(GG.methods.methodOf(GG.store.create().get(made[0])), 'meihua', 'method');
+    } finally { cleanup(GG, before); f.remove(); }
   });
 
   await T.check('擲筊（線上）：擲出兩片筊面；結果頁有名稱、筊面、意義、機率說明，沒有重擲與 AI 按鈕；紀錄頁標擲筊', async () => {
@@ -201,7 +428,7 @@ T.suite('page', async () => {
     try {
       rigRandom(W, { 2: [[1, 0]] }); // 一平一凸＝聖筊
       q(f, '#enter').click();
-      ask(f, '測試：擲筊線上這件事可以嗎', 'jiaobei', 'jbo', 'online');
+      ask(f, '測試：擲筊線上這件事可以嗎', 'jiaobei', 'online');
       q(f, '#start').click();
       T.eq(W.document.querySelectorAll('.jb-piece').length, 2, '擲筊頁應有兩片筊杯');
       q(f, '#toss').click();
@@ -236,7 +463,7 @@ T.suite('page', async () => {
     const before = idsOf(GG);
     try {
       q(f, '#enter').click();
-      ask(f, '測試：實體筊杯問一件事可不可行', 'jiaobei', 'jbo', 'physical');
+      ask(f, '測試：實體筊杯問一件事可不可行', 'jiaobei', 'physical');
       q(f, '#start').click();
       T.eq(W.document.querySelectorAll('.jb-pick').length, 3, '實體筊杯要有三個選項');
       T.ok(q(f, '#toss').disabled, '還沒選結果時確定鍵應停用');
@@ -278,7 +505,7 @@ T.suite('page', async () => {
       // 第一支：位元組 32 → 第 33 籤；擲筊兩凸＝陰筊。重抽：位元組 4 → 第 5 籤；一平一凸＝聖筊。
       rigRandom(W, { 1: [[32], [4]], 2: [[0, 0], [1, 0]] });
       q(f, '#enter').click();
-      ask(f, '測試：線上求籤看看這件事', 'qian', 'qno', 'online');
+      ask(f, '測試：線上求籤看看這件事', 'qian', 'online');
       T.ok(/求籤/.test(q(f, '#start').textContent), '靜心頁的按鈕應為求籤');
       q(f, '#start').click();
       const num = await waitFor(f, '#qn-number');
@@ -339,7 +566,7 @@ T.suite('page', async () => {
       rigRandom(W, { 1: [[0]], 2: [[0, 0]] });
       W.confirm = () => true; // 離開確認直接按確定
       q(f, '#enter').click();
-      ask(f, '測試：求籤到一半就離開', 'qian', 'qno', 'online');
+      ask(f, '測試：求籤到一半就離開', 'qian', 'online');
       q(f, '#start').click();
       await waitFor(f, '#confirm');
       q(f, '#confirm').click();
@@ -357,7 +584,7 @@ T.suite('page', async () => {
     const slip2 = GG.qian.find('60jiazi', 'std-60', 2);
     try {
       q(f, '#enter').click();
-      ask(f, '測試：廟裡抽到的實體籤', 'qian', 'qno', 'temple');
+      ask(f, '測試：廟裡抽到的實體籤', 'qian', 'temple');
       T.ok(q(f, 'input[name="trad"]'), '沒有籤系選項');
       T.ok(q(f, '#qt-user').hidden, '一開始不該出現原文欄');
       pick(f, 'trad', 'other');
@@ -395,7 +622,7 @@ T.suite('page', async () => {
       T.eq(r.slip.temple, '測試宮', 'temple');
       // 一致：存本工具版本，典故有異文的標「來源有異文」。
       q(f, '#new').click();
-      ask(f, '測試：另一支實體籤與本工具相同', 'qian', 'qno', 'temple');
+      ask(f, '測試：另一支實體籤與本工具相同', 'qian', 'temple');
       pick(f, 'trad', '60jiazi');
       setVal(f, '#qt-num', '2');
       pick(f, 'match', 'yes');
@@ -424,7 +651,7 @@ T.suite('page', async () => {
     try {
       GG.QIAN = undefined; // 只改 iframe 內的記憶體，模擬資料檔沒有載入
       q(f, '#enter').click();
-      ask(f, '測試：籤詩資料沒有載入時求籤', 'qian', 'qno', 'online');
+      ask(f, '測試：籤詩資料沒有載入時求籤', 'qian', 'online');
       q(f, '#start').click();
       T.ok(!q(f, '#qn-number'), '資料檔缺漏時不該開始求籤');
       T.ok(text(f).indexOf(GG.QIAN_TEXT.dataMissing) >= 0, '要顯示資料缺漏的說明');
@@ -432,7 +659,7 @@ T.suite('page', async () => {
       q(f, '#logo').click();
       T.ok(q(f, '#enter'), '沒有抽籤，離開不需確認');
       q(f, '#enter').click();
-      ask(f, '測試：籤詩資料沒有載入時記實體籤', 'qian', 'qno', 'temple');
+      ask(f, '測試：籤詩資料沒有載入時記實體籤', 'qian', 'temple');
       setVal(f, '#qt-num', '2');
       T.ok(text(f).indexOf(GG.QIAN_TEXT.dataMissingTemple) >= 0, '實體籤查不到版本時要顯示錯誤');
       T.eq(newIds(GG, before).length, 0, '不該存下紀錄');
@@ -447,7 +674,7 @@ T.suite('page', async () => {
     const srcTitle = id => GG.SOURCES.find(s => s.id === id).title;
     const open = (n, first) => {
       if (!first) q(f, '#new').click(); else q(f, '#enter').click();
-      ask(f, '測試：終審異文第 ' + n + ' 籤', 'qian', 'qno', 'temple');
+      ask(f, '測試：終審異文第 ' + n + ' 籤', 'qian', 'temple');
       setVal(f, '#qt-num', String(n));
       T.ok(q(f, '#qt-version').textContent.indexOf(QT.templeVersion(n, GG.qian.find('60jiazi', 'std-60', n).ganzhi)) >= 0, '實體籤本工具版本標示');
       pick(f, 'match', 'yes');
@@ -497,7 +724,7 @@ T.suite('page', async () => {
     const GG = f.contentWindow.GG, QT = GG.QIAN_TEXT;
     try {
       q(f, '#enter').click();
-      ask(f, '測試：實體籤原文說明', 'qian', 'qno', 'temple');
+      ask(f, '測試：實體籤原文說明', 'qian', 'temple');
       pick(f, 'trad', 'other');
       const n = q(f, '#qt-ai-note');
       T.ok(n && !q(f, '#qt-user').hidden && q(f, '#qt-user').contains(n), '原文欄附近要有說明');
@@ -507,9 +734,6 @@ T.suite('page', async () => {
   });
 
   // ───── 3b Task 8：多法合參接上擲筊與六十甲子籤 ─────
-  const sidsOf = GG => GG.sessionStore.create().list().map(s => s.id);
-  const newSids = (GG, before) => sidsOf(GG).filter(id => before.indexOf(id) < 0);
-  const cleanupS = (GG, before) => newSids(GG, before).forEach(id => GG.sessionStore.create().remove(id));
   const pad2 = n => String(n).padStart(2, '0');
   const localInput = d => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + 'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
 
@@ -523,7 +747,7 @@ T.suite('page', async () => {
       rigRandom(W, { 1: [[32], [4]], 2: [[1, 0], [0, 0], [1, 0]] });
       const asked = [];
       W.confirm = m => { asked.push(m); return true; };
-      q(f, '#enter-multi').click();
+      q(f, '#enter').click();
       T.eq(W.document.querySelectorAll('.hs-method').length, 4, '方法清單要有四種');
       q(f, '#q').value = '測試：多法合參含擲筊與籤';
       ['meihua', 'jiaobei', 'qian'].forEach(id => { q(f, `.hs-method[data-m="${id}"] input[type="checkbox"]`).checked = true; });
