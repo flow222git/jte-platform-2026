@@ -108,7 +108,7 @@
     const E = GG.ENTRY_TEXT || { title: '開始問事', sub: '', desc: '' };
     // 開場文案在資料檔 ENTRY_TEXT（motto、intro：每段一個陣列、一行一個字串）。
     const intro = (E.intro || []).map(b => `<div class="intro-block"><p>${b.map(esc).join('<br>')}</p></div>`).join('');
-    render(`${iconHTML('eye', 'ic-eye')}<p class="intro-motto">${esc(E.motto || '')}</p>
+    render(`${iconHTML('logo', 'ic-logo')}<p class="intro-motto">${esc(E.motto || '')}</p>
       <div class="intro">${iconHTML('mountainPath', 'ic-mountain')}<div class="intro-text">
         ${intro}
       </div></div>
