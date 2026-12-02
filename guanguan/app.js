@@ -1371,7 +1371,7 @@
     const tname = tradName(trad);
     const title = tname && slip.slipId != null ? QT.slipTitle(tname, slip.slipId, null)
       : qianMethodName(r) + (slip.slipId != null ? ' ' + QT.slipNo(slip.slipId) : '');
-    let body;
+    let body, more = '';
     if (slip.textSource === 'user') {
       const sm = GG.methods.summary(r);
       body = `<section class="anchor qian-user"><h2>${esc(title)}<span class="tag warn">${esc(QT.unconfirmed)}</span></h2>
@@ -1386,8 +1386,16 @@
       const guandi = s.palace != null;
       const mark = s.ganzhi || s.palace;
       const grades = guandi ? gradeItems(s.grades) : [];
-      body = `<section class="anchor qian-slip"><h2>${esc(title)}${mark ? `（${esc(mark)}）` : ''}</h2>
+      // 重點：籤號、籤題（關帝）、詩、吉凶；干支宮位、出處、對校、異文、典故收進「完整資料」。
+      // 籤紙有寫吉凶時以籤紙為準，不再另列網路來源的等第。
+      const paperGrade = slip.paper && slip.paper.grade;
+      const keyGrades = paperGrade ? [] : [...new Set((Array.isArray(s.grades) ? s.grades : []).map(g => g && g.text).filter(Boolean))];
+      body = `<section class="anchor qian-slip"><h2>${esc(title)}</h2>
+        ${guandi && s.title ? `<p class="qian-sub">${esc(s.title)}</p>` : ''}
         <div class="qian-poem" id="qian-poem">${QUI.poemHTML(s.lines)}</div>
+        ${keyGrades.length ? `<p class="qian-key" id="qian-key">${esc(QT.plain.gradeKey(keyGrades))}</p>` : ''}
+      </section>`;
+      more = `${mark ? `<p class="fine">${esc(title)}（${esc(mark)}）</p>` : ''}
         <dl class="ty">
           ${guandi ? `<div><dt>${esc(L.palace)}</dt><dd id="qian-palace">${esc(s.palace)}</dd></div>
           <div><dt>${esc(L.title)}</dt><dd id="qian-title">${esc(s.title)}</dd></div>
@@ -1400,8 +1408,7 @@
         ${variantsHTML(slip)}
         ${al.length ? `<div class="qian-allusions"><h3>${esc(L.allusions)}</h3>
           ${al.some(a => a.status === 'pending') ? `<p class="fine" id="qian-allusions-note">${esc(QT.allusionsNote)}</p>` : ''}<ul>${al.map(a =>
-          `<li>${esc(a.title)}${a.status === 'disputed' || a.status === 'pending' ? `<span class="tag warn">${esc(STATUS[a.status])}</span>` : ''}</li>`).join('')}</ul></div>` : ''}
-      </section>`;
+          `<li>${esc(a.title)}${a.status === 'disputed' || a.status === 'pending' ? `<span class="tag warn">${esc(STATUS[a.status])}</span>` : ''}</li>`).join('')}</ul></div>` : ''}`;
     }
     const drawList = draws.map((p, i) => drawItem(trad, p, i)).join('');
     // 席內中途離開過：席記下的抽籤次數多於這筆紀錄的 draws，另起一行寫整席總數（原本那行不改）。
@@ -1411,16 +1418,19 @@
     render(`${backLink()}${iconHTML('qianSlip', 'ic-head')}<p class="q-eyebrow">${esc(qianMethodName(r))} · ${esc(QT.slipEyebrow)}</p>
       ${st.html}${saveErrorHTML(saveError)}
       <div class="buyi-q">你問：${esc(r.question)}</div>
-      ${timesHTML(r)}
       ${qianBeforeSession(r) ? `<div class="notice warn">${esc(QT.beforeSession)}</div>` : ''}
-      <p class="frame-note">${esc(slip.textSource === 'user' ? QT.userFrame : QT.of(trad, 'frame'))}</p>
       ${body}
       ${paperHTML(slip)}
       ${seatTotal}
-      ${trad === null ? '' : `<p class="fine">${esc(QT.of(trad, 'versionNote'))}</p>`}
-      ${online ? `<p class="fine">${esc(QT.confirmNote)}</p><p class="fine">${esc(QT.skipAskNote)}</p>` : ''}
       ${riskHTML(r)}
       <section class="ai" id="ai" aria-labelledby="ai-h"></section>
+      <details class="more qian-more" id="qian-more"><summary>${esc(QT.plain.moreTitle)}</summary>
+        <p class="frame-note">${esc(slip.textSource === 'user' ? QT.userFrame : QT.of(trad, 'frame'))}</p>
+        ${more}
+        ${trad === null ? '' : `<p class="fine">${esc(QT.of(trad, 'versionNote'))}</p>`}
+        ${online ? `<p class="fine">${esc(QT.confirmNote)}</p><p class="fine">${esc(QT.skipAskNote)}</p>` : ''}
+        ${timesHTML(r)}
+      </details>
       ${saveError ? watchHTML(r) : reviewHTML(r)}
       ${drawList ? `<details class="more"><summary>${esc(QT.drawsTitle)}</summary><ol class="qn-past">${drawList}</ol></details>` : ''}
       ${saveError ? '' : followupHTML(r)}
@@ -1428,7 +1438,7 @@
     aiSection(r, by('ai'), {
       canAsk: GG.CONFIG.aiQian === true && GG.CONFIG.aiNewMethods === true,
       ask: () => GG.ai.interpretQian(r),
-      consent: GG.CONFIG.aiQianConsent, title: QT.aiTitle, first: QT.aiButton, redo: QT.aiRedo
+      consent: GG.CONFIG.aiQianConsent, title: QT.aiTitle, first: QT.aiButton, redo: QT.aiRedo, plain: QT.plain
     });
     bindRecord(r);
   }
@@ -1479,6 +1489,31 @@
     });
     return out;
   }
+  // 白話版（目前用在 AI 解籤）：依【小標】分段，小標換成 plain.aiHeads 的白話名稱；plain.aiOpen 的段落直接顯示，
+  // 其餘依原順序收進「看完整解籤」。讀不到任何認得的小標時，照 aiTextNodes 全部顯示。文字一律走 textContent。
+  function aiPlainNodes(text, plain) {
+    const secs = [];
+    let cur = null;
+    aiTextNodes(text).forEach(n => {
+      if (n.className === 'ai-h') { cur = { key: n.textContent.replace(/^【|】$/g, ''), nodes: [n] }; secs.push(cur); }
+      else if (cur) cur.nodes.push(n);
+      else secs.push({ key: '', nodes: [n] });
+    });
+    const known = secs.filter(s => Object.prototype.hasOwnProperty.call(plain.aiHeads, s.key));
+    if (!known.length) return aiTextNodes(text);
+    known.forEach(s => { s.nodes[0].textContent = plain.aiHeads[s.key]; });
+    const open = secs.filter(s => !s.key || plain.aiOpen.indexOf(s.key) >= 0);
+    const rest = secs.filter(s => open.indexOf(s) < 0);
+    const out = [];
+    open.forEach(s => s.nodes.forEach(n => out.push(n)));
+    if (rest.length) {
+      const d = el('details', 'more ai-more');
+      d.appendChild(el('summary', null, plain.aiMore));
+      rest.forEach(s => s.nodes.forEach(n => d.appendChild(n)));
+      out.push(d);
+    }
+    return out;
+  }
   const CHART_DROPPED = '這次 AI 沒有讀到六爻排盤（資料未通過檢查）';
   // opts 讓籤詩頁沿用同一區（結果一樣以 addAiReading 追加在紀錄上）：canAsk 為 false 時不出現按鈕、沒有舊結果就整區拿掉。
   function aiSection(r, box, opts) {
@@ -1498,7 +1533,8 @@
         const meta = el('p', 'when', (x.at ? fmt(x.at) : '') + (x.model ? '・' + x.model : ''));
         item.appendChild(meta);
         item.appendChild(el('p', 'ai-label', GG.CONFIG.aiLabel));
-        aiTextNodes(x.text).forEach(n => item.appendChild(n));
+        if (o.plain) aiPlainNodes(x.text, o.plain).forEach(n => item.appendChild(n));
+        else aiTextNodes(x.text).forEach(n => item.appendChild(n));
         if (x.chartDropped) item.appendChild(el('p', 'fine', CHART_DROPPED));
         if (x.unsaved) item.appendChild(el('p', 'notice warn', '這則解讀沒有存進紀錄（' + x.unsaved + '）。離開這一頁就會消失，需要的話請先自行複製。'));
         box.appendChild(item);

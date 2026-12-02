@@ -295,6 +295,9 @@ details.rules p{margin-top:6px}
 .qn-gz{font-family:var(--serif);font-size:16px;color:var(--ink-soft);margin:2px 0 0;letter-spacing:.24em}
 .qn-past{margin:6px 0 0;padding-left:20px;font-size:13px;color:var(--ink-soft)}
 .qian-poem{margin:8px 0 12px}
+.qian-sub{font-family:var(--serif);color:var(--ink-soft);margin:-2px 0 4px}
+.qian-key{font-family:var(--serif);font-size:18px;color:var(--accent);margin:4px 0 0}
+.qian-more>summary,.ai-more>summary{margin-bottom:6px}
 .qian-line{font-family:var(--serif);font-size:18px;line-height:1.9;margin:0;letter-spacing:.06em;overflow-wrap:anywhere}
 .qian-usertext{white-space:pre-line;overflow-wrap:anywhere;margin:6px 0}
 .qian-allusions,.qian-variants{border-top:1px solid var(--line);margin-top:12px;padding-top:8px}
