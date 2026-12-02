@@ -1,7 +1,7 @@
 // 首頁 index.html 的發版檢查：本機 script 與樣式表都要帶同一個 ?v= 版本號，避免瀏覽器快取到新舊混搭的檔案。
 // 注意：這個測試檔用的是真實同源 localStorage（會建立並清掉測試資料），請在乾淨的瀏覽器設定檔（無個人資料）下執行。
 T.suite('page', async () => {
-  const VERSION = '3d6';
+  const VERSION = '3d7';
   const localRefs = async () => {
     const html = await (await fetch('../index.html', { cache: 'no-store' })).text();
     const refs = [];
@@ -713,6 +713,43 @@ T.suite('page', async () => {
       q(f, '#back').click();
       T.ok(q(f, '#enter-jieqian'), '確定離開回首頁');
       T.eq(newIds(GG, before).length, 1, '離開不該多存紀錄');
+    } finally { cleanup(GG, before); f.remove(); }
+  });
+  await T.check('解籤判讀頁白話版：重點（籤題、詩、吉凶）直接顯示，宮位與出處收進完整資料；AI 解籤小標白話、後段收合', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, P = GG.QIAN_TEXT.plain;
+    const before = idsOf(GG);
+    const s7 = GG.qian.find('guandi100', 'std-100', 7);
+    try {
+      q(f, '#enter-jieqian').click();
+      setVal(f, '#qt-question', '測試：白話判讀頁');
+      pick(f, 'trad', 'guandi100');
+      setVal(f, '#qt-num', '7');
+      pick(f, 'match', 'yes');
+      q(f, '#save').click();
+      await waitFor(f, '#qian-poem');
+      const more = q(f, '#qian-more');
+      T.ok(more && !more.open, '完整資料預設收起來');
+      T.ok(more.contains(q(f, '#qian-palace')) && more.contains(q(f, '#qian-grades')), '宮位、各來源等第在完整資料裡');
+      T.ok(!q(f, '.qian-slip').contains(q(f, '#qian-palace')), '重點區不出現宮位');
+      T.ok(q(f, '.qian-slip h2').textContent.indexOf('（') < 0, '標題不帶宮位括號');
+      T.eq(q(f, '.qian-sub').textContent, s7.title, '籤題直接顯示');
+      const texts = [...new Set(s7.grades.map(g => g.text))];
+      T.eq(q(f, '#qian-key').textContent, P.gradeKey(texts), '吉凶重點去重後並列');
+      // AI 解籤：存一則五段解讀後重開，前兩段顯示白話小標，其餘收進「看完整解籤」
+      const id = newIds(GG, before)[0];
+      const ai = ['【一句定錨】', '重點一句。', '', '【詩句白話】', '白話。', '', '【與這個問題的對照】', '對照。', '', '【可觀察的訊號】', '訊號。', '', '【限制】', '限制。'].join(String.fromCharCode(10));
+      T.ok(GG.store.create().addAiReading(id, { text: ai, model: 'test' }).ok, '寫入測試解讀');
+      q(f, '#hist').click();
+      q(f, `.row[data-id="${id}"]`).click();
+      await waitFor(f, '.ai-item');
+      const item = q(f, '.ai-item');
+      const heads = [...item.querySelectorAll('.ai-h')].map(x => x.textContent);
+      T.eq(heads.join('|'), '重點|對你問的事|籤詩在說什麼|可以留意的事|提醒', '小標換白話、顯示段在前：' + heads.join('|'));
+      const d = item.querySelector('details.ai-more');
+      T.ok(d && !d.open && d.querySelector('summary').textContent === P.aiMore, '其餘段落收進看完整解籤');
+      T.ok(!d.textContent.includes('重點一句') && d.textContent.includes('白話。') && d.textContent.includes('限制。'), '顯示段與收合段內容分對');
+      T.ok(!/【/.test(item.textContent), '畫面不再出現【】小標');
     } finally { cleanup(GG, before); f.remove(); }
   });
   // ───── 3b Task 7 審查小項：揭曉前資料檔缺漏的出路 ─────
@@ -1459,7 +1496,8 @@ T.suite('page', async () => {
       const r = GG.store.create().get(made[0]);
       T.eq(r.slip.tradition, 'guandi100'); T.eq(r.slip.version, 'std-100'); T.eq(r.slip.slipId, 99);
       T.deepEq(r.slip.draws.map(d => d.number), [88, 99]);
-      T.ok(q(f, '.qian-slip h2').textContent.indexOf('關帝一百籤 第 99 籤（癸壬）') >= 0, '標題括號放宮位：' + q(f, '.qian-slip h2').textContent);
+      T.eq(q(f, '.qian-slip h2').textContent, '關帝一百籤 第 99 籤', '重點標題不帶宮位：' + q(f, '.qian-slip h2').textContent);
+      T.ok(q(f, '#qian-more').textContent.indexOf('關帝一百籤 第 99 籤（癸壬）') >= 0, '完整資料裡標題括號放宮位');
       T.eq(q(f, '#qian-palace').textContent, s99.palace);
       T.eq(q(f, '#qian-title').textContent, s99.title);
       T.eq(q(f, '#qian-grades').textContent, '台灣好廟網：上吉；流年知否：上上', '各來源等第附出處名、不擇一');
