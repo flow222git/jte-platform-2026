@@ -357,7 +357,7 @@
 
 ## 3b 擲筊與六十甲子籤（2026-12-02 終審後）
 
-證據：`guanguan-qian` 分支（尚未合併），最終 commit fae8b40 之後補文件；設計文件 `docs/superpowers/specs/2026-12-02-guanguan-qian-3b-design.md`。測試 core 308/0、store 43/0；Worker harness 438/0（Worker 分支 PR #172，未合併、未部署）。對校報告 `guanguan/docs/qian-verification.md`。狀態字：完成／待部署／不做。
+證據：`guanguan-qian` 分支（尚未合併），最終 commit fae8b40 之後補文件；設計文件 `docs/superpowers/specs/2026-12-02-guanguan-qian-3b-design.md`。測試 core 308/0、store 43/0；Worker harness 440/0（Worker 分支 PR #172 6189827，未合併、未部署）。對校報告 `guanguan/docs/qian-verification.md`。狀態字：完成／待部署／不做。
 
 | ID | 要求（3b 設計章節） | 狀態 | 證據 / 備註 |
 |---|---|---|---|
@@ -371,7 +371,7 @@
 | Q8 | AI 解籤與合參與建議（§8）：`mode: 'qian'`、合參納入新方法、建議清單多兩筆 | 待部署 | 旗標 `aiQian`、`aiNewMethods` 現為 false；Worker PR #172 未合併部署；未在真模型實測。 |
 | Q9 | 資料契約（§9）：`method`、`jiaobei`、`slip`（含 `draws`、`textSnapshot`） | 完成 | 舊紀錄 `slip: null` 不受影響；匯出格式不變。快照加存 `checkedAgainst`。 |
 | Q10 | 畫面（§10）：方法選擇、擲筊頁、求籤頁、實體籤頁、375px、不用 emoji | 完成 | 判讀頁揭曉後讀資料檔目前的 `variants` 逐條列出。 |
-| Q11 | 測試（§11） | 完成 | core 308/0、store 43/0；Worker harness 438/0。 |
+| Q11 | 測試（§11） | 完成 | core 308/0、store 43/0；Worker harness 440/0。 |
 | Q12 | 不在 3b（§12）：拍照辨籤、其他籤系、白話解說、吉凶等第、請示筊、連三聖筊、典故故事 | 不做 | 另立 3c 或不做。 |
 
 ### 待使用者確認的指揮者決定
