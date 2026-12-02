@@ -117,9 +117,12 @@
       ${resumeHTML()}
       <button type="button" class="entry" id="enter">${iconHTML('qianCoins', 'ic-entry')}<div class="entry-title">${esc(E.title)}</div><div class="entry-sub">${esc(E.sub)}</div>
         <p class="entry-desc">${esc(E.desc)}</p><span class="entry-go">進入 →</span></button>
+      ${E.jieqian ? `<button type="button" class="entry" id="enter-jieqian">${iconHTML('camera', 'ic-entry')}<div class="entry-title">${esc(E.jieqian.title)}</div><div class="entry-sub">${esc(E.jieqian.sub)}</div>
+        <p class="entry-desc">${esc(E.jieqian.desc)}</p><span class="entry-go">進入 →</span></button>` : ''}
       <button type="button" class="hist-entry-link" id="hist">${iconHTML('journal', 'ic-btn')}我的問事紀錄 →</button>`);
     document.body.classList.add('is-home');
     by('enter').onclick = () => showAsk();
+    if (by('enter-jieqian')) by('enter-jieqian').onclick = showJieqian;
     by('hist').onclick = showHistory;
     bindResume();
   }
@@ -702,12 +705,20 @@
   // 實體籤：籤系、籤號、比對本工具版本；不一致或其他籤系時貼原文（必填）與廟名（選填）。求籤時間可補錄。
   // 3d：籤系清單取 GG.qian.traditions()，預選問事頁（或席計畫）的籤系；籤號範圍隨籤系首數。
   // 籤紙兩欄（選填，三種籤系都有）：#qt-grade 籤紙上的吉凶（單行）、#qt-matters 事項判語（一行一則，空行濾掉）。
+  // 線上解籤：首頁獨立入口。不經問事頁，直接進實體籤表單，問題欄放在表單裡。
+  function showJieqian() {
+    draft = { question: '', askedAt: null, pm: 'qian', castOption: 'temple', qianTrad: GG.qian.traditions()[0].id, jieqian: true };
+    showTempleQian();
+  }
   function showTempleQian() {
     const QT = GG.QIAN_TEXT;
     const seated = !!draft.seat;
+    const jq = !!draft.jieqian, JT = (GG.ENTRY_TEXT || {}).jieqian || {};
     const trads = GG.qian.traditions(), trad0 = draftTrad();
-    render(`${seated ? backLink() : backLink('← 返回修改')}${seatHTML()}${head(esc(qianName()) + ' · ' + esc(optionName('qian', 'temple')), esc(QT.templeTitle), esc(QT.templeHint))}
-      <div class="buyi-q">你問：${esc(draft.question)}</div>
+    render(`${seated || jq ? backLink() : backLink('← 返回修改')}${seatHTML()}${jq ? head(esc(JT.eyebrow), esc(JT.formTitle), esc(JT.formHint))
+      : head(esc(qianName()) + ' · ' + esc(optionName('qian', 'temple')), esc(QT.templeTitle), esc(QT.templeHint))}
+      ${jq ? `<label class="field"><span>${esc(JT.questionLabel)}</span><textarea id="qt-question" rows="3" maxlength="300" placeholder="${esc(JT.questionPlaceholder)}"></textarea></label>`
+        : `<div class="buyi-q">你問：${esc(draft.question)}</div>`}
       <div id="qt-photo"></div><div class="qp-result" id="qt-photo-result" hidden></div>
       <fieldset class="method"><legend>${esc(QT.traditionLegend)}</legend>
         ${trads.map(t => `<label><input type="radio" name="trad" value="${esc(t.id)}" ${t.id === trad0 ? 'checked' : ''}> ${esc(t.name)}</label>`).join('')}
@@ -734,9 +745,9 @@
       <p class="fine" id="qt-version-note"></p>`,
     `<button type="button" class="btn btn-primary" id="save">${esc(QT.saveLabel)}</button>`);
     // 席內比照其他輪次頁回首頁（席仍在「未完成的席」裡）；表單已填內容時先確認，免得白填。
-    const filled = () => ['qt-num', 'qt-text', 'qt-temple', 'qt-grade', 'qt-matters'].some(id => by(id).value.trim());
+    const filled = () => ['qt-question', 'qt-num', 'qt-text', 'qt-temple', 'qt-grade', 'qt-matters'].some(id => by(id) && by(id).value.trim());
     by('back').onclick = () => {
-      if (seated) {
+      if (seated || jq) {
         if (filled() && !confirm(QT.templeLeaveMsg)) return;
         draft = null; showHome(); return;
       }
@@ -889,6 +900,13 @@
     by('save').onclick = () => {
       const msg = by('qt-msg');
       const say = (t, el) => { msg.textContent = t; if (el) refocus(el); };
+      // 線上解籤：問題在表單裡，先確認有寫；存檔用的 question／askedAt 從這裡帶進草稿。
+      if (jq) {
+        const qv = by('qt-question').value.trim();
+        if (!qv) { say(JT.questionMissing, by('qt-question')); return; }
+        draft.question = qv;
+        draft.askedAt = draft.askedAt || new Date().toISOString();
+      }
       const t = curTrad(), other = !t, n = readNum(), m = picked('match');
       if (!other && !n) { say(QT.numberInvalid(t.count), by('qt-num')); return; }
       if (!other && !lookup(n)) { say(QT.dataMissingTemple); return; }
@@ -921,7 +939,7 @@
       draft = null;
       renderReading(saved.r, saved.error, saved.seatError);
     };
-    refocus(by('qt-num'));
+    refocus(by(jq ? 'qt-question' : 'qt-num'));
   }
 
   // 經文查證狀態，有勘誤就附註處數。
