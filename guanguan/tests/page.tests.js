@@ -1,7 +1,7 @@
 // 首頁 index.html 的發版檢查：本機 script 與樣式表都要帶同一個 ?v= 版本號，避免瀏覽器快取到新舊混搭的檔案。
 // 注意：這個測試檔用的是真實同源 localStorage（會建立並清掉測試資料），請在乾淨的瀏覽器設定檔（無個人資料）下執行。
 T.suite('page', async () => {
-  const VERSION = '3d16';
+  const VERSION = '3d17';
   const localRefs = async () => {
     const html = await (await fetch('../index.html', { cache: 'no-store' })).text();
     const refs = [];
@@ -59,6 +59,19 @@ T.suite('page', async () => {
   const noHScroll = (f, where) => {
     const d = f.contentWindow.document.documentElement;
     T.ok(d.scrollWidth <= d.clientWidth, where + ' 在 375px 寬度出現水平捲動：' + d.scrollWidth + ' > ' + d.clientWidth);
+  };
+  // 判讀頁兩區（2026-12-02）：先「白話解讀」再「警語與原文」；AI 區在白話區；框架說明在原文區；技術細節預設收起。
+  const zones = (f, GG, where) => {
+    const Z = GG.ZONE_TEXT, p = q(f, '#zone-plain'), o = q(f, '#zone-orig');
+    T.ok(p && o, where + ' 缺兩區');
+    if (!p || !o) return;
+    T.eq(p.querySelector('.zone-h').textContent, Z.plain, where + ' 白話區名');
+    T.eq(o.querySelector('.zone-h').textContent, Z.orig, where + ' 原文區名');
+    T.ok(p.compareDocumentPosition(o) & 4, where + ' 白話區要在原文區前面');
+    if (q(f, '#ai')) T.ok(p.contains(q(f, '#ai')), where + ' AI 區要在白話區');
+    T.ok(o.contains(q(f, '.frame-note')), where + ' 框架說明要在原文區');
+    const t = q(f, '#zone-tech');
+    T.ok(t && o.contains(t) && !t.open && t.querySelector('summary').textContent === Z.tech, where + ' 技術細節在原文區且預設收起');
   };
   // 裝飾圖案：檔名對、帶發版號、alt 空、aria-hidden、有 width／height，且不用 inline style。
   const icons = (f, names, where) => {
@@ -338,6 +351,23 @@ T.suite('page', async () => {
       T.ok(!r.sessionId, '單卦不屬於席');
       q(f, '#toss').click();
       T.ok(q(f, '#new'), '看卦象後進判讀頁');
+      zones(f, GG, '六爻判讀頁');
+      const zp = q(f, '#zone-plain'), zo = q(f, '#zone-orig'), P = GG.hex.byNumber(r.primaryHex);
+      T.ok(zp.contains(q(f, '.ly-key')) && q(f, '.ly-key h2').textContent.indexOf(P.fullName) === 0, '卦名重點在白話區');
+      T.ok(zo.contains(q(f, '.orig')) && zo.textContent.indexOf(GG.reading.anchor(r).original) >= 0, '經文原文在原文區');
+      T.ok(q(f, '#zone-tech').contains(q(f, '.pair')), '卦圖在技術細節');
+      noHScroll(f, '六爻判讀頁');
+      q(f, '#zone-tech').open = true;
+      noHScroll(f, '六爻判讀頁（展開技術細節）');
+      q(f, '#zone-tech').open = false;
+      // 六爻 AI：存一則六段解讀後重開，小標換白話，限制與經文收進「看完整解讀」
+      const ai = ['【一句定錨】', '重點。', '', '【當下處境】', '處境。', '', '【經文怎麼說】', '經文。', '', '【可能的走向】', '走向。', '', '【可以做的事與觀察訊號】', '可做。', '', '【這次解讀的限制】', '限制。'].join(String.fromCharCode(10));
+      T.ok(GG.store.create().addAiReading(r.id, { text: ai, model: 'test' }).ok, '寫入測試解讀');
+      q(f, '#hist').click(); q(f, `.row[data-id="${r.id}"]`).click();
+      await waitFor(f, '.ai-item');
+      T.eq([...q(f, '.ai-item').querySelectorAll('.ai-h')].map(x => x.textContent).join('|'), '重點|可能的走向|可以做的事|現在的處境|經文在說什麼|提醒');
+      const d = q(f, '.ai-item details.ai-more');
+      T.ok(d && !d.open && d.querySelector('summary').textContent === GG.ZONE_TEXT.liuyaoAi.aiMore, '其餘收進看完整解讀');
       // 同一問題再問：24 小時內提醒
       q(f, '#new').click();
       T.ok(q(f, '#hs-list'), '「再問一件事」回到問事頁');
@@ -461,12 +491,18 @@ T.suite('page', async () => {
       T.ok(q(f, '#ai-go') && q(f, '#ai-go').textContent.indexOf(A.button) >= 0, '要有請 AI 解讀按鈕');
       T.ok(text(f).indexOf(GG.CONFIG.aiMeihuaConsent) >= 0, '要顯示同意說明');
       T.ok(text(f).indexOf('還不能請 AI 解讀') < 0, '舊說明拿掉');
-      // 白話版：上面只放卦名、現況與走向、體用的傳統看法；其餘收進「看完整卦象資料」
+      // 兩區：白話解讀放卦名、現況與走向、體用的傳統看法與 AI；警語與原文放框架說明、原典引文、經文；排盤收進技術細節
       const rec = GG.store.create().get(newIds(GG, before)[0]);
-      const more = q(f, '#mh-more');
-      T.ok(more && !more.open && more.querySelector('summary').textContent === GG.MEIHUA_NOTES.plain.moreTitle, '完整卦象資料預設收起');
-      T.ok(more.contains(q(f, '.trio')) && /體卦/.test(more.textContent) && /互卦/.test(more.textContent), '卦圖、體用、互卦在收合區');
+      zones(f, GG, '梅花判讀頁');
+      T.ok(q(f, '#zone-plain').contains(q(f, '.mh-key')), '重點在白話解讀區');
+      T.ok(q(f, '#zone-orig').contains(q(f, '.mh-quote')), '原典引文在警語與原文區');
+      const more = q(f, '#zone-tech');
+      T.ok(more.contains(q(f, '.trio')) && /體卦/.test(more.textContent) && /互卦/.test(more.textContent), '卦圖、體用、互卦在技術細節');
       T.ok(!/體卦|互卦|動爻/.test(q(f, '.mh-key').textContent), '重點區不出現體卦、互卦、動爻');
+      noHScroll(f, '梅花判讀頁');
+      more.open = true;
+      noHScroll(f, '梅花判讀頁（展開技術細節）');
+      more.open = false;
       T.eq(q(f, '#mh-rel').textContent, GG.MEIHUA_NOTES.plain.relations[rec.meihua.relation], '體用的傳統看法白話');
       T.ok(Object.keys(GG.MEIHUA_NOTES.plain.relations).sort().join() === GG.MEIHUA.relations.map(x => x.id).sort().join(), '五種體用都有白話');
       const id = newIds(GG, before)[0];
@@ -515,6 +551,9 @@ T.suite('page', async () => {
       T.ok(!q(f, '#ai-go'), '擲筊結果頁不該有 AI 按鈕');
       T.ok(text(f).indexOf('起卦時沒有預先登記觀察') < 0, '擲筊不收觀察登記，不該顯示「沒有預先登記觀察」');
       T.ok(!/六爻|銅錢/.test(q(f, '.times').textContent), '時間列不該標六爻：' + q(f, '.times').textContent);
+      zones(f, GG, '擲筊結果頁');
+      T.ok(q(f, '#zone-plain').contains(box), '擲筊結果在白話區');
+      T.ok(q(f, '#zone-orig').textContent.indexOf(GG.JIAOBEI.oddsNote) >= 0, '機率說明在原文區');
       noHScroll(f, '擲筊結果頁');
       q(f, '#hist').click();
       const row = q(f, `.row[data-id="${made[0]}"]`);
@@ -677,7 +716,8 @@ T.suite('page', async () => {
       q(f, '#save').click();
       const user = await waitFor(f, '.qian-user');
       T.ok(!q(f, '#xss'), '使用者原文不得成為 HTML');
-      T.ok(user.textContent.indexOf('<b id="xss">廟裡的詩</b>') >= 0, '原文要照字顯示');
+      T.ok(q(f, '.qian-usertext').textContent.indexOf('<b id="xss">廟裡的詩</b>') >= 0, '原文要照字顯示');
+      T.ok(q(f, '#zone-orig').contains(q(f, '.qian-usertext')) && q(f, '#zone-plain').contains(user), '自貼原文在原文區，標題與未確認在白話區');
       T.ok([...user.querySelectorAll('.tag')].some(x => x.textContent === GG.QIAN_TEXT.unconfirmed), '使用者原文要標「未確認」');
       T.ok(text(f).indexOf('測試宮') >= 0, '要顯示廟名');
       let made = newIds(GG, before);
@@ -770,9 +810,11 @@ T.suite('page', async () => {
       pick(f, 'match', 'yes');
       q(f, '#save').click();
       await waitFor(f, '#qian-poem');
-      const more = q(f, '#qian-more');
-      T.ok(more && !more.open, '完整資料預設收起來');
-      T.ok(more.contains(q(f, '#qian-palace')) && more.contains(q(f, '#qian-grades')), '宮位、各來源等第在完整資料裡');
+      zones(f, GG, '解籤判讀頁');
+      const more = q(f, '#zone-tech');
+      T.ok(more.contains(q(f, '#qian-palace')) && more.contains(q(f, '#qian-grades')), '宮位、各來源等第在技術細節裡');
+      T.ok(q(f, '#zone-plain').contains(q(f, '.qian-slip')) && q(f, '#zone-plain').contains(q(f, '#qian-key')), '籤題與吉凶在白話區');
+      T.ok(q(f, '#zone-orig').contains(q(f, '#qian-poem')) && q(f, '#zone-orig').textContent.indexOf(GG.ZONE_TEXT.poem) >= 0, '籤詩原文在原文區');
       T.ok(!q(f, '.qian-slip').contains(q(f, '#qian-palace')), '重點區不出現宮位');
       T.ok(q(f, '.qian-slip h2').textContent.indexOf('（') < 0, '標題不帶宮位括號');
       T.eq(q(f, '.qian-sub').textContent, s7.title, '籤題直接顯示');
@@ -973,6 +1015,27 @@ T.suite('page', async () => {
       q(f, `[data-sid="${sid}"]`).click();
       T.ok(q(f, '#syn-go'), 'aiNewMethods 開啟後應出現 AI 合參按鈕');
       T.ok(text(f).indexOf(QT.synthesisPending) < 0, 'aiNewMethods 開啟後不該有待開放說明句');
+      // 合參 AI：小標換白話，重點、一致與不同直接顯示，其餘收進「看完整合參」
+      const syn = ['【一句定錨】', '重點。', '', '【各體系觀點】', '各法。', '', '【共同之處】', '共同。', '', '【歧異之處】', '歧異。', '', '【可觀察的訊號】', '訊號。', '', '【限制】', '限制。'].join(String.fromCharCode(10));
+      T.ok(ss.addSynthesis(sid, { text: syn, model: 'test' }).ok, '寫入測試合參');
+      q(f, '#hist').click();
+      q(f, `[data-sid="${sid}"]`).click();
+      await waitFor(f, '#syn .ai-item');
+      T.eq([...q(f, '#syn .ai-item').querySelectorAll('.ai-h')].map(x => x.textContent).join('|'), '重點|說法一致的地方|說法不同的地方|各方法怎麼看|可以留意的事|提醒', '舊格式六段合參');
+      const sd = q(f, '#syn .ai-item details.ai-more');
+      T.ok(sd && !sd.open && sd.querySelector('summary').textContent === GG.ZONE_TEXT.synthesisAi.aiMore, '合參其餘收進看完整合參');
+      // 現行七段（多了【結論與建議】）：直接顯示的段落依原文順序，結論建議排在說法不同之後；舊的六段那則照樣顯示
+      const syn7 = ['【一句定錨】', '重點。', '', '【各體系觀點】', '各法。', '', '【共同之處】', '共同。', '', '【歧異之處】', '歧異。', '', '【可觀察的訊號】', '訊號。', '', '【結論與建議】', '結論。', '', '【限制】', '限制。'].join(String.fromCharCode(10));
+      T.ok(ss.addSynthesis(sid, { text: syn7, model: 'test' }).ok, '寫入七段測試合參');
+      q(f, '#hist').click();
+      q(f, `[data-sid="${sid}"]`).click();
+      await waitFor(f, '#syn .ai-item');
+      const synItems = [...f.contentWindow.document.querySelectorAll('#syn .ai-item')];
+      T.eq(synItems.length, 2, '兩則合參都顯示');
+      const heads = it => [...it.querySelectorAll('.ai-h')].map(x => x.textContent).join('|');
+      T.eq(heads(synItems[0]), '重點|說法一致的地方|說法不同的地方|結論建議|各方法怎麼看|可以留意的事|提醒', '七段合參（新的在上）');
+      T.eq([...synItems[0].querySelectorAll('details.ai-more .ai-h')].map(x => x.textContent).join('|'), '各方法怎麼看|可以留意的事|提醒', '七段合參收合的段落');
+      T.eq(heads(synItems[1]), '重點|說法一致的地方|說法不同的地方|各方法怎麼看|可以留意的事|提醒', '舊格式六段合參仍正常顯示');
     } finally { cleanup(GG, before); cleanupS(GG, sBefore); f.remove(); }
   });
 
@@ -1539,7 +1602,7 @@ T.suite('page', async () => {
       T.eq(r.slip.tradition, 'guandi100'); T.eq(r.slip.version, 'std-100'); T.eq(r.slip.slipId, 99);
       T.deepEq(r.slip.draws.map(d => d.number), [88, 99]);
       T.eq(q(f, '.qian-slip h2').textContent, '關帝一百籤 第 99 籤', '重點標題不帶宮位：' + q(f, '.qian-slip h2').textContent);
-      T.ok(q(f, '#qian-more').textContent.indexOf('關帝一百籤 第 99 籤（癸壬）') >= 0, '完整資料裡標題括號放宮位');
+      T.ok(q(f, '#zone-tech').textContent.indexOf('關帝一百籤 第 99 籤（癸壬）') >= 0, '技術細節裡標題括號放宮位');
       T.eq(q(f, '#qian-palace').textContent, s99.palace);
       T.eq(q(f, '#qian-title').textContent, s99.title);
       T.eq(q(f, '#qian-grades').textContent, '台灣好廟網：上吉；流年知否：上上', '各來源等第附出處名、不擇一');
