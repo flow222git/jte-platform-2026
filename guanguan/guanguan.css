@@ -298,7 +298,15 @@ details.rules p{margin-top:6px}
 .qian-sub{font-family:var(--serif);color:var(--ink-soft);margin:-2px 0 4px}
 .mh-rel{font-family:var(--serif);font-size:17px;color:var(--accent);margin:6px 0 0}
 .qian-key{font-family:var(--serif);font-size:18px;color:var(--accent);margin:4px 0 0}
-.qian-more>summary,.ai-more>summary{margin-bottom:6px}
+.zone-tech>summary,.ai-more>summary{margin-bottom:6px}
+/* 判讀頁兩區：白話解讀在上、警語與原文在下，細線分段，區名用小字松綠。 */
+.zone{display:flex;flex-direction:column;gap:14px;padding-top:14px;border-top:1px solid var(--line)}
+.zone-h{margin:0;font-family:var(--sans);font-size:13px;font-weight:600;letter-spacing:.12em;color:var(--accent)}
+.zone-orig{border-top-style:dashed}
+.zone-orig .zone-h{color:var(--ink-soft)}
+.zone-hint{margin:-8px 0 0}
+.zone-orig .anchor{background:transparent}
+.zone-tech{color:var(--ink-soft)}
 .qian-line{font-family:var(--serif);font-size:18px;line-height:1.9;margin:0;letter-spacing:.06em;overflow-wrap:anywhere}
 .qian-usertext{white-space:pre-line;overflow-wrap:anywhere;margin:6px 0}
 .qian-allusions,.qian-variants{border-top:1px solid var(--line);margin-top:12px;padding-top:8px}

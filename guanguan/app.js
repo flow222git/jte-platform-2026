@@ -1166,6 +1166,12 @@
   }
   const saveErrorHTML = e => (e ? `<div class="notice warn">${iconHTML('cloudSun', 'ic-note')}這次沒有存下來（${esc(e)}）。<button type="button" class="link" id="copy">複製這筆紀錄</button></div>` : '');
   const riskHTML = r => (GG.risk.flags(r.question).length || (r.riskFlags && r.riskFlags.length) ? `<div class="notice warn">${esc(GG.CONFIG.riskNotice)}</div>` : '');
+  // 判讀頁兩區（2026-12-02 使用者定案）：上面「白話解讀」放重點與 AI；下面「警語與原文」放提醒、經文或籤詩原文與出處，
+  // 排盤、規則、資料版本等再收進「技術細節」。區名與說明取 GG.ZONE_TEXT。
+  const zonePlain = html => `<section class="zone zone-plain" id="zone-plain" aria-labelledby="zp-h"><h3 class="zone-h" id="zp-h">${esc(GG.ZONE_TEXT.plain)}</h3>${html}</section>`;
+  const zoneOrig = (html, tech) => `<section class="zone zone-orig" id="zone-orig" aria-labelledby="zo-h"><h3 class="zone-h" id="zo-h">${esc(GG.ZONE_TEXT.orig)}</h3>
+    <p class="fine zone-hint">${esc(GG.ZONE_TEXT.origHint)}</p>${html}
+    ${tech ? `<details class="more zone-tech" id="zone-tech"><summary>${esc(GG.ZONE_TEXT.tech)}</summary>${tech}</details>` : ''}</section>`;
   // 分享圖卡（2026-12-02）：按鈕放在判讀頁動作列，預覽面板開在 #share-box（見 ui-share.js）。
   const ACTIONS_HTML = `<div class="actions"><button type="button" id="share">${esc(GG.SHARE_TEXT.button)}</button><button type="button" id="new">再問一件事</button><button type="button" id="hist">看紀錄</button></div><div id="share-box"></div>`;
   const fig = (values, cap) => `<figure class="hexfig">${UI.stackHTML(values)}<figcaption>${cap}</figcaption></figure>`;
@@ -1179,28 +1185,33 @@
     const meta = GG.rules.ZHUXI_V1_META.find(m => m.id === r.ruleTrace.ruleId);
     const changedValues = r.lines.map(v => (v === 6 ? 7 : v === 9 ? 8 : v));
     const yarrow = r.castTool === 'yarrow';
+    const Zt = GG.ZONE_TEXT;
     render(`${backLink()}<p class="q-eyebrow">卜易 · 卦象</p>
       ${st.html}${saveErrorHTML(saveError)}
       <div class="buyi-q">你問：${esc(r.question)}</div>
-      ${timesHTML(r)}
-      <div class="pair">${fig(r.lines, '本卦・' + esc(P.name))}${C ? `<span class="arrow" aria-hidden="true">→</span>${fig(changedValues, '之卦・' + esc(C.name))}` : ''}</div>
-      <p class="frame-note">${esc(GG.CONFIG.frameNote)}</p>
-      <div class="anchor"><h2>${esc(a.title)}</h2><p class="orig">${esc(a.original)}</p>
-        ${a.literal ? `<p class="lit anchor-lit"><span class="lit-label">白話</span>${esc(a.literal)}</p>` : ''}</div>
-      <p class="rule">${esc(meta.text)}${meta.status === 'verified' ? '' : `<span class="tag warn">規則${esc(STATUS[meta.status])}</span>`}</p>
-      ${r.ruleTrace.readings.map(readingBlock).join('')}
-      <p class="fine">白話為練息場自譯草稿，僅供參考。</p>
-      ${najiaHTML(r, saveError)}
-      ${riskHTML(r)}
-      <section class="ai" id="ai" aria-labelledby="ai-h"></section>
-      ${saveError ? watchHTML(r) : reviewHTML(r)}
-      <details class="more"><summary>卦象與規則細節</summary>
+      ${zonePlain(`<section class="anchor ly-key"><h2>${esc(P.fullName)}${C ? ' 之 ' + esc(C.fullName) : ''}</h2>
+          <dl class="ty">
+            <div><dt>${esc(Zt.now)}</dt><dd>${esc(P.fullName)}</dd></div>
+            <div><dt>${esc(Zt.toward)}</dt><dd>${C ? esc(C.fullName) : esc(Zt.noChange)}</dd></div>
+          </dl>
+          ${a.literal ? `<p class="lit anchor-lit" id="ly-key-lit"><span class="lit-label">${esc(Zt.keyLiteral)}</span>${esc(a.literal)}</p>` : ''}
+        </section>
+        <section class="ai" id="ai" aria-labelledby="ai-h"></section>`)}
+      ${zoneOrig(`${riskHTML(r)}
+        <p class="frame-note">${esc(GG.CONFIG.frameNote)}</p>
+        <div class="anchor"><p class="lit-label">${esc(a.title)}</p><p class="orig">${esc(a.original)}</p></div>
+        ${r.ruleTrace.readings.map(readingBlock).join('')}
+        <p class="fine">白話為練息場自譯草稿，僅供參考。</p>`,
+      `${timesHTML(r)}
+        <div class="pair">${fig(r.lines, '本卦・' + esc(P.name))}${C ? `<span class="arrow" aria-hidden="true">→</span>${fig(changedValues, '之卦・' + esc(C.name))}` : ''}</div>
+        <p class="rule">${esc(meta.text)}${meta.status === 'verified' ? '' : `<span class="tag warn">規則${esc(STATUS[meta.status])}</span>`}</p>
+        ${najiaHTML(r, saveError)}
         <p>本卦 ${esc(P.fullName)}（第 ${P.number} 卦）${C ? `・之卦 ${esc(C.fullName)}（第 ${C.number} 卦）` : ''}・動爻 ${r.movingLines.length ? esc(r.movingLines.join('、')) : '無'}</p>
         ${yarrow ? `<p>蓍草三變剩下的策數（由初爻起）：${esc(yarrowTrail(r.yarrow))}</p><p class="fine">${esc(GG.CAST_ODDS_NOTE)}</p>`
           : Array.isArray(r.coins) ? `<p>錢面（由初爻起）：${r.coins.map(c => c.map(x => (x === 3 ? '正' : '反')).join('')).join(' / ')}</p>` : ''}
         <p>規則集 ${esc(r.ruleSetVersion)}・${esc(r.ruleTrace.ruleId)}・${esc(STATUS[meta.status])}</p>
-        <p>經文原文：本卦 ${esc(originalStatus(P))}${C ? `・之卦 ${esc(originalStatus(C))}` : ''}・白話：${esc(STATUS[P.provenance.literal.status])}・資料版本 ${esc(r.dataVersion)}</p>
-      </details>
+        <p>經文原文：本卦 ${esc(originalStatus(P))}${C ? `・之卦 ${esc(originalStatus(C))}` : ''}・白話：${esc(STATUS[P.provenance.literal.status])}・資料版本 ${esc(r.dataVersion)}</p>`)}
+      ${saveError ? watchHTML(r) : reviewHTML(r)}
       ${saveError ? '' : followupHTML(r)}
       ${ACTIONS_HTML}`, st.bar);
     if (by('nj-fill')) by('nj-fill').onclick = () => {
@@ -1211,7 +1222,7 @@
       if (res.ok) showReading(r.id);
       else msg.textContent = '沒有存下來：' + storeErrText(res.error) + '。';
     };
-    aiSection(r, by('ai'));
+    aiSection(r, by('ai'), { plain: GG.ZONE_TEXT.liuyaoAi });
     bindRecord(r);
   }
 
@@ -1267,43 +1278,39 @@
     render(`${backLink()}<p class="q-eyebrow">梅花易數 · 卦象</p>
       ${st.html}${saveErrorHTML(saveError)}
       <div class="buyi-q">你問：${esc(r.question)}</div>
-      <section class="anchor mh-key"><h2>${esc(P.fullName)} 之 ${esc(C.fullName)}</h2>
-        <dl class="ty">
-          <div><dt>${esc(N.plain.now)}</dt><dd>${esc(P.fullName)}</dd></div>
-          <div><dt>${esc(N.plain.toward)}</dt><dd>${esc(C.fullName)}</dd></div>
-        </dl>
-        ${N.plain.relations[c.relation] ? `<p class="mh-rel" id="mh-rel">${esc(N.plain.relations[c.relation])}</p>` : ''}
-      </section>
-      ${riskHTML(r)}
-      <section class="ai" id="ai" aria-labelledby="ai-h"></section>
-      <details class="more mh-more" id="mh-more"><summary>${esc(N.plain.moreTitle)}</summary>
-      ${timesHTML(r)}
-      <div class="trio">${fig(c.lines, '本卦・' + esc(P.name))}${fig(binValues(M.binary), '互卦・' + esc(M.name))}${fig(binValues(C.binary), '變卦・' + esc(C.name))}</div>
-      <p class="frame-note">${esc(N.frame)}</p>
-      <div class="anchor">
+      ${zonePlain(`<section class="anchor mh-key"><h2>${esc(P.fullName)} 之 ${esc(C.fullName)}</h2>
+          <dl class="ty">
+            <div><dt>${esc(N.plain.now)}</dt><dd>${esc(P.fullName)}</dd></div>
+            <div><dt>${esc(N.plain.toward)}</dt><dd>${esc(C.fullName)}</dd></div>
+          </dl>
+          ${N.plain.relations[c.relation] ? `<p class="mh-rel" id="mh-rel">${esc(N.plain.relations[c.relation])}</p>` : ''}
+        </section>
+        <section class="ai" id="ai" aria-labelledby="ai-h"></section>`)}
+      ${zoneOrig(`${riskHTML(r)}
+        <p class="frame-note">${esc(N.frame)}</p>
+        <div class="anchor mh-quote">
+          <p class="fine">${esc(N.relation)}</p>
+          ${q && q.original ? `<blockquote class="quote"><p class="orig">${esc(q.original)}</p>
+            <p class="fine">出處：${esc(sourceTitle(q.sourceId))}・${esc(q.location || '')}${statusTag(rel.status)}</p></blockquote>`
+            : '<p class="fine">原典引文：未取得。</p>'}
+        </div>
+        ${readingBlock({ hex: c.primaryHex, kind: 'line', position: c.moving, role: '動爻' })}
+        ${readingBlock({ hex: c.primaryHex, kind: 'judgment' })}
+        <p class="fine">白話為練息場自譯草稿，僅供參考。</p>`,
+      `${timesHTML(r)}
+        <div class="trio">${fig(c.lines, '本卦・' + esc(P.name))}${fig(binValues(M.binary), '互卦・' + esc(M.name))}${fig(binValues(C.binary), '變卦・' + esc(C.name))}</div>
         <p class="fine">互卦 ${esc(M.fullName)}・動爻在${esc(POS_NAME[c.moving - 1])}</p>
         <dl class="ty">
           <div><dt>體卦</dt><dd>${esc(c.ti)}・${esc(c.tiElement)}（${esc(POS_SIDE[c.tiPosition])}）</dd></div>
           <div><dt>用卦</dt><dd>${esc(c.yong)}・${esc(c.yongElement)}（${esc(POS_SIDE[c.yongPosition])}，動爻所在）</dd></div>
           <div><dt>體用</dt><dd><b>${esc(rel ? rel.name : c.relation)}</b>${verb ? '：' + esc(verb(c)) : ''}</dd></div>
         </dl>
-        <p class="fine">${esc(N.relation)}</p>
-        ${q && q.original ? `<blockquote class="quote"><p class="orig">${esc(q.original)}</p>
-          <p class="fine">出處：${esc(sourceTitle(q.sourceId))}・${esc(q.location || '')}${statusTag(rel.status)}</p></blockquote>`
-          : '<p class="fine">原典引文：未取得。</p>'}
-      </div>
-      ${readingBlock({ hex: c.primaryHex, kind: 'line', position: c.moving, role: '動爻' })}
-      ${readingBlock({ hex: c.primaryHex, kind: 'judgment' })}
-      <p class="fine">白話為練息場自譯草稿，僅供參考。</p>
-      <details class="more"><summary>起卦與規則細節</summary>
         ${meihuaCalcHTML(c)}
         <p>本卦 ${esc(P.fullName)}（第 ${P.number} 卦）・互卦 ${esc(M.fullName)}（第 ${M.number} 卦）・變卦 ${esc(C.fullName)}（第 ${C.number} 卦）</p>
         ${meihuaRulesHTML(c)}
         <p>規則集 ${esc(c.ruleSetVersion)}${statusTag('pending')}・表 ${esc(GG.MEIHUA.version)}</p>
         <p>經文原文：本卦 ${esc(originalStatus(P))}・白話：${esc(STATUS[P.provenance.literal.status])}</p>
-        <p class="fine">${esc(N.scope)}</p>
-      </details>
-      </details>
+        <p class="fine">${esc(N.scope)}</p>`)}
       ${saveError ? watchHTML(r) : reviewHTML(r)}
       ${saveError ? '' : followupHTML(r)}
       ${ACTIONS_HTML}`, st.bar);
@@ -1323,13 +1330,12 @@
     render(`${backLink()}<p class="q-eyebrow">${esc(GG.methods.get('jiaobei').name)} · ${esc(JT.resultEyebrow)}</p>
       ${st.html}${saveErrorHTML(saveError)}
       <div class="buyi-q">你問：${esc(r.question)}</div>
-      ${timesHTML(r)}
-      <section class="anchor jb-result" id="jb-result">${pieces}
-        <h2>${iconHTML(x.icon, 'ic-jb')}${esc(x.name)}</h2><p class="fine">${esc(x.faces)}</p><p class="orig">${esc(x.meaning)}</p></section>
-      <p class="frame-note">${esc(JT.frame)}</p>
-      <p class="fine">${esc(JT.noRetoss)}</p>
-      <p class="fine">${esc(GG.JIAOBEI.oddsNote)}</p>
-      ${riskHTML(r)}
+      ${zonePlain(`<section class="anchor jb-result" id="jb-result">${pieces}
+        <h2>${iconHTML(x.icon, 'ic-jb')}${esc(x.name)}</h2><p class="fine">${esc(x.faces)}</p><p class="orig">${esc(x.meaning)}</p></section>`)}
+      ${zoneOrig(`${riskHTML(r)}
+        <p class="frame-note">${esc(JT.frame)}</p>
+        <p class="fine">${esc(JT.noRetoss)}</p>
+        <p class="fine">${esc(GG.JIAOBEI.oddsNote)}</p>`, timesHTML(r))}
       ${saveError ? watchHTML(r) : reviewHTML(r)}
       ${saveError ? '' : followupHTML(r)}
       ${ACTIONS_HTML}`, st.bar);
@@ -1385,14 +1391,14 @@
     const tname = tradName(trad);
     const title = tname && slip.slipId != null ? QT.slipTitle(tname, slip.slipId, null)
       : qianMethodName(r) + (slip.slipId != null ? ' ' + QT.slipNo(slip.slipId) : '');
-    let body, more = '';
+    let body, origBody = '', more = '';
     if (slip.textSource === 'user') {
       const sm = GG.methods.summary(r);
       body = `<section class="anchor qian-user"><h2>${esc(title)}<span class="tag warn">${esc(QT.unconfirmed)}</span></h2>
-        <p class="fine">${esc(QT.userTitle)}</p>
+        ${slip.temple ? `<p class="fine">${esc(QT.templeShown)}${esc(slip.temple)}</p>` : ''}</section>`;
+      origBody = `<div class="anchor qian-orig"><p class="lit-label">${esc(QT.userTitle)}</p>
         <p class="orig qian-usertext">${esc(sm.anchor.original)}</p>
-        ${slip.temple ? `<p class="fine">${esc(QT.templeShown)}${esc(slip.temple)}</p>` : ''}
-        <p class="fine">${esc(QT.userNote)}</p></section>`;
+        <p class="fine">${esc(QT.userNote)}</p></div>`;
     } else {
       const s = slip.textSnapshot || {};
       const al = Array.isArray(s.allusions) ? s.allusions : [];
@@ -1400,15 +1406,16 @@
       const guandi = s.palace != null;
       const mark = s.ganzhi || s.palace;
       const grades = guandi ? gradeItems(s.grades) : [];
-      // 重點：籤號、籤題（關帝）、詩、吉凶；干支宮位、出處、對校、異文、典故收進「完整資料」。
+      // 重點：籤號、籤題（關帝）、吉凶在白話區；詩在原文區；干支宮位、出處、對校、異文、典故收進「技術細節」。
       // 籤紙有寫吉凶時以籤紙為準，不再另列網路來源的等第。
       const paperGrade = slip.paper && slip.paper.grade;
       const keyGrades = paperGrade ? [] : [...new Set((Array.isArray(s.grades) ? s.grades : []).map(g => g && g.text).filter(Boolean))];
       body = `<section class="anchor qian-slip"><h2>${esc(title)}</h2>
         ${guandi && s.title ? `<p class="qian-sub">${esc(s.title)}</p>` : ''}
-        <div class="qian-poem" id="qian-poem">${QUI.poemHTML(s.lines)}</div>
         ${keyGrades.length ? `<p class="qian-key" id="qian-key">${esc(QT.plain.gradeKey(keyGrades))}</p>` : ''}
       </section>`;
+      origBody = `<div class="anchor qian-orig"><p class="lit-label">${esc(GG.ZONE_TEXT.poem)}</p>
+        <div class="qian-poem" id="qian-poem">${QUI.poemHTML(s.lines)}</div></div>`;
       more = `${mark ? `<p class="fine">${esc(title)}（${esc(mark)}）</p>` : ''}
         <dl class="ty">
           ${guandi ? `<div><dt>${esc(L.palace)}</dt><dd id="qian-palace">${esc(s.palace)}</dd></div>
@@ -1433,18 +1440,17 @@
       ${st.html}${saveErrorHTML(saveError)}
       <div class="buyi-q">你問：${esc(r.question)}</div>
       ${qianBeforeSession(r) ? `<div class="notice warn">${esc(QT.beforeSession)}</div>` : ''}
-      ${body}
-      ${paperHTML(slip)}
-      ${seatTotal}
-      ${riskHTML(r)}
-      <section class="ai" id="ai" aria-labelledby="ai-h"></section>
-      <details class="more qian-more" id="qian-more"><summary>${esc(QT.plain.moreTitle)}</summary>
+      ${zonePlain(`${body}
+        ${paperHTML(slip)}
+        ${seatTotal}
+        <section class="ai" id="ai" aria-labelledby="ai-h"></section>`)}
+      ${zoneOrig(`${riskHTML(r)}
         <p class="frame-note">${esc(slip.textSource === 'user' ? QT.userFrame : QT.of(trad, 'frame'))}</p>
-        ${more}
-        ${trad === null ? '' : `<p class="fine">${esc(QT.of(trad, 'versionNote'))}</p>`}
+        ${origBody}
+        ${trad === null ? '' : `<p class="fine">${esc(QT.of(trad, 'versionNote'))}</p>`}`,
+      `${more}
         ${online ? `<p class="fine">${esc(QT.confirmNote)}</p><p class="fine">${esc(QT.skipAskNote)}</p>` : ''}
-        ${timesHTML(r)}
-      </details>
+        ${timesHTML(r)}`)}
       ${saveError ? watchHTML(r) : reviewHTML(r)}
       ${drawList ? `<details class="more"><summary>${esc(QT.drawsTitle)}</summary><ol class="qn-past">${drawList}</ol></details>` : ''}
       ${saveError ? '' : followupHTML(r)}
@@ -1506,8 +1512,8 @@
     });
     return out;
   }
-  // 白話版（目前用在 AI 解籤）：依【小標】分段，小標換成 plain.aiHeads 的白話名稱；plain.aiOpen 的段落直接顯示，
-  // 其餘依原順序收進「看完整解籤」。讀不到任何認得的小標時，照 aiTextNodes 全部顯示。文字一律走 textContent。
+  // 白話版（AI 解籤、梅花、六爻與合參）：依【小標】分段，小標換成 plain.aiHeads 的白話名稱；plain.aiOpen 的段落直接顯示，
+  // 其餘依原順序收進 plain.aiMore（例如「看完整解籤」）。讀不到任何認得的小標時，照 aiTextNodes 全部顯示。文字一律走 textContent。
   function aiPlainNodes(text, plain) {
     const secs = [];
     let cur = null;
@@ -1795,7 +1801,7 @@
         const item = el('article', 'ai-item');
         item.appendChild(el('p', 'when', (x.at ? fmt(x.at) : '') + (x.model ? '・' + x.model : '')));
         item.appendChild(el('p', 'ai-label', GG.CONFIG.aiLabel));
-        aiTextNodes(x.text).forEach(n => item.appendChild(n));
+        aiPlainNodes(x.text, GG.ZONE_TEXT.synthesisAi).forEach(n => item.appendChild(n));
         if (x.chartDropped) item.appendChild(el('p', 'fine', CHART_DROPPED));
         if (x.unsaved) item.appendChild(el('p', 'notice warn', '這則合參沒有存進紀錄（' + x.unsaved + '）。離開這一頁就會消失，需要的話請先自行複製。'));
         box.appendChild(item);
