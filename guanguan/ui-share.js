@@ -51,12 +51,24 @@
     rule();
     if (d.title) text(d.title + (d.tag ? '（' + d.tag + '）' : ''), 60, 700, SERIF, C.ink, 2, 4);
     if (d.subtitle) text(d.subtitle, 32, 400, SANS, C.soft, 1, 4);
-    // hexes：true 為一般大小，'small' 為縮小卦畫（合參方法圖卡的 AI 段落較長時用）。
-    if (lim.hexes && d.hexes && d.hexes.length) blocks.push({ t: 'hexes', hexes: d.hexes, small: lim.hexes === 'small', h: lim.hexes === 'small' ? 186 : 252 });
+    // hexes：'large' 為大版（只對圖說有意義：卦畫在上、圖例在下；沒有圖說的圖卡當成 true），true 為一般大小，
+    // 'small' 為縮小卦畫（合參方法圖卡的 AI 段落較長時用）。
+    // 圖說（d.diagram）：取代卦畫區塊，左邊標號碼的卦畫、右邊圖例；畫了圖說就省略 covers 裡那幾列白話。
+    let dia = null;
+    if (lim.hexes && d.diagram) {
+      try { dia = diagramLayout((s, f) => { ctx.font = f; return ctx.measureText(s).width; }, d.diagram, width, lim.hexes === 'large' ? 'large' : lim.hexes === 'small' ? 'small' : 'normal'); }
+      catch (e) { dia = null; }
+    }
+    const covered = dia && Array.isArray(d.diagram.covers) ? d.diagram.covers : [];
+    const plain = (d.plain || []).filter(p => covered.indexOf(p.label) < 0);
+    // 大版上下留白略少（12＋20），讓六爻白話三行的單張圖卡也放得下大版。
+    const pad = lim.hexes === 'large' ? [12, 20] : [16, 24];
+    if (dia) blocks.push({ t: 'diagram', L: dia, top: pad[0], h: pad[0] + dia.h + pad[1] });
+    else if (lim.hexes && d.hexes && d.hexes.length) blocks.push({ t: 'hexes', hexes: d.hexes, small: lim.hexes === 'small', h: lim.hexes === 'small' ? 186 : 252 });
     else if (d.title) blocks.push({ t: 'gap', h: 18 });
     if (d.aiParts) {
       // 合參三段版：各方法結果縮成一兩行小字（放不下就省略），AI 區分綜合結論、各方法、結論建議。
-      if (lim.rows && d.plain && d.plain.length) text(d.plain.map(p => p.label + '：' + p.text).join('、'), 28, 400, SANS, C.soft, 2, 6);
+      if (lim.rows && plain.length) text(plain.map(p => p.label + '：' + p.text).join('、'), 28, 400, SANS, C.soft, 2, 6);
       if (lim.parts) {
         rule();
         text(S.aiLabel, 26, 500, SANS, C.accent, 1, 0);
@@ -64,7 +76,7 @@
         const col = Math.max.apply(null, d.aiParts.map(p => labelW(p.label)));
         d.aiParts.forEach((p, i) => text(p.text, 32, 500, SERIF, C.ink, i === 0 ? lim.parts[0] : i === last ? lim.parts[2] : lim.parts[1], 12, p.label, col));
       }
-    } else (d.plain || []).forEach(p => text(p.text, 36, 500, SERIF, C.ink, lim.plain, 14, p.label));
+    } else plain.forEach(p => text(p.text, 36, 500, SERIF, C.ink, lim.plain, 14, p.label));
     if (d.aiText && lim.syn) {
       // 合參的方法圖卡：合參 AI 對這個方法的完整段落。
       rule();
@@ -80,6 +92,7 @@
   }
   // syn：合參方法圖卡的 AI 段落行數上限。
   const LIMITS = [
+    { plain: 3, ai: 5, syn: 9, hexes: 'large' },
     { plain: 3, ai: 5, syn: 9, hexes: true }, { plain: 2, ai: 4, syn: 7, hexes: true }, { plain: 3, ai: 5, syn: 9, hexes: 'small' },
     { plain: 2, ai: 4, syn: 7, hexes: 'small' }, { plain: 2, ai: 4, syn: 9, hexes: false },
     { plain: 2, ai: 3, syn: 7, hexes: false }, { plain: 1, ai: 3, syn: 6, hexes: false }, { plain: 1, ai: 2, syn: 4, hexes: false },
@@ -109,6 +122,190 @@
     });
   }
 
+  // 圖說版面（純函式，不碰 canvas、不讀 DOM）：measure(text, fontCss) 回文字寬；g 為 GG.share.diagramOf 的結果；
+  // width 為可用寬；size 為 'large'（直排：卦畫在上置中、圖例在下）、'normal'、'small'（橫排：卦畫在左、圖例在右）。回傳 { h, prims }，座標相對於區塊左上角。圖元：
+  //   {t:'bar', x, y, w, h, accent}                     爻的一段（陰爻兩段）；accent 為動爻（松綠）
+  //   {t:'circle', cx, cy, r, n, size}                  號碼圓圈：細線框、紙色底、置中數字（size 為數字字級）
+  //   {t:'line', x1, y1, x2, y2, head, tone}            細線；head 為真時在 (x2, y2) 畫箭頭；tone 'accent'|'soft'|'faint'
+  //   {t:'path', pts:[[x, y]…], tone}                   折線（梅花框三爻的方括號）
+  //   {t:'text', x, y, text, size, weight, family, font, color, align}
+  //                                                      y 為字框上緣（字框高 = size）；align 'left'|'center'|'right'
+  // 每個圖元另有 part：'hex'（卦畫區）或 'legend'（圖例）。
+  const DIA = {
+    normal: { bw: 150, bh: 16, gap: 14, tg: 12, r: 17, num: 22, cap: 26, head: 26, body: 24, lhHead: 34, lhBody: 31, item: 12, arrow: 40, col: 36, capGap: 12, lab: 24 },
+    large: { bw: 200, bh: 20, gap: 16, tg: 14, r: 20, num: 26, cap: 28, lab: 28, head: 32, body: 30, lhHead: 44, lhBody: 40, item: 0, arrow: 48, col: 16, capGap: 12, sp: 24 },
+    small: { bw: 110, bh: 12, gap: 10, tg: 8, r: 15, num: 22, cap: 24, head: 24, body: 24, lhHead: 31, lhBody: 31, item: 10, arrow: 32, col: 28, capGap: 10, lab: 24 }
+  };
+  function diagramLayout(measure, g, width, size) {
+    const K = DIA[size] || DIA.normal, small = size === 'small', large = size === 'large';
+    const { bw, bh, gap, tg, r } = K;
+    const hexP = [], legP = [];
+    const hexes = (g.hexes || []).slice(0, 2);
+    const lineMarks = g.lineMarks || [], brackets = g.brackets || [], hexMarks = g.hexMarks || [], arrow = g.arrow || null;
+    const labF = font(K.lab, 500, SANS), capF = font(K.cap, 400, SANS);
+    const txt = (arr, part, x, y, text, size, weight, fam, color, align) => arr.push({
+      t: 'text', x, y, text, size, weight, family: fam, font: font(size, weight, fam), color, align: align || 'left', part
+    });
+    const circle = (arr, part, cx, cy, n) => arr.push({ t: 'circle', cx, cy, r, n, size: K.num, part });
+    // 爻的縱向位置：第 p 爻（1–6，由下到上）；上下卦之間多留 tg。
+    const topPad = hexMarks.length ? 2 * r + (large ? 8 : 12) : Math.max(0, Math.ceil(r - bh / 2) + 2);
+    const hh = 6 * bh + 5 * gap + tg;
+    const Y = p => topPad + (6 - p) * (bh + gap) + (p <= 3 ? tg : 0);
+    const YC = p => Y(p) + bh / 2;
+    const capW = hexes.map(hx => measure(hx.cap || '', capF));
+    // 左側：梅花的方括號＋號碼（含生克箭頭標籤），或六爻世應的號碼＋引線。
+    const left0 = lineMarks.filter(m => m.hex === 0 && m.side === 'left');
+    let leftCx = r + 1, bx = 0, hexX = 0;
+    const biHe = !!(arrow && arrow.from == null);
+    const lw = arrow && arrow.label ? measure(arrow.label, labF) : 0;
+    if (brackets.length) {
+      leftCx = Math.ceil(Math.max(r + 1, biHe ? lw / 2 + 1 : lw + 7));
+      bx = Math.ceil(leftCx + Math.max(r, biHe ? lw / 2 : 0) + 8);
+      hexX = bx + 12;
+    } else if (left0.length) hexX = Math.ceil(leftCx + r + 16);
+    hexX = Math.max(hexX, Math.ceil(((capW[0] || 0) - bw) / 2) + 1);
+    // 右側：動爻號碼；相鄰兩爻都動時圓圈放不下，改交錯成兩欄（第二欄加引線）。
+    const hexR0 = hexX + bw;
+    const placed = [];
+    lineMarks.filter(m => m.hex === 0 && m.side === 'right').slice().sort((a, b) => a.line - b.line).forEach(m => {
+      const cy = YC(m.line);
+      let col = 0;
+      while (placed.some(p => p.col === col && Math.abs(p.cy - cy) < 2 * r + 2)) col++;
+      placed.push({ m, cy, col });
+    });
+    const cols = placed.reduce((a, p) => Math.max(a, p.col + 1), 0);
+    const colX = c => hexR0 + 10 + r + c * (2 * r + 4);
+    const rightEnd = cols ? colX(cols - 1) + r : hexR0;
+    const xs = [hexX];
+    let ax1 = 0, ax2 = 0;
+    if (hexes.length > 1) { ax1 = rightEnd + 12; ax2 = ax1 + K.arrow; xs.push(ax2 + 12); }
+    // 爻
+    hexes.forEach((hx, i) => {
+      const mv = Array.isArray(hx.moving) ? hx.moving : [];
+      for (let p = 1; p <= 6; p++) {
+        const v = hx.lines[p - 1], accent = mv.indexOf(p) >= 0 || v === 6 || v === 9, y = Y(p);
+        if (v === 7 || v === 9) hexP.push({ t: 'bar', x: xs[i], y, w: bw, h: bh, accent, part: 'hex' });
+        else {
+          hexP.push({ t: 'bar', x: xs[i], y, w: bw * 0.42, h: bh, accent, part: 'hex' });
+          hexP.push({ t: 'bar', x: xs[i] + bw * 0.58, y, w: bw * 0.42, h: bh, accent, part: 'hex' });
+        }
+      }
+      txt(hexP, 'hex', xs[i] + bw / 2, topPad + hh + K.capGap, hx.cap || '', K.cap, 400, SANS, C.soft, 'center');
+    });
+    // 梅花：方括號與號碼；兩個號碼之間的生克箭頭（比和只標字）。
+    const bc = {};
+    brackets.forEach(b => {
+      const y1 = Y(Math.max(b.from, b.to)), y2 = Y(Math.min(b.from, b.to)) + bh;
+      hexP.push({ t: 'path', pts: [[hexX - 4, y1], [bx, y1], [bx, y2], [hexX - 4, y2]], tone: 'faint', part: 'hex' });
+      bc[b.n] = { cx: leftCx, cy: (y1 + y2) / 2 };
+      circle(hexP, 'hex', leftCx, (y1 + y2) / 2, b.n);
+    });
+    if (arrow && arrow.label) {
+      if (biHe) {
+        const cs = Object.keys(bc).map(k => bc[k]);
+        if (cs.length >= 2) txt(hexP, 'hex', leftCx, (cs[0].cy + cs[1].cy) / 2 - K.lab / 2, arrow.label, K.lab, 500, SANS, C.accent, 'center');
+      } else if (bc[arrow.from] && bc[arrow.to]) {
+        const f = bc[arrow.from], t = bc[arrow.to], dir = t.cy > f.cy ? 1 : -1;
+        hexP.push({ t: 'line', x1: leftCx, y1: f.cy + dir * (r + 3), x2: leftCx, y2: t.cy - dir * (r + 3), head: true, tone: 'accent', part: 'hex' });
+        txt(hexP, 'hex', leftCx - 6, (f.cy + t.cy) / 2 - K.lab / 2, arrow.label, K.lab, 500, SANS, C.accent, 'right');
+      }
+    }
+    // 六爻世應：號碼在左，一小段引線接到爻。
+    left0.forEach(m => {
+      const cy = YC(m.line);
+      circle(hexP, 'hex', leftCx, cy, m.n);
+      hexP.push({ t: 'line', x1: leftCx + r + 2, y1: cy, x2: hexX - 4, y2: cy, tone: 'faint', part: 'hex' });
+    });
+    placed.forEach(p => {
+      const cx = colX(p.col);
+      if (p.col > 0) hexP.push({ t: 'line', x1: hexR0 + 3, y1: p.cy, x2: cx - r - 2, y2: p.cy, tone: 'faint', part: 'hex' });
+      circle(hexP, 'hex', cx, p.cy, p.m.n);
+    });
+    // 號碼標整個卦：卦的正上方置中。
+    hexMarks.forEach(m => { if (xs[m.hex] != null) circle(hexP, 'hex', xs[m.hex] + bw / 2, r + 1, m.n); });
+    // 本卦 → 變卦（之卦）的箭頭，畫在上下卦之間的高度。
+    if (hexes.length > 1) {
+      const my = (Y(4) + bh + Y(3)) / 2;
+      hexP.push({ t: 'line', x1: ax1, y1: my, x2: ax2, y2: my, head: true, tone: 'soft', part: 'hex' });
+    }
+    const hexRight = Math.ceil(Math.max(rightEnd, xs[xs.length - 1] + bw, xs.reduce((a, x, i) => Math.max(a, x + bw / 2 + capW[i] / 2), 0)));
+    const hexH = topPad + hh + K.capGap + K.cap + 2;
+    // 圖例：號碼圓圈＋標題（墨色、較重）＋說明（淡色）。縮小版與大版放得下就同一行。
+    // 大版的圖例在卦畫下方、靠左佔滿寬度；其餘在卦畫右邊。
+    const legX = large ? 0 : hexRight + K.col, tx = legX + 2 * r + (large ? 14 : 12), tw = width - tx;
+    const hf = font(K.head, 500, SANS), bf = font(K.body, 400, SANS), sp = K.sp || Math.round(K.body * 0.6);
+    let ly = 0;
+    (g.legend || []).forEach((it, i) => {
+      if (i) ly += K.item;
+      const top = ly;
+      const hw = measure(it.head, hf);
+      if ((small || large) && hw + sp + measure(it.text, bf) <= tw) {
+        txt(legP, 'legend', tx, ly + (K.lhHead - K.head) / 2, it.head, K.head, 500, SANS, C.ink);
+        txt(legP, 'legend', tx + hw + sp, ly + (K.lhHead - K.body) / 2, it.text, K.body, 400, SANS, C.soft);
+        ly += K.lhHead;
+      } else {
+        wrapLines(s => measure(s, hf), it.head, tw, 2).forEach(ln => { txt(legP, 'legend', tx, ly + (K.lhHead - K.head) / 2, ln, K.head, 500, SANS, C.ink); ly += K.lhHead; });
+        wrapLines(s => measure(s, bf), it.text, tw, 2).forEach(ln => { txt(legP, 'legend', tx, ly + (K.lhBody - K.body) / 2, ln, K.body, 400, SANS, C.soft); ly += K.lhBody; });
+      }
+      circle(legP, 'legend', legX + r, top + K.lhHead / 2, it.n);
+    });
+    const shift = (arr, dx, dy) => arr.forEach(p => {
+      if (p.t === 'circle') { p.cx += dx; p.cy += dy; }
+      else if (p.t === 'line') { p.x1 += dx; p.x2 += dx; p.y1 += dy; p.y2 += dy; }
+      else if (p.t === 'path') p.pts.forEach(q => { q[0] += dx; q[1] += dy; });
+      else { p.x += dx; p.y += dy; }
+    });
+    let h;
+    if (large) {
+      // 卦畫水平置中；圖例接在卦畫下方。
+      h = Math.ceil(hexH + K.col + ly);
+      shift(hexP, Math.max(0, Math.floor((width - hexRight) / 2)), 0);
+      shift(legP, 0, hexH + K.col);
+    } else {
+      // 橫排：兩邊取較高者，另一邊垂直置中。
+      h = Math.ceil(Math.max(hexH, ly));
+      shift(hexP, 0, Math.floor((h - hexH) / 2));
+      shift(legP, 0, Math.floor((h - ly) / 2));
+    }
+    return { h, prims: hexP.concat(legP) };
+  }
+
+  function drawDiagram(ctx, x, y, L) {
+    ctx.save();
+    const tone = t => (t === 'accent' ? C.accent : t === 'soft' ? C.soft : C.faint);
+    L.prims.forEach(p => {
+      if (p.t === 'bar') { ctx.fillStyle = p.accent ? C.accent : C.ink; ctx.fillRect(x + p.x, y + p.y, p.w, p.h); }
+      else if (p.t === 'line' || p.t === 'path') {
+        const pts = p.t === 'line' ? [[p.x1, p.y1], [p.x2, p.y2]] : p.pts;
+        ctx.strokeStyle = tone(p.tone); ctx.lineWidth = 2; ctx.lineJoin = 'miter';
+        ctx.beginPath();
+        pts.forEach((q, i) => (i ? ctx.lineTo(x + q[0], y + q[1]) : ctx.moveTo(x + q[0], y + q[1])));
+        ctx.stroke();
+        if (p.head) {
+          const a = Math.atan2(p.y2 - p.y1, p.x2 - p.x1), hx = x + p.x2, hy = y + p.y2;
+          ctx.fillStyle = tone(p.tone);
+          ctx.beginPath();
+          ctx.moveTo(hx, hy);
+          ctx.lineTo(hx - 11 * Math.cos(a) + 6 * Math.sin(a), hy - 11 * Math.sin(a) - 6 * Math.cos(a));
+          ctx.lineTo(hx - 11 * Math.cos(a) - 6 * Math.sin(a), hy - 11 * Math.sin(a) + 6 * Math.cos(a));
+          ctx.closePath(); ctx.fill();
+        }
+      } else if (p.t === 'circle') {
+        ctx.beginPath(); ctx.arc(x + p.cx, y + p.cy, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = C.paper; ctx.fill();
+        ctx.strokeStyle = C.accent; ctx.lineWidth = 2; ctx.stroke();
+        ctx.fillStyle = C.accent; ctx.font = font(p.size, 500, SANS);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(String(p.n), x + p.cx, y + p.cy + 1);
+        ctx.textBaseline = 'alphabetic';
+      } else if (p.t === 'text') {
+        ctx.font = p.font; ctx.fillStyle = p.color; ctx.textAlign = p.align; ctx.textBaseline = 'alphabetic';
+        ctx.fillText(p.text, x + p.x, y + p.y + p.size * 0.88);
+      }
+    });
+    ctx.restore();
+  }
+
   // 畫圖卡；logo 為已載入的 Image（可為 null，頁尾只畫文字）。回傳實際用的限制（測試用）。
   function draw(canvas, d, logo) {
     canvas.width = W; canvas.height = H;
@@ -125,6 +322,7 @@
     L.blocks.forEach(b => {
       if (b.t === 'rule') { ctx.fillStyle = C.line; ctx.fillRect(M, y + 20, W - 2 * M, 2); }
       else if (b.t === 'hexes') drawHexes(ctx, b.hexes, y + 16, b.small);
+      else if (b.t === 'diagram') drawDiagram(ctx, M, y + b.top, b.L);
       else if (b.t === 'text') {
         if (b.label) { ctx.font = font(26, 500, SANS); ctx.fillStyle = C.accent; ctx.fillText(b.label, M, y + b.size - 3); }
         ctx.font = font(b.size, b.w, b.fam); ctx.fillStyle = b.color;
@@ -155,7 +353,10 @@
   // 網頁字型依字元分段載入，所以要用圖卡上實際的字去載。
   const textOf = d => [d.sessionOf, d.page, d.aiTitle, d.aiText, d.methodName, d.date, d.question, d.title, d.subtitle, d.tag, d.aiKey, GG.SHARE_TEXT.aiLabel, GG.SHARE_TEXT.questionPrefix,
     d.footer && d.footer.motto, d.footer && d.footer.url].concat((d.plain || []).map(p => p.label + '：' + p.text + '、'), (d.hexes || []).map(h => h.cap),
-    (d.aiParts || []).map(p => p.label + p.text)).filter(Boolean).join('');
+    (d.aiParts || []).map(p => p.label + p.text), diagramText(d.diagram)).filter(Boolean).join('');
+  // 圖說會畫到的字：圖例標題與說明、箭頭標籤、卦名小字、號碼。
+  const diagramText = g => (g && typeof g === 'object' ? [].concat((g.legend || []).map(x => x.head + x.text), (g.hexes || []).map(h => h.cap),
+    g.arrow && g.arrow.label, '123456') : []);
   function fontsReady(d) {
     if (!document.fonts || !document.fonts.load) return Promise.resolve();
     const t = textOf(d) + '…（）';
@@ -253,5 +454,5 @@
     box.textContent = '';
   }
 
-  GG.shareUI = { W, H, wrapLines, draw, open, close, fontsReady };
+  GG.shareUI = { W, H, wrapLines, draw, open, close, fontsReady, diagramLayout };
 })();

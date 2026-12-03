@@ -137,6 +137,107 @@
     return { methodName: GG.methods.get('liuyao').name, title: P.fullName + (C ? ' 之 ' + C.fullName : ''), hexes, plain };
   }
 
+  // 圖說（2026-12-03）：卦畫上的①②③④與逐條說明。只用紀錄已算好的欄位與 GG.DIAGRAM_TEXT；
+  // 擲筊、求籤、資料不足或型別不對一律回 null，不猜。
+  const isPos = n => Number.isInteger(n) && n >= 1 && n <= 6;
+  const isLines = ls => Array.isArray(ls) && ls.length === 6 && ls.every(v => v === 6 || v === 7 || v === 8 || v === 9);
+  const isSide = p => p === 'upper' || p === 'lower';
+  const isStr = s => typeof s === 'string' && s.length > 0;
+  const span = p => (p === 'upper' ? { from: 4, to: 6 } : { from: 1, to: 3 });
+  // 體用生克 → 箭頭（號碼：1＝體、2＝用）。
+  const ARROW = {
+    'yong-sheng-ti': { from: 2, to: 1, k: 'sheng' },
+    'yong-ke-ti': { from: 2, to: 1, k: 'ke' },
+    'ti-ke-yong': { from: 1, to: 2, k: 'ke' },
+    'ti-sheng-yong': { from: 1, to: 2, k: 'sheng' },
+    'bi-he': { from: null, to: null, k: 'biHe' }
+  };
+
+  function meihuaDiagram(r) {
+    const c = r.meihua, D = GG.DIAGRAM_TEXT, S = GG.SHARE_TEXT;
+    if (!c || typeof c !== 'object') return null;
+    if (!isLines(c.lines) || !isPos(c.moving) || !isSide(c.tiPosition) || !isSide(c.yongPosition) || c.tiPosition === c.yongPosition) return null;
+    if (![c.upper, c.lower, c.ti, c.yong, c.tiElement, c.yongElement].every(isStr)) return null;
+    const a = ARROW[c.relation];
+    if (!a) return null;
+    const P = GG.hex.byNumber(c.primaryHex), C = GG.hex.byNumber(c.changedHex);
+    if (P[c.tiPosition] !== c.ti || P[c.yongPosition] !== c.yong) return null;
+    const img = pos => (pos === 'upper' ? P.upperImage : P.lowerImage);
+    if (!isStr(img(c.tiPosition)) || !isStr(img(c.yongPosition))) return null;
+    const ts = span(c.tiPosition), ys = span(c.yongPosition);
+    return {
+      kind: 'meihua',
+      hexes: [
+        { lines: c.lines.slice(), cap: '本卦・' + P.name, moving: [c.moving] },
+        { lines: binValues(C.binary), cap: '變卦・' + C.name, moving: [c.moving] }
+      ],
+      brackets: [{ n: 1, hex: 0, from: ts.from, to: ts.to }, { n: 2, hex: 0, from: ys.from, to: ys.to }],
+      lineMarks: [{ n: 3, hex: 0, line: c.moving, side: 'right' }],
+      hexMarks: [{ n: 4, hex: 1 }],
+      arrow: { from: a.from, to: a.to, label: D.arrow[a.k] },
+      legend: [
+        { n: 1, head: D.trigramHead(D.ti, c.ti, img(c.tiPosition), c.tiElement), text: D.tiText },
+        { n: 2, head: D.trigramHead(D.yong, c.yong, img(c.yongPosition), c.yongElement), text: D.yongText },
+        { n: 3, head: D.moving + ' ' + D.posName[c.moving - 1], text: D.movingText },
+        { n: 4, head: D.changed + ' ' + C.fullName, text: S.toward }
+      ],
+      covers: [S.now, S.toward]
+    };
+  }
+
+  function liuyaoDiagram(r) {
+    const D = GG.DIAGRAM_TEXT, S = GG.SHARE_TEXT;
+    if (!isLines(r.lines) || !Array.isArray(r.movingLines) || !r.movingLines.every(isPos)) return null;
+    const moving = r.movingLines.slice().sort((x, y) => x - y);
+    if (moving.some(p => r.lines[p - 1] !== 6 && r.lines[p - 1] !== 9)) return null;
+    const P = GG.hex.byNumber(r.primaryHex);
+    let C = null;
+    if (moving.length) { C = GG.hex.byNumber(r.changedHex); }
+    else if (r.changedHex) return null;
+    // 世應：有 najia 且兩者都找得到、爻位與六親齊全才標。
+    let shi = null, ying = null;
+    const nl = r.najia && Array.isArray(r.najia.lines) && r.najia.lines.length === 6 ? r.najia.lines : null;
+    if (nl) {
+      const s = nl.find(x => x && x.shi === true), y = nl.find(x => x && x.ying === true);
+      if (s && y && isPos(s.position) && isPos(y.position) && isStr(s.relative) && isStr(y.relative)) { shi = s; ying = y; }
+    }
+    if (!shi && !moving.length) return null;
+    const lineMarks = [], hexMarks = [], legend = [];
+    let n = 0;
+    if (shi) {
+      n += 1; lineMarks.push({ n, hex: 0, line: shi.position, side: 'left' });
+      legend.push({ n, head: D.lineHead(D.shi, D.posName[shi.position - 1], shi.relative), text: D.shiText });
+      n += 1; lineMarks.push({ n, hex: 0, line: ying.position, side: 'left' });
+      legend.push({ n, head: D.lineHead(D.ying, D.posName[ying.position - 1], ying.relative), text: D.yingText });
+    }
+    const hexes = [{ lines: r.lines.slice(), cap: '本卦・' + P.name, moving: moving.slice() }];
+    if (C) {
+      n += 1;
+      const mn = n;
+      moving.forEach(p => lineMarks.push({ n: mn, hex: 0, line: p, side: 'right' }));
+      legend.push({ n: mn, head: D.movingHead(D.moving, moving.map(p => D.posName[p - 1])), text: D.movingText });
+      n += 1; hexMarks.push({ n, hex: 1 });
+      legend.push({ n, head: D.zhi + ' ' + C.fullName, text: S.toward });
+      hexes.push({ lines: changedOf(r.lines), cap: '之卦・' + C.name, moving: moving.slice() });
+    }
+    return {
+      kind: 'liuyao', hexes, brackets: [], lineMarks, hexMarks, arrow: null, legend,
+      covers: C ? [S.now, S.toward] : [S.now]
+    };
+  }
+
+  function diagramOf(r) {
+    try {
+      if (!r || typeof r !== 'object' || !GG.DIAGRAM_TEXT) return null;
+      const m = GG.methods.methodOf(r);
+      if (m === 'meihua') return meihuaDiagram(r);
+      if (m === 'liuyao') return liuyaoDiagram(r);
+      return null;
+    } catch (e) {
+      return null;
+    }
+  }
+
   const questionOf = (q, show) => (show ? String(q || '') : GG.SHARE_TEXT.hiddenQuestion);
   const footer = () => ({ motto: (GG.ENTRY_TEXT && GG.ENTRY_TEXT.motto) || '', url: GG.SHARE_TEXT.url });
 
@@ -148,6 +249,7 @@
       date: dateOf(r.castAt),
       question: questionOf(r.question, show), questionShown: show,
       aiKey: latestKey(r.aiReadings),
+      diagram: diagramOf(r),
       footer: footer()
     });
   }
@@ -207,5 +309,5 @@
     return cards;
   }
 
-  GG.share = { aiKey, synthesisSections, synthesisParts, cardData, sessionCardData, sessionCards, fileName };
+  GG.share = { aiKey, synthesisSections, synthesisParts, cardData, sessionCardData, sessionCards, fileName, diagramOf };
 })();

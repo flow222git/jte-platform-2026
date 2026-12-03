@@ -165,10 +165,263 @@ T.suite('share', async () => {
     T.eq(none.length, 1); T.eq(none[0].page, undefined, '只有一張不標頁碼');
   });
 
+  // 圖說（diagramOf）
+  const meihuaN = nums => GG.reading.createMeihua(Object.assign({ meihuaInput: { method: 'numbers', numbers: nums } }, base));
+  const meihuaAt = pos => {
+    for (let k = 30; k < 60; k++) { const r = meihuaN([12, k]); if (r.meihua.tiPosition === pos) return r; }
+    throw new Error('找不到體在 ' + pos + ' 的例子');
+  };
+  const clone = x => JSON.parse(JSON.stringify(x));
+  const D = GG.DIAGRAM_TEXT;
+
+  await T.check('DIAGRAM_TEXT：爻位名、圖例標題樣板', () => {
+    T.deepEq(D.posName, ['初爻', '二爻', '三爻', '四爻', '五爻', '上爻']);
+    T.eq(D.trigramHead(D.ti, '震', '雷', '木'), '體卦 震（雷，屬木）');
+    T.eq(D.lineHead(D.shi, '三爻', '兄弟'), '世爻 三爻（兄弟）');
+    T.eq(D.movingHead(D.moving, ['初爻', '五爻']), '動爻 初爻、五爻');
+  });
+
+  await T.check('圖說・梅花：四個號碼、體用框依位置、動爻、變卦、圖例、covers', () => {
+    ['upper', 'lower'].forEach(pos => {
+      const r = meihuaAt(pos), c = r.meihua;
+      const P = GG.hex.byNumber(c.primaryHex), C = GG.hex.byNumber(c.changedHex);
+      const g = sh.diagramOf(r);
+      T.eq(g.kind, 'meihua');
+      T.eq(g.hexes.length, 2);
+      T.deepEq(g.hexes[0].lines, c.lines); T.deepEq(g.hexes.map(h => h.moving), [[c.moving], [c.moving]]);
+      T.deepEq(g.hexes.map(h => h.cap), sh.cardData(r).hexes.map(h => h.cap), '卦畫小字沿用 body 的 cap');
+      const sp = p => (p === 'upper' ? [4, 6] : [1, 3]);
+      T.deepEq(g.brackets, [
+        { n: 1, hex: 0, from: sp(c.tiPosition)[0], to: sp(c.tiPosition)[1] },
+        { n: 2, hex: 0, from: sp(c.yongPosition)[0], to: sp(c.yongPosition)[1] }
+      ], '體在' + pos);
+      T.deepEq(g.lineMarks, [{ n: 3, hex: 0, line: c.moving, side: 'right' }]);
+      T.deepEq(g.hexMarks, [{ n: 4, hex: 1 }]);
+      const img = p => (p === 'upper' ? P.upperImage : P.lowerImage);
+      T.deepEq(g.legend.map(x => x.n), [1, 2, 3, 4]);
+      T.eq(g.legend[0].head, '體卦 ' + c.ti + '（' + img(c.tiPosition) + '，屬' + c.tiElement + '）');
+      T.eq(g.legend[0].text, '代表問事的人');
+      T.eq(g.legend[1].head, '用卦 ' + c.yong + '（' + img(c.yongPosition) + '，屬' + c.yongElement + '）');
+      T.eq(g.legend[1].text, '代表所問的事');
+      T.eq(g.legend[2].head, '動爻 ' + D.posName[c.moving - 1]); T.eq(g.legend[2].text, '變化發生的地方');
+      T.eq(g.legend[3].head, '變卦 ' + C.fullName); T.eq(g.legend[3].text, S.toward);
+      T.deepEq(g.covers, [S.now, S.toward]);
+      T.ok(c.moving >= 1 && (pos === 'upper' ? c.moving <= 3 : c.moving >= 4), '動爻在用卦');
+    });
+  });
+
+  await T.check('圖說・梅花：五種體用關係的箭頭方向與標籤', () => {
+    const r0 = meihua();
+    const want = {
+      'yong-sheng-ti': { from: 2, to: 1, label: '生' },
+      'yong-ke-ti': { from: 2, to: 1, label: '克' },
+      'ti-ke-yong': { from: 1, to: 2, label: '克' },
+      'ti-sheng-yong': { from: 1, to: 2, label: '生' },
+      'bi-he': { from: null, to: null, label: '比和' }
+    };
+    Object.keys(want).forEach(id => {
+      const r = clone(r0); r.meihua.relation = id;
+      T.deepEq(sh.diagramOf(r).arrow, want[id], id);
+    });
+  });
+
+  await T.check('圖說・六爻：有納甲＋動爻 → 世應在左、每個動爻一筆在右、之卦', () => {
+    const r = liuyao([9, 7, 7, 8, 6, 8]);
+    T.deepEq(r.movingLines, [1, 5]);
+    T.ok(r.najia && Array.isArray(r.najia.lines), '有納甲');
+    const shi = r.najia.lines.find(x => x.shi), ying = r.najia.lines.find(x => x.ying);
+    const C = GG.hex.byNumber(r.changedHex);
+    const g = sh.diagramOf(r);
+    T.eq(g.kind, 'liuyao'); T.deepEq(g.brackets, []); T.eq(g.arrow, null);
+    T.eq(g.hexes.length, 2); T.deepEq(g.hexes.map(h => h.moving), [[1, 5], [1, 5]]);
+    T.deepEq(g.hexes.map(h => h.cap), sh.cardData(r).hexes.map(h => h.cap));
+    T.deepEq(g.lineMarks, [
+      { n: 1, hex: 0, line: shi.position, side: 'left' },
+      { n: 2, hex: 0, line: ying.position, side: 'left' },
+      { n: 3, hex: 0, line: 1, side: 'right' },
+      { n: 3, hex: 0, line: 5, side: 'right' }
+    ]);
+    T.deepEq(g.hexMarks, [{ n: 4, hex: 1 }]);
+    T.deepEq(g.legend, [
+      { n: 1, head: '世爻 ' + D.posName[shi.position - 1] + '（' + shi.relative + '）', text: '代表問事的人' },
+      { n: 2, head: '應爻 ' + D.posName[ying.position - 1] + '（' + ying.relative + '）', text: '代表對方，或所問的事' },
+      { n: 3, head: '動爻 初爻、五爻', text: '變化發生的地方' },
+      { n: 4, head: '之卦 ' + C.fullName, text: S.toward }
+    ]);
+    T.deepEq(g.covers, [S.now, S.toward]);
+  });
+
+  await T.check('圖說・六爻：有納甲無動爻 → 世應兩號、單一卦、covers 只有現況', () => {
+    const r = liuyao([7, 7, 7, 8, 8, 8]);
+    const g = sh.diagramOf(r);
+    T.eq(g.hexes.length, 1); T.deepEq(g.hexes[0].moving, []);
+    T.deepEq(g.legend.map(x => x.n), [1, 2]);
+    T.ok(g.lineMarks.every(x => x.side === 'left'));
+    T.deepEq(g.hexMarks, []);
+    T.deepEq(g.covers, [S.now]);
+  });
+
+  await T.check('圖說・六爻：沒有納甲 → 只標動爻與之卦；也沒有動爻回 null', () => {
+    const r = liuyao([9, 7, 7, 8, 8, 8]); delete r.najia;
+    const g = sh.diagramOf(r);
+    T.deepEq(g.lineMarks, [{ n: 1, hex: 0, line: 1, side: 'right' }]);
+    T.deepEq(g.hexMarks, [{ n: 2, hex: 1 }]);
+    T.deepEq(g.legend.map(x => x.n), [1, 2]);
+    const still = liuyao([7, 7, 7, 8, 8, 8]); still.najia = null;
+    T.eq(sh.diagramOf(still), null);
+  });
+
+  await T.check('圖說：擲筊、求籤為 null；壞資料回 null 不丟例外', () => {
+    T.eq(sh.cardData(jb()).diagram, null);
+    T.eq(sh.cardData(qian({ mode: 'temple', tradition: 'guandi100', slipId: 99, matches: true })).diagram, null);
+    const a = meihua(); a.meihua.moving = 9; T.eq(sh.diagramOf(a), null, 'moving 超出範圍');
+    const b = meihua(); delete b.meihua.tiPosition; T.eq(sh.diagramOf(b), null, 'tiPosition 缺');
+    const c = meihua(); c.meihua.relation = '不明'; T.eq(sh.diagramOf(c), null, 'relation 不明');
+    const d = meihua(); delete d.meihua; T.eq(sh.diagramOf(d), null, '沒有 meihua');
+    const e = liuyao([9, 7, 7, 8, 8, 8]); e.movingLines = '1'; T.eq(sh.diagramOf(e), null, 'movingLines 型別不對');
+    const f = liuyao([9, 7, 7, 8, 8, 8]); f.lines = [9, 7]; T.eq(sh.diagramOf(f), null, 'lines 不足');
+    T.eq(sh.diagramOf(null), null);
+    T.ok(sh.cardData(meihua()).diagram && sh.cardData(liuyao([9, 7, 7, 8, 8, 8])).diagram, '梅花、六爻 cardData 帶圖說');
+  });
+
+  await T.check('圖說：合參方法圖卡帶 diagram，總覽不帶', () => {
+    const a = jb(), b = meihua(), c = liuyao([9, 7, 7, 8, 8, 8]);
+    const s = { question: Q, createdAt: NOW, synthesis: [{ at: NOW, text: SYN7 }] };
+    const cards = sh.sessionCards(s, [a, b, c]);
+    T.eq(cards[0].diagram, undefined);
+    T.eq(cards[1].diagram, null);
+    T.deepEq(cards[2].diagram, sh.diagramOf(b));
+    T.deepEq(cards[3].diagram, sh.diagramOf(c));
+    T.eq(cards[2].diagram.kind, 'meihua'); T.eq(cards[3].diagram.kind, 'liuyao');
+  });
+
   await T.check('頁尾標語與網址；檔名 guanguan-YYYYMMDD-HHmm.png', () => {
     const d = sh.cardData(jb());
     T.eq(d.footer.motto, GG.ENTRY_TEXT.motto); T.eq(d.footer.url, S.url);
     T.ok(/^guanguan-\d{8}-\d{4}\.png$/.test(sh.fileName(NOW)));
     T.ok(/^guanguan-\d{8}-\d{4}\.png$/.test(sh.fileName('壞掉的時間')));
+  });
+
+  // 圖說的版面幾何（GG.shareUI.diagramLayout）：用真的 canvas measureText 量字。
+  const UI = GG.shareUI;
+  const mctx = document.createElement('canvas').getContext('2d');
+  const meas = (s, f) => { mctx.font = f; return mctx.measureText(s).width; };
+  const boxOf = p => {
+    if (p.t === 'bar') return [p.x, p.y, p.x + p.w, p.y + p.h];
+    if (p.t === 'circle') return [p.cx - p.r, p.cy - p.r, p.cx + p.r, p.cy + p.r];
+    if (p.t === 'line') { const k = p.head ? 7 : 1; return [Math.min(p.x1, p.x2) - k, Math.min(p.y1, p.y2) - k, Math.max(p.x1, p.x2) + k, Math.max(p.y1, p.y2) + k]; }
+    if (p.t === 'path') { const xs = p.pts.map(q => q[0]), ys = p.pts.map(q => q[1]); return [Math.min(...xs) - 1, Math.min(...ys) - 1, Math.max(...xs) + 1, Math.max(...ys) + 1]; }
+    const w = meas(p.text, p.font), x0 = p.align === 'center' ? p.x - w / 2 : p.align === 'right' ? p.x - w : p.x;
+    return [x0, p.y, x0 + w, p.y + p.size];
+  };
+  // size：'large'（直排）、'normal'、'small'。高度上限：大版 520（六爻全動 600）、一般 340、縮小 260。
+  const NAME = { large: '（大版）', normal: '（一般）', small: '（縮小）' };
+  const geom = (g, size, tag) => {
+    const L = UI.diagramLayout(meas, g, 888, size), P = L.prims, e = 0.5;
+    const at = tag + NAME[size], large = size === 'large';
+    const allMoving = g.lineMarks.filter(m => m.side === 'right').length === 6;
+    T.ok(L.h <= (large ? (allMoving ? 600 : 520) : size === 'small' ? 260 : 340), at + ' 高度 ' + L.h);
+    P.forEach(p => {
+      const b = boxOf(p);
+      T.ok(b[0] >= -e && b[2] <= 888 + e && b[1] >= -e && b[3] <= L.h + e, at + ' 圖元出界 ' + p.t + ' ' + (p.text || p.n || '') + ' ' + b.map(Math.round).join(','));
+      if (p.t === 'text') T.ok(p.size >= 24, at + ' 字級 ' + p.size + ' ' + p.text);
+      if (p.t === 'circle') T.ok(p.size >= 22, at + ' 號碼字級');
+      if (large && p.t === 'text' && p.part === 'legend') T.ok(p.size >= (p.weight === 500 ? 30 : 28), at + ' 大版圖例字級 ' + p.size + ' ' + p.text);
+    });
+    const cs = P.filter(p => p.t === 'circle'), bars = P.filter(p => p.t === 'bar');
+    cs.forEach((a, i) => cs.slice(i + 1).forEach(b => T.ok(Math.hypot(a.cx - b.cx, a.cy - b.cy) >= a.r + b.r - e, at + ' 圓圈重疊 ' + a.n + '/' + b.n)));
+    cs.forEach(c => bars.forEach(b => {
+      const dx = Math.max(b.x - c.cx, 0, c.cx - (b.x + b.w)), dy = Math.max(b.y - c.cy, 0, c.cy - (b.y + b.h));
+      T.ok(Math.hypot(dx, dy) >= c.r - e, at + ' 圓圈 ' + c.n + ' 壓到爻');
+    }));
+    // 橫排：圖例最左 x > 卦畫最右 x；大版（直排）：圖例最上緣 y > 卦畫最下緣 y。
+    const k = large ? 1 : 0;
+    const hexMax = Math.max(...P.filter(p => p.part === 'hex').map(p => boxOf(p)[2 + k]));
+    const legMin = Math.min(...P.filter(p => p.part === 'legend').map(p => boxOf(p)[k]));
+    T.ok(legMin > hexMax, at + ' 圖例與卦畫重疊 ' + legMin + ' ≤ ' + hexMax);
+    const joined = P.filter(p => p.t === 'text' && p.part === 'legend').map(p => p.text).join('');
+    g.legend.forEach(it => { T.ok(joined.indexOf(it.head) >= 0, at + ' 缺圖例標題 ' + it.head); T.ok(joined.indexOf(it.text) >= 0, at + ' 缺圖例說明 ' + it.text); });
+    const ns = cs.map(c => c.n);
+    g.legend.forEach(it => T.ok(ns.filter(n => n === it.n).length >= 2, at + ' 號碼 ' + it.n + ' 圖上與圖例都要有'));
+    const caps = P.filter(p => p.t === 'text' && p.part === 'hex').map(p => p.text);
+    g.hexes.forEach(h => T.ok(caps.indexOf(h.cap) >= 0, at + ' 缺卦名 ' + h.cap));
+    if (g.arrow) T.ok(caps.indexOf(g.arrow.label) >= 0, at + ' 缺箭頭標籤');
+    if (large) {
+      const hx = P.filter(p => p.part === 'hex').map(boxOf);
+      const l = Math.min(...hx.map(b => b[0])), r = Math.max(...hx.map(b => b[2]));
+      T.ok(Math.abs((888 - r) - l) <= 60, at + ' 大版卦畫大致水平置中 ' + Math.round(l) + '/' + Math.round(888 - r));
+    }
+    return L;
+  };
+  const allSizes = (g, tag) => ['large', 'normal', 'small'].forEach(s => geom(g, s, tag));
+
+  await T.check('圖說版面・梅花：體在上卦、體在下卦、比和，大版、一般與縮小都不出界不重疊', () => {
+    ['upper', 'lower'].forEach(pos => allSizes(sh.diagramOf(meihuaAt(pos)), '梅花體在' + pos));
+    const r = clone(meihuaAt('upper')); r.meihua.relation = 'bi-he';
+    const g = sh.diagramOf(r);
+    allSizes(g, '梅花比和');
+    const L = UI.diagramLayout(meas, g, 888, 'normal');
+    T.ok(!L.prims.some(p => p.t === 'line' && p.head && p.tone === 'accent'), '比和不畫生克箭頭');
+    const L2 = UI.diagramLayout(meas, sh.diagramOf(meihuaAt('upper')), 888, 'normal');
+    T.eq(L2.prims.filter(p => p.t === 'path').length, 2, '兩個方括號');
+    T.ok(L2.prims.some(p => p.t === 'line' && p.head && p.tone === 'soft'), '本卦→變卦箭頭用 soft');
+  });
+
+  await T.check('圖說版面・六爻：世應＋動爻、六爻全動、世爻即動爻、單一卦、沒有納甲', () => {
+    allSizes(sh.diagramOf(liuyao([9, 7, 7, 8, 6, 8])), '世應＋兩動爻');
+    const all = sh.diagramOf(liuyao([9, 6, 9, 6, 9, 6]));
+    T.eq(all.lineMarks.filter(m => m.side === 'right').length, 6);
+    allSizes(all, '六爻全動');
+    let hit = null;
+    for (const ls of T.allLineSets()) {
+      if (ls.filter(v => v === 6 || v === 9).length !== 2) continue;
+      const r = liuyao(ls);
+      const s = r.najia && r.najia.lines.find(x => x.shi);
+      if (s && r.movingLines.indexOf(s.position) >= 0) { hit = r; break; }
+    }
+    T.ok(hit, '找得到世爻是動爻的例子');
+    allSizes(sh.diagramOf(hit), '世爻即動爻');
+    const single = sh.diagramOf(liuyao([7, 7, 7, 8, 8, 8]));
+    T.eq(single.hexes.length, 1);
+    ['large', 'normal', 'small'].forEach(z => {
+      const Ls = geom(single, z, '單一卦');
+      T.ok(!Ls.prims.some(p => p.t === 'line' && p.head), '單一卦不畫本卦→之卦箭頭' + NAME[z]);
+    });
+    const nz = liuyao([9, 7, 7, 8, 8, 8]); delete nz.najia;
+    allSizes(sh.diagramOf(nz), '沒有納甲');
+  });
+
+  await T.check('圖說接進圖卡：單張用大版、有 AI 仍畫圖說、合參方法圖卡退到橫排、沒有圖說的圖卡照舊', () => {
+    const cv = document.createElement('canvas');
+    T.eq(UI.draw(cv, sh.cardData(meihua()), null).hexes, 'large', '沒有 AI 的梅花單張用大版');
+    T.eq(UI.draw(cv, sh.cardData(liuyao([9, 7, 7, 8, 6, 8])), null).hexes, 'large', '沒有 AI 的六爻單張用大版');
+    T.ok(UI.draw(cv, sh.cardData(liuyao([9, 6, 9, 6, 9, 6])), null).hexes, '六爻全動也畫得出圖說');
+    const key = '這件事可以先談，但條件要先說清楚；對方還在觀望，你也不必急著答應，等底線與範圍都談定了，再決定要不要往下走，比較穩當。';
+    T.ok(key.length >= 55, '定錨約六十字');
+    [meihua(), liuyao([9, 7, 7, 8, 6, 8])].forEach(r => {
+      r.aiReadings = [{ at: NOW, text: '【一句定錨】\n' + key + '\n\n【當下處境】\n雙方都在觀望。' }];
+      const d = sh.cardData(r);
+      T.eq(d.aiKey, key);
+      const l = UI.draw(cv, d, null);
+      T.ok(l.hexes === 'large' || l.hexes === true, d.kind + ' 有 AI 定錨仍畫圖說，實際 ' + l.hexes);
+    });
+    const s = { question: Q, createdAt: NOW, synthesis: [{ at: NOW, text: SYN7 }] };
+    const cards = sh.sessionCards(s, [jb(), meihua(), liuyao([9, 7, 7, 8, 8, 8])]);
+    const long = '這一卦說的是事情正在起變化，你手上的條件還不夠清楚，對方也還在看。先把要談的範圍與底線寫下來，再決定要不要往下走；急著答應反而容易吃虧，慢一點問清楚，比較穩當，也比較不會後悔。等條件談定了，再看自己是不是真的想做。';
+    T.ok(long.length >= 90, '段落約百字');
+    [cards[2], cards[3]].forEach(d => {
+      d.aiText = long;
+      T.ok(d.diagram, d.kind + ' 有圖說');
+      const l = UI.draw(cv, d, null);
+      T.ok(l.hexes === true || l.hexes === 'small', d.kind + ' 合參方法圖卡畫出圖說，實際 ' + l.hexes);
+    });
+    // 沒有圖說的圖卡：'large' 當成一般卦畫（與 true 同一個版面）。
+    const none = sh.cardData(liuyao([9, 7, 7, 8, 8, 8])); none.diagram = null;
+    T.ok(UI.draw(cv, none, null).hexes, '沒有圖說時照舊畫卦畫');
+    [sh.cardData(jb()), sh.cardData(qian({ mode: 'temple', tradition: 'guandi100', slipId: 99, matches: true }))].forEach(d => {
+      T.eq(d.diagram, null);
+      const l = UI.draw(cv, d, null);
+      T.ok(l && l.hexes, d.kind + ' 圖卡畫得出來');
+    });
   });
 });
