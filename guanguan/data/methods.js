@@ -405,6 +405,23 @@
     drawFailed: '這次沒有畫出圖卡，請再試一次。'
   };
 
+  // 分享圖卡的圖說（2026-12-03）：卦畫上標①②③④，旁邊逐條說明。內容由 GG.share.diagramOf 從紀錄已算好的欄位組出，不經 AI。
+  // 爻位名與 app.js 的 POS_NAME 相同（app.js 那份不動，這裡另放一份給規則引擎用）。
+  // 變卦／之卦的說明沿用 GG.SHARE_TEXT.toward，不另寫。
+  GG.DIAGRAM_TEXT = {
+    posName: ['初爻', '二爻', '三爻', '四爻', '五爻', '上爻'],
+    ti: '體卦', yong: '用卦', moving: '動爻', changed: '變卦',
+    tiText: '代表問事的人', yongText: '代表所問的事', movingText: '變化發生的地方',
+    // 梅花圖例標題：體卦 震（雷，屬木）
+    trigramHead: (role, name, image, element) => role + ' ' + name + '（' + image + '，屬' + element + '）',
+    arrow: { sheng: '生', ke: '克', biHe: '比和' },
+    shi: '世爻', ying: '應爻', zhi: '之卦',
+    shiText: '代表問事的人', yingText: '代表對方，或所問的事',
+    // 六爻圖例標題：世爻 三爻（兄弟）；動爻 初爻、五爻
+    lineHead: (role, pos, relative) => role + ' ' + pos + '（' + relative + '）',
+    movingHead: (role, poss) => role + ' ' + poss.join('、')
+  };
+
   GG.ENTRY_TEXT = {
     // 首頁開場（2026-12-02 使用者定案）：每段一個陣列、一行一個字串，畫面逐行換行。
     motto: '關關難過，觀觀陪我一起過',
