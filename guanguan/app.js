@@ -1196,6 +1196,7 @@
           </dl>
           ${a.literal ? `<p class="lit anchor-lit" id="ly-key-lit"><span class="lit-label">${esc(Zt.keyLiteral)}</span>${esc(a.literal)}</p>` : ''}
         </section>
+        ${GG.diagramUI.html(GG.share.diagramOf(r))}
         <section class="ai" id="ai" aria-labelledby="ai-h"></section>`)}
       ${zoneOrig(`${riskHTML(r)}
         <p class="frame-note">${esc(GG.CONFIG.frameNote)}</p>
@@ -1285,6 +1286,7 @@
           </dl>
           ${N.plain.relations[c.relation] ? `<p class="mh-rel" id="mh-rel">${esc(N.plain.relations[c.relation])}</p>` : ''}
         </section>
+        ${GG.diagramUI.html(GG.share.diagramOf(r))}
         <section class="ai" id="ai" aria-labelledby="ai-h"></section>`)}
       ${zoneOrig(`${riskHTML(r)}
         <p class="frame-note">${esc(N.frame)}</p>

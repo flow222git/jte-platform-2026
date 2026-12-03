@@ -454,5 +454,6 @@
     box.textContent = '';
   }
 
-  GG.shareUI = { W, H, wrapLines, draw, open, close, fontsReady, diagramLayout };
+  // colors／SANS 給判讀頁的圖說 SVG（ui-diagram.js）沿用同一套宣紙／墨／松綠。
+  GG.shareUI = { W, H, wrapLines, draw, open, close, fontsReady, diagramLayout, colors: C, SANS };
 })();

@@ -424,4 +424,24 @@ T.suite('share', async () => {
       T.ok(l && l.hexes, d.kind + ' 圖卡畫得出來');
     });
   });
+
+  await T.check('判讀頁圖說 GG.diagramUI.html：null／壞資料回空字串、正常圖說輸出區塊與跳脫的圖例', () => {
+    const H = GG.diagramUI.html;
+    T.eq(H(null), '');
+    let out;
+    try { out = H({}); } catch (e) { out = 'threw ' + e; }
+    T.eq(out, '', '壞資料回空字串');
+    try { out = H({ hexes: [{ lines: 'x' }], legend: [] }); } catch (e) { out = 'threw ' + e; }
+    T.eq(typeof out, 'string', '型別不對也不丟例外');
+    const g = clone(sh.diagramOf(meihua()));
+    const ok = H(g);
+    T.ok(ok.indexOf('id="diagram"') >= 0 && /<svg class="diagram-fig"[^>]*role="img"/.test(ok) && /<rect /.test(ok), '正常圖說輸出區塊與 SVG');
+    T.ok(ok.indexOf(D.title) >= 0, '標題取 DIAGRAM_TEXT.title');
+    T.ok(!/style=/.test(ok), '不用 inline style');
+    T.eq((ok.match(/<li>/g) || []).length, g.legend.length, '圖例條數');
+    g.legend[0].head = '<b>粗</b>';
+    const bad = H(g);
+    T.ok(bad.indexOf('&lt;b&gt;粗&lt;/b&gt;') >= 0 && bad.indexOf('<b>') < 0, '圖例文字要跳脫');
+    T.eq(H(sh.diagramOf(jb())), '', '擲筊沒有圖說');
+  });
 });
