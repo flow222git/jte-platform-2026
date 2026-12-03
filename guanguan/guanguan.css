@@ -307,6 +307,17 @@ details.rules p{margin-top:6px}
 .zone-hint{margin:-8px 0 0}
 .zone-orig .anchor{background:transparent}
 .zone-tech{color:var(--ink-soft)}
+/* 判讀頁圖說（六爻、梅花）：卦畫 SVG（版面同分享圖卡）＋圖例清單；與 AI 區同樣細線分段。 */
+.diagram{border-top:1px solid var(--line);padding-top:14px;display:flex;flex-direction:column;gap:10px}
+.diagram-h{font-size:15px;font-weight:500;margin:0}
+.diagram-fig{display:block;width:100%;max-width:420px;height:auto;margin:0 auto}
+.diagram-legend{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.diagram-legend li{position:relative;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:10px;padding-left:32px;
+  min-height:22px;line-height:1.6;font-size:14px}
+.diagram-n{position:absolute;left:0;top:.1em;width:22px;height:22px;border:1px solid var(--accent);border-radius:50%;
+  background:var(--paper);color:var(--accent);font-size:12px;font-weight:500;line-height:20px;text-align:center}
+.diagram-head{color:var(--ink);font-weight:500;overflow-wrap:anywhere}
+.diagram-text{color:var(--ink-soft);overflow-wrap:anywhere}
 .qian-line{font-family:var(--serif);font-size:18px;line-height:1.9;margin:0;letter-spacing:.06em;overflow-wrap:anywhere}
 .qian-usertext{white-space:pre-line;overflow-wrap:anywhere;margin:6px 0}
 .qian-allusions,.qian-variants{border-top:1px solid var(--line);margin-top:12px;padding-top:8px}

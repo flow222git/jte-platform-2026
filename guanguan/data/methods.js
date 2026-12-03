@@ -440,7 +440,16 @@
     shiText: '代表問事的人', yingText: '代表對方，或所問的事',
     // 六爻圖例標題：世爻 三爻（兄弟）；動爻 初爻、五爻
     lineHead: (role, pos, relative) => role + ' ' + pos + '（' + relative + '）',
-    movingHead: (role, poss) => role + ' ' + poss.join('、')
+    movingHead: (role, poss) => role + ' ' + poss.join('、'),
+    // 判讀頁的圖說區塊（2026-12-03）：標題與卦畫 SVG 的 aria-label。
+    // figLabel(caps, nums)：caps 為卦畫下方的小字（本卦・歸妹…），nums 為圖例號碼。
+    title: '圖說',
+    figLabel: (caps, nums) => {
+      const c = caps.join('，') + '的卦畫';
+      if (!nums.length) return c;
+      const lo = Math.min.apply(null, nums), hi = Math.max.apply(null, nums);
+      return c + '，標有號碼 ' + (lo === hi ? lo : lo + ' 到 ' + hi) + '，說明見下方';
+    }
   };
 
   GG.ENTRY_TEXT = {

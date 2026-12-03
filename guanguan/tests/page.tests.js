@@ -1,7 +1,7 @@
 // 首頁 index.html 的發版檢查：本機 script 與樣式表都要帶同一個 ?v= 版本號，避免瀏覽器快取到新舊混搭的檔案。
 // 注意：這個測試檔用的是真實同源 localStorage（會建立並清掉測試資料），請在乾淨的瀏覽器設定檔（無個人資料）下執行。
 T.suite('page', async () => {
-  const VERSION = '3d17';
+  const VERSION = '3d18';
   const localRefs = async () => {
     const html = await (await fetch('../index.html', { cache: 'no-store' })).text();
     const refs = [];
@@ -72,6 +72,24 @@ T.suite('page', async () => {
     T.ok(o.contains(q(f, '.frame-note')), where + ' 框架說明要在原文區');
     const t = q(f, '#zone-tech');
     T.ok(t && o.contains(t) && !t.open && t.querySelector('summary').textContent === Z.tech, where + ' 技術細節在原文區且預設收起');
+  };
+  // 圖說區塊（2026-12-03）：在白話區、重點之後、AI 之前；SVG 卦畫＋圖例清單與 diagramOf 一致；不用 inline style。
+  const diagram = (f, GG, rec, keySel, where) => {
+    const d = q(f, '#diagram'), k = q(f, keySel), ai = q(f, '#ai');
+    T.ok(d, where + ' 缺圖說');
+    if (!d) return;
+    T.ok(q(f, '#zone-plain').contains(d), where + ' 圖說要在白話區');
+    T.ok(k && (k.compareDocumentPosition(d) & 4), where + ' 圖說要在 ' + keySel + ' 之後');
+    T.ok(ai && (d.compareDocumentPosition(ai) & 4), where + ' 圖說要在 AI 區之前');
+    T.eq(d.querySelector('.diagram-h').textContent, GG.DIAGRAM_TEXT.title, where + ' 圖說標題');
+    const svg = d.querySelector('svg.diagram-fig');
+    T.ok(svg && svg.getAttribute('role') === 'img' && (svg.getAttribute('aria-label') || '').trim().length > 0, where + ' SVG 要有 role=img 與 aria-label');
+    T.ok(svg && svg.querySelectorAll('rect').length > 0, where + ' SVG 沒畫出爻');
+    const g = GG.share.diagramOf(rec), lis = [...d.querySelectorAll('ol.diagram-legend li')];
+    T.eq(lis.length, g.legend.length, where + ' 圖例條數');
+    g.legend.forEach((it, i) => T.ok(lis[i] && lis[i].textContent.indexOf(it.head) >= 0 && lis[i].textContent.indexOf(it.text) >= 0, where + ' 圖例第 ' + (i + 1) + ' 條'));
+    T.eq(d.querySelectorAll('[style]').length + (d.hasAttribute('style') ? 1 : 0), 0, where + ' 圖說不用 inline style');
+    noHScroll(f, where + '（圖說）');
   };
   // 裝飾圖案：檔名對、帶發版號、alt 空、aria-hidden、有 width／height，且不用 inline style。
   const icons = (f, names, where) => {
@@ -352,6 +370,7 @@ T.suite('page', async () => {
       q(f, '#toss').click();
       T.ok(q(f, '#new'), '看卦象後進判讀頁');
       zones(f, GG, '六爻判讀頁');
+      diagram(f, GG, r, '.ly-key', '六爻判讀頁');
       const zp = q(f, '#zone-plain'), zo = q(f, '#zone-orig'), P = GG.hex.byNumber(r.primaryHex);
       T.ok(zp.contains(q(f, '.ly-key')) && q(f, '.ly-key h2').textContent.indexOf(P.fullName) === 0, '卦名重點在白話區');
       T.ok(zo.contains(q(f, '.orig')) && zo.textContent.indexOf(GG.reading.anchor(r).original) >= 0, '經文原文在原文區');
@@ -494,6 +513,7 @@ T.suite('page', async () => {
       // 兩區：白話解讀放卦名、現況與走向、體用的傳統看法與 AI；警語與原文放框架說明、原典引文、經文；排盤收進技術細節
       const rec = GG.store.create().get(newIds(GG, before)[0]);
       zones(f, GG, '梅花判讀頁');
+      diagram(f, GG, rec, '.mh-key', '梅花判讀頁');
       T.ok(q(f, '#zone-plain').contains(q(f, '.mh-key')), '重點在白話解讀區');
       T.ok(q(f, '#zone-orig').contains(q(f, '.mh-quote')), '原典引文在警語與原文區');
       const more = q(f, '#zone-tech');
@@ -552,6 +572,7 @@ T.suite('page', async () => {
       T.ok(text(f).indexOf('起卦時沒有預先登記觀察') < 0, '擲筊不收觀察登記，不該顯示「沒有預先登記觀察」');
       T.ok(!/六爻|銅錢/.test(q(f, '.times').textContent), '時間列不該標六爻：' + q(f, '.times').textContent);
       zones(f, GG, '擲筊結果頁');
+      T.ok(!q(f, '#diagram'), '擲筊結果頁不該有圖說');
       T.ok(q(f, '#zone-plain').contains(box), '擲筊結果在白話區');
       T.ok(q(f, '#zone-orig').textContent.indexOf(GG.JIAOBEI.oddsNote) >= 0, '機率說明在原文區');
       noHScroll(f, '擲筊結果頁');
@@ -811,6 +832,7 @@ T.suite('page', async () => {
       q(f, '#save').click();
       await waitFor(f, '#qian-poem');
       zones(f, GG, '解籤判讀頁');
+      T.ok(!q(f, '#diagram'), '解籤判讀頁不該有圖說');
       const more = q(f, '#zone-tech');
       T.ok(more.contains(q(f, '#qian-palace')) && more.contains(q(f, '#qian-grades')), '宮位、各來源等第在技術細節裡');
       T.ok(q(f, '#zone-plain').contains(q(f, '.qian-slip')) && q(f, '#zone-plain').contains(q(f, '#qian-key')), '籤題與吉凶在白話區');
