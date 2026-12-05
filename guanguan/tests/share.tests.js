@@ -271,6 +271,152 @@ T.suite('share', async () => {
     T.eq(sh.diagramOf(still), null);
   });
 
+  // 圖說標出「你問的事」（2b）：紀錄帶 yongshen／yongshenBackfill 且 found 為 primary，本卦左側加號碼。
+  const YD = GG.YONGSHEN.text.diagram;
+  const CHOICES = [{ who: 'self', topic: 'money' }, { who: 'self', topic: 'job', detail: 'position' }, { who: 'self', topic: 'exam', detail: 'score' },
+    { who: 'self', topic: 'health' }, { who: 'party' }, { who: 'other', topic: 'elder' }, { who: 'other', topic: 'peer' },
+    { who: 'other', topic: 'junior' }, { who: 'self', topic: 'love', detail: 'm' }];
+  const withYs = (r, choice, key) => { r[key || 'yongshen'] = { at: NOW, choice, result: GG.yongshen.resolve(r.najia, choice) }; return r; };
+  const noYs = r => { const x = clone(r); delete x.yongshen; delete x.yongshenBackfill; return x; };
+  const posOf = (r, k) => r.najia.lines.find(x => x[k]).position;
+  // 找第一個符合條件的例子：nMoving 為動爻數（'all' 為六爻全是老陰），ok(result, 世爻位, 應爻位) 決定要不要
+  const findYs = (nMoving, ok, tag) => {
+    for (const ls of T.allLineSets()) {
+      if (nMoving === 'all' ? ls.some(v => v !== 6) : ls.filter(v => v === 6 || v === 9).length !== nMoving) continue;
+      const r = liuyao(ls);
+      if (!r.najia) continue;
+      const s = posOf(r, 'shi'), y = posOf(r, 'ying');
+      for (const c of CHOICES) {
+        const res = GG.yongshen.resolve(r.najia, c);
+        if (res && res.found === 'primary' && ok(res, s, y)) return withYs(r, c);
+      }
+    }
+    throw new Error('找不到例子：' + tag);
+  };
+  const sameTri = (a, b) => (a <= 3) === (b <= 3);
+  const ysOne = findYs(2, (x, s, y) => x.picked.length === 1 && x.picked[0] !== s && x.picked[0] !== y, '一個');
+  const ysTwo = findYs(2, (x, s, y) => x.pickedBy === 'all' && x.picked.length === 2 && x.picked.every(p => p !== s && p !== y), '兩個');
+  const ysYing = findYs(2, (x, s, y) => x.picked.length === 1 && x.picked[0] === y, '即應爻');
+  const ysAll = findYs('all', (x, s, y) => x.picked.some(p => p !== s && p !== y), '六爻全動');
+  const nextToShi = (x, s, y) => x.picked.length === 1 && x.picked[0] !== y && Math.abs(x.picked[0] - s) === 1 && sameTri(x.picked[0], s);
+  const ysNext = findYs(0, nextToShi, '與世爻相鄰');
+  const subjOf = r => GG.yongshen.ruleOf(r.yongshen.result.ruleId).subject;
+  const candOf = (r, p) => r.yongshen.result.candidates.find(x => x.position === p);
+
+  const ysShi = findYs(2, (x, s) => x.picked.length === 1 && x.picked[0] === s, '只有世爻');
+  // 世爻與另一爻一起被標：快照手寫（取爻規則不會這樣選，但快照可能來自別的版本）
+  const ysShiPlus = (() => {
+    const r = clone(ysOne), s = posOf(r, 'shi'), l = r.najia.lines[s - 1], res = r.yongshen.result;
+    res.candidates.push({ where: 'primary', position: s, relative: l.relative, stem: l.stem, branch: l.branch, element: l.element, moving: !!l.moving, shi: true, ying: false });
+    res.picked = [s, res.picked[0]]; res.pickedBy = 'all';
+    return r;
+  })();
+  // 每個有標記的案例共通：圖例條數與沒有用神時相同；世爻那一項不變；應爻沒被標就不畫號碼；你問的事用應爻的號碼
+  const ysShape = (r, tag) => {
+    const base = sh.diagramOf(noYs(r)), g = sh.diagramOf(r), s = posOf(r, 'shi'), y = posOf(r, 'ying');
+    const ps = r.yongshen.result.picked.filter(p => p !== s).sort((a, b) => a - b);
+    T.eq(g.legend.length, base.legend.length, tag + ' 圖例條數不變');
+    T.deepEq(g.legend.map(x => x.n), base.legend.map(x => x.n), tag + ' 號碼不變');
+    T.deepEq(g.legend[0], base.legend[0], tag + ' 世爻那一項不變');
+    T.deepEq(g.legend.slice(2), base.legend.slice(2), tag + ' 動爻、之卦不變');
+    T.deepEq(g.lineMarks.filter(m => m.side === 'right'), base.lineMarks.filter(m => m.side === 'right'), tag + ' 動爻號碼不變');
+    T.deepEq(g.hexMarks, base.hexMarks); T.deepEq(g.hexes, base.hexes); T.deepEq(g.covers, base.covers);
+    T.deepEq(g.lineMarks.filter(m => m.side === 'left'), [{ n: 1, hex: 0, line: s, side: 'left' }].concat(ps.map(p => ({ n: 2, hex: 0, line: p, side: 'left' }))), tag + ' 左側號碼');
+    T.ok(ps.indexOf(y) >= 0 || !g.lineMarks.some(m => m.side === 'left' && m.line === y), tag + ' 應爻沒被標就沒有號碼');
+    const rel = candOf(r, ps[0]).relative, pn = p => (p === y ? YD.yingPos(D.posName[p - 1]) : D.posName[p - 1]);
+    const head = ps.length === 1 ? YD.head(subjOf(r), pn(ps[0]), rel) : YD.headMulti(subjOf(r), ps.map(pn), rel);
+    T.deepEq(g.legend[1], { n: 2, head, text: '' }, tag + ' 你問的事那一項（只有標題）');
+    const all = g.legend.map(x => x.head + x.text).join('');
+    T.ok(all.indexOf('用神') < 0 && all.indexOf('伏神') < 0, tag + ' 圖例不出現專有名詞');
+    return g;
+  };
+
+  await T.check('圖說・六爻用神：一爻 → 取代應爻那一項（號碼 2），世、動爻、之卦不變', () => {
+    const r = ysOne, g = ysShape(r, '一爻');
+    T.ok(g.legend[1].head.indexOf(D.ying) < 0, '不是應爻就不寫應爻');
+    // 起卦後補標的同樣標出；兩者都有時以起卦前的為準
+    const b = noYs(r); b.yongshenBackfill = clone(r.yongshen);
+    T.deepEq(sh.diagramOf(b), g, '補標也標');
+    const both = clone(r); both.yongshenBackfill = clone(r.yongshen); both.yongshen.result.found = 'hidden';
+    T.deepEq(sh.diagramOf(both), sh.diagramOf(noYs(r)), 'yongshen 優先於 yongshenBackfill');
+    // 快照沒存結果：有排盤就當場算
+    const lazy = clone(r); lazy.yongshen.result = null;
+    T.deepEq(sh.diagramOf(lazy), g, 'result null 當場算');
+    // 規則已改版：稱呼改用 subjectFallback
+    const p = r.yongshen.result.picked[0], gone = clone(r); gone.yongshen.result.ruleId = 'YS-OLD-GONE';
+    T.eq(sh.diagramOf(gone).legend[1].head, YD.head(GG.YONGSHEN.text.subjectFallback, D.posName[p - 1], candOf(r, p).relative));
+    const mid = sh.diagramOf(r).legend[1].head;
+    T.ok(mid.indexOf('用神') < 0 && mid.indexOf('伏神') < 0, '不出現專有名詞');
+  });
+
+  await T.check('圖說・六爻用神：兩爻 → 共用一個號碼、標題列出兩個爻位', () => {
+    const r = ysTwo, g = ysShape(r, '兩爻');
+    T.eq(g.lineMarks.filter(m => m.n === 2).length, 2);
+    const rev = clone(r); rev.yongshen.result.picked = r.yongshen.result.picked.slice().sort((a, b) => b - a);
+    T.deepEq(sh.diagramOf(rev), g, 'picked 順序不影響');
+    const mixed = clone(r); mixed.yongshen.result.candidates[1].relative = '兄弟' === mixed.yongshen.result.candidates[0].relative ? '父母' : '兄弟';
+    T.deepEq(sh.diagramOf(mixed), sh.diagramOf(noYs(r)), '兩爻六親不同（快照對不上）照舊');
+  });
+
+  await T.check('圖說・六爻用神：就是應爻 → 同一個號碼，說明寫出也是應爻', () => {
+    const g = ysShape(ysYing, '應爻');
+    T.ok(g.legend[1].head.indexOf(D.ying) >= 0, '仍看得出是應爻');
+  });
+
+  await T.check('圖說・六爻用神：六爻全動 → 你問的事在左、六個動爻號碼照舊在右', () => {
+    const g = ysShape(ysAll, '六爻全動');
+    T.eq(g.lineMarks.filter(m => m.side === 'right').length, 6);
+  });
+
+  await T.check('圖說・六爻用神：世爻與另一爻一起被標 → 只標另一爻；只標到世爻 → 與現在完全相同', () => {
+    const g = ysShape(ysShiPlus, '世爻加一爻');
+    T.eq(g.lineMarks.filter(m => m.n === 2).length, 1);
+    T.deepEq(sh.diagramOf(ysShi), sh.diagramOf(noYs(ysShi)), '只有世爻');
+  });
+
+  await T.check('圖說・六爻用神：沒有結果、found 為 changed／hidden／none、就是世爻、沒有納甲 → 與現在完全相同', () => {
+    const r = ysOne, base = sh.diagramOf(noYs(r));
+    ['changed', 'hidden', 'none'].forEach(f => {
+      const x = clone(r); x.yongshen.result.found = f;
+      T.deepEq(sh.diagramOf(x), base, 'found ' + f);
+      const xb = noYs(r); xb.yongshenBackfill = clone(x.yongshen);
+      T.deepEq(sh.diagramOf(xb), base, '補標 found ' + f);
+    });
+    const shiOnly = clone(r); shiOnly.yongshen.result.picked = [posOf(r, 'shi')];
+    T.deepEq(sh.diagramOf(shiOnly), base, '就是世爻不加');
+    const nz = clone(r); delete nz.najia;
+    const nz0 = noYs(r); delete nz0.najia;
+    T.deepEq(sh.diagramOf(nz), sh.diagramOf(nz0), '沒有納甲不加');
+  });
+
+  await T.check('圖說・六爻用神：快照壞掉或被改過 → 不丟例外，圖說與現在相同', () => {
+    const r = ysOne, base = sh.diagramOf(noYs(r)), p = r.yongshen.result.picked[0];
+    const bad = {
+      '爻位超出範圍': x => { x.yongshen.result.picked = [9]; },
+      'picked 有 null': x => { x.yongshen.result.picked = [null]; },
+      'picked 不是陣列': x => { x.yongshen.result.picked = 'x'; },
+      'picked 空': x => { x.yongshen.result.picked = []; },
+      'picked 一好一壞': x => { x.yongshen.result.picked = [p, 0]; },
+      'candidates 只有 null': x => { x.yongshen.result.candidates = [null]; },
+      'candidates 不是陣列': x => { x.yongshen.result.candidates = 7; },
+      'candidate 沒有六親': x => { x.yongshen.result.candidates = [{ where: 'primary', position: p }]; },
+      'candidate 在伏神': x => { x.yongshen.result.candidates.forEach(c => { c.where = 'hidden'; }); },
+      'yongshen 是數字': x => { x.yongshen = 5; },
+      '選擇被改壞': x => { x.yongshen = { at: NOW, choice: { who: 'other', topic: 'nonexistent' }, result: null }; },
+      '排盤會讓取爻丟錯': x => { x.yongshen.result = null; x.najia.lines.forEach(l => { l.element = '鐵' + l.position; }); }
+    };
+    Object.keys(bad).forEach(k => {
+      const x = clone(r); bad[k](x);
+      const want = sh.diagramOf(noYs(x));
+      T.ok(want, k + '：前提，沒有用神時有圖說');
+      let g = null, threw = false;
+      try { g = sh.diagramOf(x); } catch (e) { threw = true; }
+      T.ok(!threw, k + '：不丟例外');
+      T.deepEq(g, want, k + '：與沒有用神時相同');
+    });
+    T.deepEq(sh.diagramOf(noYs(r)), base);
+  });
+
   await T.check('圖說：擲筊、求籤為 null；壞資料回 null 不丟例外', () => {
     T.eq(sh.cardData(jb()).diagram, null);
     T.eq(sh.cardData(qian({ mode: 'temple', tradition: 'guandi100', slipId: 99, matches: true })).diagram, null);
@@ -389,6 +535,43 @@ T.suite('share', async () => {
     });
     const nz = liuyao([9, 7, 7, 8, 8, 8]); delete nz.najia;
     allSizes(sh.diagramOf(nz), '沒有納甲');
+  });
+
+  await T.check('圖說版面・六爻用神：每一種稱呼（最長的那幾個）在全動、兩爻、應爻的情況下三種尺寸都放得下', () => {
+    const allTwo = findYs('all', (x, s) => x.pickedBy === 'all' && x.picked.filter(p => p !== s).length >= 2, '全動兩爻');
+    const allYing = findYs('all', (x, s, y) => x.picked.length === 1 && x.picked[0] === y, '全動應爻');
+    // 全動、兩爻且其中一爻是應爻：手寫快照（取爻規則在全動時兩現就全部標出）
+    const allTwoYing = clone(allTwo), y = posOf(allTwoYing, 'ying'), res = allTwoYing.yongshen.result;
+    if (res.picked.indexOf(y) < 0) {
+      const l = allTwoYing.najia.lines[y - 1];
+      res.candidates.push({ where: 'primary', position: y, relative: res.candidates[0].relative, stem: l.stem, branch: l.branch, element: l.element, moving: true, shi: false, ying: true });
+      res.picked = [res.picked.filter(p => p !== posOf(allTwoYing, 'shi'))[0], y];
+    }
+    const ids = [...new Set(GG.YONGSHEN.rules.map(r => r.id))];
+    const cases = { 一爻: ysOne, 兩爻: ysTwo, 應爻: ysYing, 全動: ysAll, 全動兩爻: allTwo, 全動應爻: allYing, 全動兩爻含應爻: allTwoYing };
+    Object.keys(cases).forEach(k => ids.forEach(id => {
+      const r = clone(cases[k]); r.yongshen.result.ruleId = id;
+      allSizes(sh.diagramOf(r), k + '・' + GG.yongshen.ruleOf(id).subject);
+    }));
+  });
+
+  await T.check('圖說版面・六爻用神：一爻、兩爻、就是應爻、六爻全動、世爻加一爻、與世爻相鄰，三種尺寸都不出界不重疊', () => {
+    allSizes(sh.diagramOf(ysShiPlus), '世爻加一爻');
+    allSizes(sh.diagramOf(ysOne), '用神一個');
+    allSizes(sh.diagramOf(ysTwo), '用神兩個');
+    allSizes(sh.diagramOf(ysYing), '用神即應爻');
+    const all = sh.diagramOf(ysAll);
+    T.eq(all.lineMarks.filter(m => m.side === 'right').length, 6);
+    allSizes(all, '六爻全動加用神');
+    allSizes(sh.diagramOf(ysNext), '你問的事與世爻相鄰');
+    const nx = findYs(2, nextToShi, '相鄰加動爻');
+    allSizes(sh.diagramOf(nx), '你問的事與世爻相鄰加動爻');
+    // 相鄰時左側號碼分兩欄；不相鄰（含今天所有沒有用神的圖說）世應同一欄
+    ['large', 'normal', 'small'].forEach(z => {
+      const cx = g => [...new Set(UI.diagramLayout(meas, g, 888, z).prims.filter(p => p.t === 'circle' && p.part === 'hex' && p.n <= 2).map(c => c.cx))].length;
+      T.eq(cx(sh.diagramOf(ysNext)), 2, '相鄰分兩欄' + NAME[z]);
+      T.eq(cx(sh.diagramOf(liuyao([9, 7, 7, 8, 6, 8]))), 1, '世應同一欄' + NAME[z]);
+    });
   });
 
   await T.check('圖說接進圖卡：單張用大版、有 AI 仍畫圖說、合參方法圖卡退到橫排、沒有圖說的圖卡照舊', () => {

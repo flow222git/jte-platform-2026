@@ -185,6 +185,36 @@
     };
   }
 
+  // 「你和這件事」（2b）要在圖說上標的本卦爻：只在 found 為 primary 時標。世爻本身不標（世爻圖例已是「代表你自己」）。
+  // 回 null（不標）或 { lines:[爻位…由下而上], head }。取哪一筆、怎麼補算與判讀頁共用 GG.yongshen.stateOf。
+  // 快照有任何對不上（爻位、六親、位置、幾爻六親不同）就整個不標，圖說維持原樣。
+  function ysMarkOf(r, shiPos, yingPos) {
+    try {
+      const YD = GG.yongshen && GG.yongshen.stateOf && GG.YONGSHEN && GG.YONGSHEN.text && GG.YONGSHEN.text.diagram;
+      if (!YD || typeof YD.head !== 'function' || typeof YD.headMulti !== 'function' || typeof YD.yingPos !== 'function') return null;
+      const res = GG.yongshen.stateOf(r).res;
+      if (!res || res.found !== 'primary' || !Array.isArray(res.picked) || !res.picked.length) return null;
+      const YT = GG.YONGSHEN.text, D = GG.DIAGRAM_TEXT, rule = GG.yongshen.ruleOf(res.ruleId);
+      const subject = rule && isStr(rule.subject) ? rule.subject : YT.subjectFallback;
+      const lines = [];
+      let rel = null;
+      for (const p of res.picked.slice().sort((x, y) => x - y)) {
+        const c = isPos(p) ? res.candidates.find(x => x.position === p) : null;
+        if (!c || (c.where && c.where !== 'primary') || !isStr(c.relative) || lines.indexOf(p) >= 0) return null;
+        if (p === shiPos) continue;
+        if (rel !== null && c.relative !== rel) return null;
+        rel = c.relative;
+        lines.push(p);
+      }
+      if (!lines.length) return null;
+      const pn = p => (p === yingPos ? YD.yingPos(D.posName[p - 1]) : D.posName[p - 1]);
+      const head = lines.length === 1 ? YD.head(subject, pn(lines[0]), rel) : YD.headMulti(subject, lines.map(pn), rel);
+      return isStr(head) ? { lines, head } : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
   function liuyaoDiagram(r) {
     const D = GG.DIAGRAM_TEXT, S = GG.SHARE_TEXT;
     if (!isLines(r.lines) || !Array.isArray(r.movingLines) || !r.movingLines.every(isPos)) return null;
@@ -207,8 +237,17 @@
     if (shi) {
       n += 1; lineMarks.push({ n, hex: 0, line: shi.position, side: 'left' });
       legend.push({ n, head: D.lineHead(D.shi, D.posName[shi.position - 1], shi.relative), text: D.shiText });
-      n += 1; lineMarks.push({ n, hex: 0, line: ying.position, side: 'left' });
-      legend.push({ n, head: D.lineHead(D.ying, D.posName[ying.position - 1], ying.relative), text: D.yingText });
+      n += 1;
+      // 你問的事（2b）：取代應爻那一項（同一個號碼）。使用者說了問什麼之後，「應爻＝所問的事」會和標出的爻打架，
+      // 所以不再另標應爻；標出的爻幾爻共用一個號碼，同動爻的做法。沒有可標的（只標到世爻、資料對不上）就照舊標應爻。
+      const ym = ysMarkOf(r, shi.position, ying.position), yn = n;
+      if (ym) {
+        ym.lines.forEach(p => lineMarks.push({ n: yn, hex: 0, line: p, side: 'left' }));
+        legend.push({ n, head: ym.head, text: '' });
+      } else {
+        lineMarks.push({ n, hex: 0, line: ying.position, side: 'left' });
+        legend.push({ n, head: D.lineHead(D.ying, D.posName[ying.position - 1], ying.relative), text: D.yingText });
+      }
     }
     const hexes = [{ lines: r.lines.slice(), cap: '本卦・' + P.name, moving: moving.slice() }];
     if (C) {

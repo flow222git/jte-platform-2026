@@ -155,7 +155,18 @@
     const capW = hexes.map(hx => measure(hx.cap || '', capF));
     // 左側：梅花的方括號＋號碼（含生克箭頭標籤），或六爻世應的號碼＋引線。
     const left0 = lineMarks.filter(m => m.hex === 0 && m.side === 'left');
-    let leftCx = r + 1, bx = 0, hexX = 0;
+    // 左側號碼（世、應、你問的事）相鄰兩爻都有時放不下，往左錯開一欄：只錯開到兩圈不相碰的距離（上下錯開，比右側動爻省寬度）。
+    // 只有一欄時位置與以前相同。
+    const leftPlaced = [];
+    left0.slice().sort((a, b) => a.line - b.line).forEach(m => {
+      const cy = YC(m.line);
+      let col = 0;
+      while (leftPlaced.some(p => p.col === col && Math.abs(p.cy - cy) < 2 * r + 2)) col++;
+      leftPlaced.push({ m, cy, col });
+    });
+    const leftCols = leftPlaced.reduce((a, p) => Math.max(a, p.col + 1), 1);
+    const leftStep = Math.ceil(Math.sqrt(Math.max(0, (2 * r + 2) * (2 * r + 2) - (bh + gap) * (bh + gap)))) + 1;
+    let leftCx = r + 1 + (leftCols - 1) * leftStep, bx = 0, hexX = 0;
     const biHe = !!(arrow && arrow.from == null);
     const lw = arrow && arrow.label ? measure(arrow.label, labF) : 0;
     if (brackets.length) {
@@ -212,9 +223,9 @@
     }
     // 六爻世應：號碼在左，一小段引線接到爻。
     left0.forEach(m => {
-      const cy = YC(m.line);
-      circle(hexP, 'hex', leftCx, cy, m.n);
-      hexP.push({ t: 'line', x1: leftCx + r + 2, y1: cy, x2: hexX - 4, y2: cy, tone: 'faint', part: 'hex' });
+      const p = leftPlaced.find(q => q.m === m), cx = leftCx - p.col * leftStep;
+      circle(hexP, 'hex', cx, p.cy, m.n);
+      hexP.push({ t: 'line', x1: cx + r + 2, y1: p.cy, x2: hexX - 4, y2: p.cy, tone: 'faint', part: 'hex' });
     });
     placed.forEach(p => {
       const cx = colX(p.col);
@@ -235,6 +246,22 @@
     const legX = large ? 0 : hexRight + K.col, tx = legX + 2 * r + (large ? 14 : 12), tw = width - tx;
     const hf = font(K.head, 500, SANS), bf = font(K.body, 400, SANS), sp = K.sp || Math.round(K.body * 0.6);
     let ly = 0;
+    // 圖例換行：wrapLines 會讓避頭的標點（如「）」「、」）掛在行尾而超出右緣。只在這種情況改排：
+    // 標點連同前一個字一起換到下一行；改排後超過兩行就維持原樣。沒有超出右緣的圖例結果與 wrapLines 相同。
+    const legWrap = (text, f) => {
+      const m = s => measure(s, f), ls = wrapLines(m, text, tw, 2);
+      if (!ls.some(l => m(l) > tw)) return ls;
+      const out = [];
+      let cur = '';
+      Array.from(String(text || '')).forEach(ch => {
+        if (!cur || m(cur + ch) <= tw) { cur += ch; return; }
+        const cs = Array.from(cur);
+        if (NO_START.indexOf(ch) >= 0 && cs.length > 1) { out.push(cs.slice(0, -1).join('')); cur = cs[cs.length - 1] + ch; }
+        else { out.push(cur); cur = ch; }
+      });
+      if (cur) out.push(cur);
+      return out.length <= 2 && !out.some(l => m(l) > tw) ? out : ls;
+    };
     (g.legend || []).forEach((it, i) => {
       if (i) ly += K.item;
       const top = ly;
@@ -244,8 +271,8 @@
         txt(legP, 'legend', tx + hw + sp, ly + (K.lhHead - K.body) / 2, it.text, K.body, 400, SANS, C.soft);
         ly += K.lhHead;
       } else {
-        wrapLines(s => measure(s, hf), it.head, tw, 2).forEach(ln => { txt(legP, 'legend', tx, ly + (K.lhHead - K.head) / 2, ln, K.head, 500, SANS, C.ink); ly += K.lhHead; });
-        wrapLines(s => measure(s, bf), it.text, tw, 2).forEach(ln => { txt(legP, 'legend', tx, ly + (K.lhBody - K.body) / 2, ln, K.body, 400, SANS, C.soft); ly += K.lhBody; });
+        legWrap(it.head, hf).forEach(ln => { txt(legP, 'legend', tx, ly + (K.lhHead - K.head) / 2, ln, K.head, 500, SANS, C.ink); ly += K.lhHead; });
+        legWrap(it.text, bf).forEach(ln => { txt(legP, 'legend', tx, ly + (K.lhBody - K.body) / 2, ln, K.body, 400, SANS, C.soft); ly += K.lhBody; });
       }
       circle(legP, 'legend', legX + r, top + K.lhHead / 2, it.n);
     });

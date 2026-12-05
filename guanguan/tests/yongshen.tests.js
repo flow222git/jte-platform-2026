@@ -112,10 +112,12 @@ T.suite('yongshen', async () => {
     T.eq(tx.itLabel('對方'), '對方'); T.eq(tx.itLabel('你問的收入'), '你問的收入');
     T.ok(tx.where.hidden('二爻').indexOf('二爻') >= 0);
     T.eq(tx.diagram.head('你問的收入', '二爻', '妻財'), '你問的收入 二爻（妻財）');
+    T.eq(tx.diagram.headMulti('你問的收入', ['二爻', '五爻'], '妻財'), '你問的收入 二爻、五爻（妻財）');
+    T.eq(tx.diagram.head('你問的收入', tx.diagram.yingPos('初爻'), '妻財'), '你問的收入 初爻・應爻（妻財）');
     const plain = [tx.askTitle, tx.askHint, tx.none, tx.selfAskNote, tx.healthNote, tx.blockTitle, tx.you,
       tx.where.changed, tx.where.hidden('二爻'), tx.where.none, tx.shengNote, tx.halfNote, tx.multiNote,
       tx.hiddenNote, tx.noChart, tx.addEntry, tx.addHint, tx.addSave, tx.addedTag, tx.aiNotYet,
-      tx.diagram.text, tx.pick, tx.addPick, tx.addErr.exists, tx.addErr.invalid, tx.addErr.unresolved, tx.cantMark, tx.alsoLabel, tx.subjectFallback, tx.incomplete]
+      tx.diagram.headMulti('你問的收入', ['二爻', '五爻'], '妻財'), tx.diagram.head('對方', tx.diagram.yingPos('初爻'), '兄弟'), tx.pick, tx.addPick, tx.addErr.exists, tx.addErr.invalid, tx.addErr.unresolved, tx.cantMark, tx.alsoLabel, tx.subjectFallback, tx.incomplete]
       .concat(Object.keys(tx.q).map(k => tx.q[k])).concat(Object.keys(tx.relations).map(k => tx.relations[k]));
     Y.rules.forEach(r => {
       plain.push(tx.confirm(r.subject), tx.itLabel(r.subject), tx.diagram.head(r.subject, '二爻', '妻財'));

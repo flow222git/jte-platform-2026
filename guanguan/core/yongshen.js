@@ -159,5 +159,21 @@
     };
   }
 
-  GG.yongshen = Object.freeze({ ruleIdOf, ruleOf, validChoice, normalize, resolve });
+  // 紀錄的納甲盤：起卦時排的優先，其次是補排的；都沒有回 null
+  const chartOf = r => (r.najia && Array.isArray(r.najia.lines) ? r.najia
+    : r.najiaBackfill && r.najiaBackfill.najia && Array.isArray(r.najiaBackfill.najia.lines) ? r.najiaBackfill.najia : null);
+  // 一筆紀錄的「你和這件事」：起卦前選的（r.yongshen）優先於起卦後補標的（r.yongshenBackfill）。
+  // 快照沒存結果但有排盤就當場算（排盤壞掉時 resolve 可能丟錯，由呼叫端接）。判讀頁與圖說共用，兩處決定一致。
+  function stateOf(r) {
+    const ent = r.yongshen || r.yongshenBackfill || null;
+    const nj = chartOf(r);
+    let res = ent && ent.result && typeof ent.result === 'object' ? ent.result : null;
+    if (ent && !res && nj) res = resolve(nj, ent.choice);
+    // 快照可能被改過或來自舊版：清單只留物件，免得一個空項目拖垮整區
+    const objs = a => (Array.isArray(a) ? a.filter(x => !!x && typeof x === 'object') : []);
+    if (res) res = Object.assign({}, res, { candidates: objs(res.candidates), relations: objs(res.relations), secondary: objs(res.secondary) });
+    return { ent, res, nj };
+  }
+
+  GG.yongshen = Object.freeze({ ruleIdOf, ruleOf, validChoice, normalize, resolve, chartOf, stateOf });
 })();

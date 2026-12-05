@@ -1136,7 +1136,7 @@
   // ───── 2b 六爻「你和這件事」（取用神 yongshen-v1）─────
   // 規則、選項與文案全取 GG.YONGSHEN；結果取紀錄上的快照（r.yongshen 起卦前選、r.yongshenBackfill 起卦後補標），
   // 快照沒有結果但現在有排盤時當場 resolve。白話區（#zone-plain）不寫專有名詞；出處與狀態讀資料檔目前的值。
-  const ysReady = () => !!(GG.YONGSHEN && GG.YONGSHEN.text && GG.yongshen && GG.yongshen.normalize && store.addYongshenBackfill);
+  const ysReady = () => !!(GG.YONGSHEN && GG.YONGSHEN.text && GG.yongshen && GG.yongshen.normalize && GG.yongshen.stateOf && store.addYongshenBackfill);
   // 下拉選單的原始值 → 正規化的選擇；不指定或不完整回 null。
   const ysChoiceOf = raw => {
     if (!raw || !raw.who || raw.who === 'none' || !ysReady()) return null;
@@ -1188,19 +1188,11 @@
     by(px).addEventListener('change', () => fill(read()));
     return read;
   }
-  const ysChartOf = r => (r.najia && Array.isArray(r.najia.lines) ? r.najia
-    : r.najiaBackfill && r.najiaBackfill.najia && Array.isArray(r.najiaBackfill.najia.lines) ? r.najiaBackfill.najia : null);
-  // 這筆紀錄的「你和這件事」狀態；模組沒載入回 null（整區不顯示）。
+  const ysChartOf = r => GG.yongshen.chartOf(r);
+  // 這筆紀錄的「你和這件事」狀態；模組沒載入回 null（整區不顯示）。取哪一筆、怎麼補算與圖說共用 GG.yongshen.stateOf。
   function ysStateOf(r) {
     if (!ysReady()) return null;
-    const ent = r.yongshen || r.yongshenBackfill || null;
-    const nj = ysChartOf(r);
-    let res = ent && ent.result && typeof ent.result === 'object' ? ent.result : null;
-    if (ent && !res && nj) res = GG.yongshen.resolve(nj, ent.choice);
-    // 快照可能被改過或來自舊版：清單只留物件，免得一個空項目拖垮整區
-    const objs = a => (Array.isArray(a) ? a.filter(x => !!x && typeof x === 'object') : []);
-    if (res) res = Object.assign({}, res, { candidates: objs(res.candidates), relations: objs(res.relations), secondary: objs(res.secondary) });
-    return { ent, res, nj, added: !r.yongshen && !!r.yongshenBackfill };
+    return Object.assign(GG.yongshen.stateOf(r), { added: !r.yongshen && !!r.yongshenBackfill });
   }
   // 2b 整區的輸出一次算好；資料或排盤壞掉丟錯時整區不顯示（也不給補標），判讀頁其他部分照常。
   const YS_NONE = { key: '', rule: '', tech: '', marks: null, ai: false };

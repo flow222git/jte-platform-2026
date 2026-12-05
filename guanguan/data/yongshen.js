@@ -443,8 +443,11 @@
       standing: { consensus: '各書一致', disputed: '有爭議', extension: '觀觀延伸' },
       aiNotYet: 'AI 解讀還沒有參考上面標出的爻。',
       diagram: {
+        // 圖說上這一項取代原本的應爻那一項（同一個號碼），只有標題、沒有說明（分享圖卡的高度放不下第二行）。
+        // 幾爻並列時共用一個號碼：你問的收入 二爻、五爻（妻財）。標出的爻是應爻時爻位寫成 yingPos：你問的收入 初爻・應爻（妻財）
         head: (subject, posName, relative) => subject + ' ' + posName + '（' + relative + '）',
-        text: '你問的這件事落在這一爻。'
+        headMulti: (subject, posNames, relative) => subject + ' ' + posNames.join('、') + '（' + relative + '）',
+        yingPos: posName => posName + '・應爻'
       }
     }
   });
