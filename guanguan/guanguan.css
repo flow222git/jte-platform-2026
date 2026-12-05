@@ -189,6 +189,33 @@ details.najia[open] .nj-title::after{content:"收起"}
   .nj-table td[data-l="動變"]::before{content:none}
 }
 
+/* 2b 你和這件事：問事頁三個選單（補標共用）、判讀頁白話區區塊、原文區規則、納甲表標記 */
+fieldset.method.ys{flex-direction:column;flex-wrap:nowrap;gap:8px;min-width:0;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+/* fieldset.method label 的 align-items:center 會把題目置中；這裡的題目與選單要靠左撐滿 */
+fieldset.method.ys .field{min-width:0;align-items:stretch}
+fieldset.method.ys select{width:100%;max-width:100%;min-width:0}
+fieldset.method.ys .fine{margin:0}
+fieldset.method.ys .fine:empty{display:none}
+.ys-key h3{font-family:var(--serif);font-weight:500;font-size:17px;margin:0 0 6px}
+.ys-key p{margin:4px 0 0;overflow-wrap:anywhere}
+.ys-lead{display:inline-block;min-width:3em;margin-right:8px;font-size:12px;color:var(--accent);letter-spacing:.08em}
+.ys-pair{padding-top:4px}
+.ys-rel{font-family:var(--serif);color:var(--accent)}
+.ys-sheng{display:block;font-family:var(--sans);font-size:13px;color:var(--ink-soft)}
+.ys-key .actions{margin-top:8px}
+.ys-form{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.ys-rule{border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:8px}
+.ys-rule h4{font-size:15px;font-weight:500;margin:0}
+.ys-rule-item{display:flex;flex-direction:column;gap:6px}
+.ys-rule-item+.ys-rule-item{border-top:1px dashed var(--line);padding-top:8px}
+.ys-rule .fine,.ys-plain{margin:0;overflow-wrap:anywhere}
+.ys-status .tag:first-child{margin-left:0}
+.ys-collation a{color:var(--accent)}
+.ys-others{margin:0;padding-left:1.2em;font-size:14px;color:var(--ink-soft)}
+.ys-others li{overflow-wrap:anywhere}
+.nj-ys{margin-left:6px;font-size:12px;color:var(--accent)}
+.nj-table tr.ys-row th{color:var(--accent)}
+
 /* 紀錄 */
 .hist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .hist .row{width:100%;text-align:left;border:1px solid var(--line);border-radius:12px;background:var(--card);

@@ -124,6 +124,21 @@
         r.najiaBackfill = { at: e.at || new Date().toISOString(), najia: copy(nj) };
         return save(l);
       },
+      // 起卦後補標「你和這件事」（2b）：只能一次，起卦前已選（yongshen）或已補標都拒絕；不碰其他欄位。
+      // choice 由 GG.yongshen.validChoice 驗；result 是呼叫端算好的 resolve 快照（沒有排盤時可為 null），照存不重算。
+      addYongshenBackfill(id, entry) {
+        const e = entry || {};
+        const ys = GG.yongshen;
+        if (!ys || !ys.validChoice(e.choice)) return { ok: false, error: 'invalid' };
+        const l = load();
+        if (blockedNow()) return b.blockedResult();
+        const r = l.find(x => isRecord(x) && x.id === id);
+        if (!r) return { ok: false, error: 'not found' };
+        if (r.yongshen || r.yongshenBackfill) return { ok: false, error: 'exists' };
+        r.yongshenBackfill = { at: e.at || new Date().toISOString(), choice: ys.normalize(e.choice),
+          result: e.result == null ? null : copy(e.result) };
+        return save(l);
+      },
       remove(id) {
         const l = load();
         if (blockedNow()) return b.blockedResult();

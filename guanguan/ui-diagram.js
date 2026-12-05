@@ -65,7 +65,7 @@
       const label = D.figLabel(g.hexes.map(h => String(h.cap || '')).filter(Boolean), g.legend.map(it => +it.n).filter(n => isFinite(n)));
       const svg = svgOf(L.prims.filter(p => p.part === 'hex'), label);
       if (!svg) return '';
-      const items = g.legend.map(it => `<li><span class="diagram-n" aria-hidden="true">${esc(it.n)}</span><span class="diagram-head">${esc(it.head)}</span><span class="diagram-text">${esc(it.text)}</span></li>`).join('');
+      const items = g.legend.map(it => `<li><span class="diagram-n" aria-hidden="true">${esc(it.n)}</span><span class="diagram-head">${esc(it.head)}</span>${it.text ? `<span class="diagram-text">${esc(it.text)}</span>` : ''}</li>`).join('');
       return `<section class="diagram" id="diagram" aria-labelledby="diagram-h">
           <h3 class="diagram-h" id="diagram-h">${esc(D.title)}</h3>
           ${svg}

@@ -80,6 +80,12 @@
     r.ziRule = ziRule;
     r.najia = nj.najia;
     if (nj.najiaError) r.najiaError = nj.najiaError;
+    // 2b「你和這件事」：起卦前選了，就把選擇與取用神結果存成快照；之後規則改版不回頭改。
+    // 選擇不合法、不完整或沒給都不加欄位（等同不指定）；沒有排盤時 result 為 null，選擇照存。
+    const ysChoice = GG.yongshen ? GG.yongshen.normalize(input.yongshenChoice) : null;
+    if (ysChoice) {
+      r.yongshen = { at: r.createdAt, choice: ysChoice, result: r.najia ? GG.yongshen.resolve(r.najia, ysChoice) : null };
+    }
     return r;
   }
   // 梅花易數紀錄。起卦以 castAt 為準；曆法算不出來就丟錯（沒有日期就沒有梅花）。

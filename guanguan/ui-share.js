@@ -155,7 +155,18 @@
     const capW = hexes.map(hx => measure(hx.cap || '', capF));
     // 左側：梅花的方括號＋號碼（含生克箭頭標籤），或六爻世應的號碼＋引線。
     const left0 = lineMarks.filter(m => m.hex === 0 && m.side === 'left');
-    let leftCx = r + 1, bx = 0, hexX = 0;
+    // 左側號碼（世、應、你問的事）相鄰兩爻都有時放不下，往左錯開一欄：只錯開到兩圈不相碰的距離（上下錯開，比右側動爻省寬度）。
+    // 只有一欄時位置與以前相同。
+    const leftPlaced = [];
+    left0.slice().sort((a, b) => a.line - b.line).forEach(m => {
+      const cy = YC(m.line);
+      let col = 0;
+      while (leftPlaced.some(p => p.col === col && Math.abs(p.cy - cy) < 2 * r + 2)) col++;
+      leftPlaced.push({ m, cy, col });
+    });
+    const leftCols = leftPlaced.reduce((a, p) => Math.max(a, p.col + 1), 1);
+    const leftStep = Math.ceil(Math.sqrt(Math.max(0, (2 * r + 2) * (2 * r + 2) - (bh + gap) * (bh + gap)))) + 1;
+    let leftCx = r + 1 + (leftCols - 1) * leftStep, bx = 0, hexX = 0;
     const biHe = !!(arrow && arrow.from == null);
     const lw = arrow && arrow.label ? measure(arrow.label, labF) : 0;
     if (brackets.length) {
@@ -212,9 +223,9 @@
     }
     // 六爻世應：號碼在左，一小段引線接到爻。
     left0.forEach(m => {
-      const cy = YC(m.line);
-      circle(hexP, 'hex', leftCx, cy, m.n);
-      hexP.push({ t: 'line', x1: leftCx + r + 2, y1: cy, x2: hexX - 4, y2: cy, tone: 'faint', part: 'hex' });
+      const p = leftPlaced.find(q => q.m === m), cx = leftCx - p.col * leftStep;
+      circle(hexP, 'hex', cx, p.cy, m.n);
+      hexP.push({ t: 'line', x1: cx + r + 2, y1: p.cy, x2: hexX - 4, y2: p.cy, tone: 'faint', part: 'hex' });
     });
     placed.forEach(p => {
       const cx = colX(p.col);
@@ -235,6 +246,29 @@
     const legX = large ? 0 : hexRight + K.col, tx = legX + 2 * r + (large ? 14 : 12), tw = width - tx;
     const hf = font(K.head, 500, SANS), bf = font(K.body, 400, SANS), sp = K.sp || Math.round(K.body * 0.6);
     let ly = 0;
+    // 圖例換行：wrapLines 會讓避頭的標點（如「）」「、」）掛在行尾而超出右緣。只在這種情況改排：
+    // 標點連同前一個字一起換到下一行（連著好幾個標點就一起帶下去，行首不放標點）；改排後超過兩行、
+    // 仍超出右緣或行首仍是標點，就維持原樣。沒有超出右緣的圖例結果與 wrapLines 相同。
+    // 全卦掃描（tests/share.tests.js）確認沒有你問的事的 4096 組爻排出來與加這條規則以前完全相同。
+    const legWrap = (text, f) => {
+      const m = s => measure(s, f), ls = wrapLines(m, text, tw, 2);
+      if (!ls.some(l => m(l) > tw)) return ls;
+      const out = [];
+      let cur = '';
+      Array.from(String(text || '')).forEach(ch => {
+        if (!cur || m(cur + ch) <= tw) { cur += ch; return; }
+        const cs = Array.from(cur);
+        let j = cs.length - 1;
+        if (NO_START.indexOf(ch) >= 0) while (j > 0 && NO_START.indexOf(cs[j]) >= 0) j--;
+        if (NO_START.indexOf(ch) >= 0 && j > 0) { out.push(cs.slice(0, j).join('')); cur = cs.slice(j).join('') + ch; }
+        else { out.push(cur); cur = ch; }
+      });
+      if (cur) out.push(cur);
+      const ok = out.length <= 2 && !out.some(l => m(l) > tw || NO_START.indexOf(Array.from(l)[0]) >= 0);
+      return ok ? out : ls;
+    };
+    // 兩行內排得完整、不超出右緣
+    const fits = (ls, text, f) => ls.join('') === String(text || '') && !ls.some(l => measure(l, f) > tw);
     (g.legend || []).forEach((it, i) => {
       if (i) ly += K.item;
       const top = ly;
@@ -244,8 +278,14 @@
         txt(legP, 'legend', tx + hw + sp, ly + (K.lhHead - K.body) / 2, it.text, K.body, 400, SANS, C.soft);
         ly += K.lhHead;
       } else {
-        wrapLines(s => measure(s, hf), it.head, tw, 2).forEach(ln => { txt(legP, 'legend', tx, ly + (K.lhHead - K.head) / 2, ln, K.head, 500, SANS, C.ink); ly += K.lhHead; });
-        wrapLines(s => measure(s, bf), it.text, tw, 2).forEach(ln => { txt(legP, 'legend', tx, ly + (K.lhBody - K.body) / 2, ln, K.body, 400, SANS, C.soft); ly += K.lhBody; });
+        // 你問的事那一條帶 headShort（稱呼換成「你問的事」）：完整標題兩行排不下時改用，爻位與六親照寫
+        let hl = legWrap(it.head, hf);
+        if (it.headShort && !fits(hl, it.head, hf)) {
+          const sl = legWrap(it.headShort, hf);
+          if (fits(sl, it.headShort, hf)) hl = sl;
+        }
+        hl.forEach(ln => { txt(legP, 'legend', tx, ly + (K.lhHead - K.head) / 2, ln, K.head, 500, SANS, C.ink); ly += K.lhHead; });
+        legWrap(it.text, bf).forEach(ln => { txt(legP, 'legend', tx, ly + (K.lhBody - K.body) / 2, ln, K.body, 400, SANS, C.soft); ly += K.lhBody; });
       }
       circle(legP, 'legend', legX + r, top + K.lhHead / 2, it.n);
     });
@@ -455,5 +495,5 @@
   }
 
   // colors／SANS 給判讀頁的圖說 SVG（ui-diagram.js）沿用同一套宣紙／墨／松綠。
-  GG.shareUI = { W, H, wrapLines, draw, open, close, fontsReady, diagramLayout, colors: C, SANS };
+  GG.shareUI = { W, H, wrapLines, draw, open, close, fontsReady, diagramLayout, colors: C, SANS, NO_START };
 })();
