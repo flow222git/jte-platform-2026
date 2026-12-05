@@ -559,6 +559,30 @@ T.suite('share', async () => {
     }));
   });
 
+  // 終審項：圖卡不印問題時，圖說也不能說出問的是哪一類（「你問的收入」「你的伴侶」…），標題一律改用「你問的事」。
+  await T.check('圖卡隱藏問題：圖說標題改用「你問的事」、不含任何規則稱呼，三種尺寸都放得下；顯示問題時用完整標題；合參方法圖卡同樣', () => {
+    const subjects = [...new Set(GG.YONGSHEN.rules.map(r => r.subject))];
+    const ids = [...new Set(GG.YONGSHEN.rules.map(r => r.id))];
+    const noSubject = (g, tag) => g.legend.forEach(it => {
+      T.ok(!('headShort' in it), tag + ' 隱藏問題時不再帶 headShort');
+      subjects.forEach(s => T.ok(it.head.indexOf(s) < 0, tag + ' 圖例標題透露了「' + s + '」：' + it.head));
+    });
+    const cases = { 一爻: ysOne, 兩爻: ysTwo, 應爻: ysYing, 全動: ysAll };
+    Object.keys(cases).forEach(k => ids.forEach(id => {
+      const r = clone(cases[k]); r.yongshen.result.ruleId = id;
+      const tag = k + '・' + id, full = sh.diagramOf(r);
+      const hid = sh.cardData(r).diagram, shown = sh.cardData(r, { showQuestion: true }).diagram;
+      T.deepEq(shown, full, tag + ' 顯示問題時圖說與判讀頁相同（完整標題）');
+      T.eq(hid.legend[1].head, full.legend[1].headShort, tag + ' 隱藏問題時用短標題');
+      noSubject(hid, tag);
+      allSizes(hid, tag + '（隱藏問題）');
+    }));
+    const s = { question: Q, createdAt: NOW, synthesis: [] };
+    const hidCards = sh.sessionCards(s, [ysOne, ysTwo]), shownCards = sh.sessionCards(s, [ysOne, ysTwo], { showQuestion: true });
+    hidCards.slice(1).forEach((d, i) => noSubject(d.diagram, '合參方法圖卡 ' + (i + 1)));
+    T.eq(shownCards[1].diagram.legend[1].head, sh.diagramOf(ysOne).legend[1].head, '合參顯示問題時用完整標題');
+  });
+
   await T.check('圖說版面・六爻用神：一爻、兩爻、就是應爻、六爻全動、世爻加一爻、與世爻相鄰，三種尺寸都不出界不重疊', () => {
     allSizes(sh.diagramOf(ysShiPlus), '世爻加一爻');
     allSizes(sh.diagramOf(ysOne), '用神一個');

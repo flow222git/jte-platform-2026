@@ -1110,7 +1110,7 @@
         <tbody>${rows}</tbody></table>
       ${hidden ? `<div class="nj-hidden"><h4>伏神</h4><ul>${hidden}</ul></div>` : ''}
       <p class="fine">本宮：${esc(pal.name || '')}宮屬${esc(pal.element || '')}・規則集 ${esc(nj.ruleSetVersion || 'najia-v1')}<span class="tag warn">${esc(STATUS[st] || STATUS.pending)}</span></p>
-      <p class="fine">排盤是確定的計算；旺衰、用神、應期等判讀尚未加入。</p>
+      <p class="fine">排盤是確定的計算；旺衰、應期等判讀尚未加入。</p>
     </details>`;
   }
   function najiaHTML(r, saveError, ysMarks) {
@@ -1136,6 +1136,8 @@
   // ───── 2b 六爻「你和這件事」（取用神 yongshen-v1）─────
   // 規則、選項與文案全取 GG.YONGSHEN；結果取紀錄上的快照（r.yongshen 起卦前選、r.yongshenBackfill 起卦後補標），
   // 快照沒有結果但現在有排盤時當場 resolve。白話區（#zone-plain）不寫專有名詞；出處與狀態讀資料檔目前的值。
+  // 以快照的值查文案表：只認表上自己的鍵（快照被改成 'constructor' 之類時不會取到原型鏈上的東西）
+  const ysOwn = (o, k) => (o && typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
   const ysReady = () => !!(GG.YONGSHEN && GG.YONGSHEN.text && GG.yongshen && GG.yongshen.normalize && GG.yongshen.stateOf && store.addYongshenBackfill);
   // 下拉選單的原始值 → 正規化的選擇；不指定或不完整回 null。
   const ysChoiceOf = raw => {
@@ -1148,11 +1150,11 @@
   // 問事頁（px 'ys'）與補標（px 'ysb'）共用的三個下拉選單。
   const ysFieldsHTML = (px, ask) => {
     const YT = GG.YONGSHEN.text;
-    return `<fieldset class="method ys" id="${px}">${ask ? `<legend>${esc(YT.askTitle)}</legend><p class="fine">${esc(YT.askHint)}</p>` : ''}
+    return `<fieldset class="method ys" id="${px}"${ask ? '' : ` aria-label="${esc(YT.addFormLabel)}"`}>${ask ? `<legend>${esc(YT.askTitle)}</legend><p class="fine">${esc(YT.askHint)}</p>` : ''}
             <label class="field" id="${px}-who-f"><span>${esc(YT.q.who)}</span><select id="${px}-who"></select></label>
             <label class="field" id="${px}-topic-f" hidden><span id="${px}-topic-l"></span><select id="${px}-topic"></select></label>
             <label class="field" id="${px}-detail-f" hidden><span id="${px}-detail-l"></span><select id="${px}-detail"></select></label>
-            <p class="fine" id="${px}-sum" role="status"></p><p class="fine" id="${px}-note"></p></fieldset>`;
+            <p class="fine" id="${px}-sum" role="status"></p><p class="fine" id="${px}-note" aria-live="polite"></p></fieldset>`;
   };
   // 依前一題決定後兩題要不要出現與有哪些選項；回傳讀目前值的函式。incomplete：選到一半時的提示。
   function ysBind(px, init, incomplete) {
@@ -1209,7 +1211,7 @@
   function ysKeyHTML(ys, saveError) {
     if (!ys) return '';
     const YT = GG.YONGSHEN.text;
-    const head = `<section class="anchor ys-key" id="ys-key" aria-labelledby="ys-key-h"><h3 id="ys-key-h">${esc(YT.blockTitle)}${ys.added ? `<span class="tag" id="ys-added">${esc(YT.addedTag)}</span>` : ''}</h3>`;
+    const head = `<section class="anchor ys-key" id="ys-key" tabindex="-1" aria-labelledby="ys-key-h"><h3 id="ys-key-h">${esc(YT.blockTitle)}${ys.added ? `<span class="tag" id="ys-added">${esc(YT.addedTag)}</span>` : ''}</h3>`;
     if (!ys.res && !ys.nj) return head + `<p class="fine">${esc(YT.noChart)}</p></section>`;
     if (!ys.ent) {
       if (saveError) return '';
@@ -1222,6 +1224,7 @@
     const res = ys.res, rule = GG.yongshen.ruleOf(res.ruleId);
     const subject = rule && rule.subject ? rule.subject : YT.subjectFallback;
     const lineAt = pos => (ys.nj && ys.nj.lines[pos - 1]) || null;
+    const selfTarget = (rule && rule.target && rule.target.kind === 'shi') || (res.target && res.target.kind === 'shi');
     const desc = (pos, rel, g) => [POS_NAME[pos - 1], rel, g].filter(Boolean).join('・');
     const lead = s => `<span class="ys-lead">${esc(s)}</span>`;
     const shi = res.shi || {}, shiL = lineAt(shi.position);
@@ -1234,14 +1237,25 @@
       const at = c.where === 'changed' ? YT.where.changed + '：' + desc(p, c.relative, gz(c))
         : c.where === 'hidden' ? YT.where.hidden(POS_NAME[p - 1]) + '：' + [c.relative, gz(c)].filter(Boolean).join('・')
           : desc(p, c.relative, gz(c));
-      const rel = (Array.isArray(res.relations) ? res.relations : []).find(x => x.position === p && (!c.where || x.where === c.where));
-      const rt = rel && YT.relations[rel.type];
+      // 不寫生剋句：藏著的爻（只標位置、不判斷）；看的就是你自己（健康，世爻）
+      const noRel = c.where === 'hidden' || selfTarget;
+      const rel = noRel ? null : (Array.isArray(res.relations) ? res.relations : []).find(x => x.position === p && (!c.where || x.where === c.where));
+      const rt = rel ? ysOwn(YT.relations, rel.type) : undefined;
+      const sheng = rel && rel.type === 'yongShengShi' && Array.isArray(YT.shengRules) && YT.shengRules.indexOf(res.ruleId) >= 0;
       out.push(`<div class="ys-pair"><p class="ys-it">${lead(YT.itLabel(subject))}${esc(at)}</p>`
-        + (rt ? `<p class="ys-rel">${esc(rt)}${rel.type === 'yongShengShi' ? `<span class="ys-sheng">${esc(YT.shengNote)}</span>` : ''}</p>` : '') + '</div>');
+        + (typeof rt === 'string' ? `<p class="ys-rel">${esc(rt)}${sheng ? `<span class="ys-sheng">${esc(YT.shengNote)}</span>` : ''}</p>` : '') + '</div>');
     });
-    (Array.isArray(res.secondary) ? res.secondary : []).forEach(s => {
+    // 一起看的爻：和標出的爻同一爻（例如姤卦官鬼就是應爻）不再列一次
+    const sec = Array.isArray(res.secondary) ? res.secondary : [];
+    sec.forEach(s => {
+      if (picked.indexOf(s.position) >= 0) return;
       const l = lineAt(s.position);
       out.push(`<p class="ys-also">${lead(YT.alsoLabel)}${esc(s.role)}：${esc(desc(s.position, s.relative, l ? gz(l) : s.element))}</p>`);
+    });
+    // 規則說要一起看、本卦上卻沒有那一類：說一聲（resolve 找不到就不列，這裡用目前的規則比對快照）
+    if (rule && Array.isArray(rule.secondary) && typeof YT.alsoAbsent === 'function') rule.secondary.forEach(t => {
+      const hit = sec.some(s => (t.kind === 'ying' ? s.kind === 'ying' : s.kind === t.kind && s.relative === t.relative));
+      if (!hit) out.push(`<p class="ys-also-none">${lead(YT.alsoLabel)}${esc(YT.alsoAbsent(t.label))}</p>`);
     });
     if (res.pickedBy === 'all' && picked.length > 1) out.push(`<p class="fine ys-multi">${esc(YT.multiNote)}</p>`);
     if (res.found === 'hidden') out.push(`<p class="fine ys-hidden">${esc(YT.hiddenNote)}</p>`);
@@ -1259,7 +1273,7 @@
     return `<div class="ys-rule-item"><p class="ys-plain">${esc(rule.plain)}</p>
       ${(rule.quotes || []).map(x => `<blockquote class="quote"><p class="orig">${esc(x.text)}</p>
         <p class="fine ys-qsrc">出處：${esc([x.book, x.chapter, x.speaker].filter(Boolean).join('・'))}（${esc(qsrc(x))}）</p></blockquote>`).join('')}
-      <p class="fine ys-status"><span class="tag ${rule.status === 'verified' ? '' : 'warn'} ys-col">${esc(SL[rule.status] || SL.pending || '')}</span><span class="tag ${rule.standing === 'consensus' ? '' : 'warn'} ys-standing">${esc(YT.standing[rule.standing] || rule.standing)}</span>${rule.standingNote ? ' ' + esc(rule.standingNote) : ''}</p>
+      <p class="fine ys-status"><span class="tag ${rule.status === 'verified' ? '' : 'warn'} ys-col">${esc(ysOwn(SL, rule.status) || SL.pending || '')}</span><span class="tag ${rule.standing === 'consensus' ? '' : 'warn'} ys-standing">${esc(ysOwn(YT.standing, rule.standing) || rule.standing)}</span>${rule.standingNote ? ' ' + esc(rule.standingNote) : ''}</p>
       ${(rule.others || []).length ? `<p class="fine ys-others-h">${esc(YT.othersTitle)}</p>
         <ul class="ys-others">${rule.others.map(o => `<li>${esc(o.text)}（${esc(sourceTitle(o.sourceId))}）</li>`).join('')}</ul>` : ''}
       ${rule.note ? `<p class="fine">${esc(rule.note)}</p>` : ''}</div>`;
@@ -1288,7 +1302,11 @@
     by('ys-add').onclick = () => {
       by('ysb-box').hidden = false;
       by('ys-add').hidden = true;
-      if (!read) read = ysBind('ysb', {}, YT.addPick);
+      if (!read) {
+        read = ysBind('ysb', {}, YT.addPick);
+        // 補選了就清掉「請先選…」之類的提示
+        by('ysb').addEventListener('change', () => { by('ysb-msg').textContent = ''; });
+      }
       refocus(by('ysb-who'));
     };
     by('ysb-save').onclick = () => {
@@ -1302,8 +1320,11 @@
         if (!result) { by('ysb-msg').textContent = YT.addErr.unresolved; return; }
       }
       const res = store.addYongshenBackfill(r.id, { at: new Date().toISOString(), choice: c, result });
-      if (res.ok) showReading(r.id);
-      else by('ysb-msg').textContent = YT.addErr[res.error] || '沒有存下來：' + storeErrText(res.error) + '。';
+      if (res.ok) {
+        showReading(r.id);
+        // 重繪後焦點會掉到 body：移到剛標出來的「你和這件事」
+        refocus(by('ys-key'));
+      } else by('ysb-msg').textContent = ysOwn(YT.addErr, res.error) || '沒有存下來：' + storeErrText(res.error) + '。';
     };
   }
 

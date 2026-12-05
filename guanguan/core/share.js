@@ -285,6 +285,17 @@
   }
 
   const questionOf = (q, show) => (show ? String(q || '') : GG.SHARE_TEXT.hiddenQuestion);
+  // 圖卡不印問題時，圖說也不能說出問的是哪一類（「你問的收入」「你的伴侶」…）：
+  // 你問的事那一條一律改用 headShort（稱呼換成「你問的事」）。判讀頁本來就顯示問題，照用完整標題。
+  function hideTopic(g) {
+    if (!g || !Array.isArray(g.legend)) return g;
+    return Object.assign({}, g, { legend: g.legend.map(it => {
+      if (!it || !('headShort' in it)) return it;
+      const x = Object.assign({}, it, { head: it.headShort });
+      delete x.headShort;
+      return x;
+    }) });
+  }
   const footer = () => ({ motto: (GG.ENTRY_TEXT && GG.ENTRY_TEXT.motto) || '', url: GG.SHARE_TEXT.url });
 
   function cardData(r, opts) {
@@ -295,7 +306,7 @@
       date: dateOf(r.castAt),
       question: questionOf(r.question, show), questionShown: show,
       aiKey: latestKey(r.aiReadings),
-      diagram: diagramOf(r),
+      diagram: show ? diagramOf(r) : hideTopic(diagramOf(r)),
       footer: footer()
     });
   }

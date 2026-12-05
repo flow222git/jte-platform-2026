@@ -106,6 +106,11 @@ T.suite('yongshen', async () => {
       biHe: '你和這件事同一邊、力量相當。', chiShi: '這件事就落在你身上。'
     });
     T.eq(tx.halfNote, '這裡只看了生剋；古籍判吉凶還要看旺衰，這一版還沒有。');
+    // 生你、合你的出處句只在求財、感情（男女）兩章有據
+    T.eq(tx.shengNote, '《增刪卜易》求財章、婚姻章說，這件事生你、合你是好的。');
+    T.deepEq(tx.shengRules.slice().sort(), ['YS-LOVE-F', 'YS-LOVE-M', 'YS-MONEY']);
+    T.ok(tx.selfAskNote.indexOf('《增刪卜易》千金賦章') >= 0 && tx.selfAskNote.indexOf('古書說') < 0, '親占提醒寫出出處');
+    T.eq(tx.alsoAbsent('財的來源'), '財的來源：這一卦上沒有出現。');
     // subject 是完整稱呼，confirm／itLabel／diagram.head 照用、不另加「你問的」
     T.eq(tx.confirm(ys.ruleOf('YS-PARTY').subject), '這一卦會標出：你，和對方。');
     T.eq(tx.confirm(ys.ruleOf('YS-MONEY').subject), '這一卦會標出：你，和你問的收入。');
@@ -116,7 +121,7 @@ T.suite('yongshen', async () => {
     T.eq(tx.diagram.head('你問的收入', tx.diagram.yingPos('初爻'), '妻財'), '你問的收入 初爻・應爻（妻財）');
     const plain = [tx.askTitle, tx.askHint, tx.none, tx.selfAskNote, tx.healthNote, tx.blockTitle, tx.you,
       tx.where.changed, tx.where.hidden('二爻'), tx.where.none, tx.shengNote, tx.halfNote, tx.multiNote,
-      tx.hiddenNote, tx.noChart, tx.addEntry, tx.addHint, tx.addSave, tx.addedTag, tx.aiNotYet,
+      tx.hiddenNote, tx.noChart, tx.addEntry, tx.addHint, tx.addSave, tx.addedTag, tx.aiNotYet, tx.addFormLabel, tx.alsoAbsent('對方（輔看）'),
       tx.diagram.headMulti('你問的收入', ['二爻', '五爻'], '妻財'), tx.diagram.head('對方', tx.diagram.yingPos('初爻'), '兄弟'), tx.pick, tx.addPick, tx.addErr.exists, tx.addErr.invalid, tx.addErr.unresolved, tx.cantMark, tx.alsoLabel, tx.subjectFallback, tx.incomplete]
       .concat(Object.keys(tx.q).map(k => tx.q[k])).concat(Object.keys(tx.relations).map(k => tx.relations[k]));
     Y.rules.forEach(r => {
@@ -135,9 +140,17 @@ T.suite('yongshen', async () => {
       T.ok(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(s), '不用 emoji：' + s);
     });
   });
-  await T.check('產品資料不含現代名家名字', () => {
+  // 名字用跳脫碼寫，免得這個測試檔自己成了 guanguan/ 裡出現這些名字的地方
+  const MODERN = ['\u90b5\u5049\u83ef', '\u738b\u864e\u61c9', '\u674e\u6d2a\u6210', '\u6731\u8fb0\u5f6c', '\u90b5\u4f1f\u534e', '\u738b\u864e\u5e94'];
+  await T.check('產品資料與兩份研究文件都不含現代名家名字', async () => {
     const s = JSON.stringify(Y) + JSON.stringify(GG.SOURCES);
-    ['邵偉華', '王虎應', '李洪成', '朱辰彬', '邵伟华', '王虎应'].forEach(n => T.ok(s.indexOf(n) < 0, '出現 ' + n));
+    MODERN.forEach(n => T.ok(s.indexOf(n) < 0, '資料檔出現現代名家名字 ' + n));
+    for (const url of ['../docs/2026-12-05-yongshen-research.md', '../docs/2026-12-06-yongshen-collation.md']) {
+      const res = await fetch(url);
+      T.ok(res.ok, '讀不到 ' + url);
+      const doc = await res.text();
+      MODERN.forEach(n => T.ok(doc.indexOf(n) < 0, url + ' 出現現代名家名字 ' + n));
+    }
   });
   // 引文分兩種：
   // - 沒有 collated 的（網路本，未對校）：逐字出現在研究報告。
@@ -200,6 +213,9 @@ T.suite('yongshen', async () => {
     T.ok(q17.text.indexOf('舍其安靜而用動搖') >= 0, '補回網路本漏的那一句');
     const rank = ys.ruleOf('YS-EXAM-RANK').quotes.find(q => q.text.indexOf('官星爲用') === 0);
     T.ok(rank && rank.chapter.indexOf('廷試章') >= 0, '「官星爲用」出自廷試章');
+    const pet = ys.ruleOf('YS-KIN-PET').quotes.filter(q => q.collated);
+    T.eq(pet.length, 2, '寵物引《火珠林》與《增刪卜易》兩句對過的原句');
+    T.ok(ys.ruleOf('YS-OUTSIDER').note.indexOf('公眾人物') >= 0, '不熟的人：說明公眾人物是觀觀的讀法');
     const fu = Y.general.absent.others.find(o => o.text.indexOf('雖有伏神亦不用之') >= 0);
     T.ok(fu && fu.collated, '飛伏神章只引刻本確認的「雖有伏神亦不用之」');
   });
@@ -211,7 +227,9 @@ T.suite('yongshen', async () => {
     });
     T.deepEq(allRules().filter(r => r.status === 'verified').map(r => r.id), ['YS-OUTSIDER'], '目前只有不熟的人一條全對過');
     const tx = Y.text;
-    T.deepEq(tx.statusLabel, { pending: '引文待對校', verified: '引文已對過刻本影像' });
+    T.deepEq(tx.statusLabel, { pending: '引文待對校', verified: '引文已對過掃描影像' });
+    T.eq(tx.quoteCollated, '對過掃描影像：');
+    T.ok(tx.collationNote.indexOf('標「對過掃描影像」的引文') === 0, '對校說明用「掃描影像」（其中一本是民國鉛印本，不是刻本）');
     T.ok(tx.collationNote.indexOf('AI') >= 0 && tx.collationNote.indexOf('一遍') >= 0, '說明對校是 AI 讀影像一遍');
     T.eq(tx.collationHref, 'docs/2026-12-06-yongshen-collation.html', '線上連到 Pages 排好的頁面');
     T.eq(tx.collationPath, 'guanguan/docs/2026-12-06-yongshen-collation.md');
