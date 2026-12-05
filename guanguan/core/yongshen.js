@@ -103,8 +103,8 @@
       if (y) { found = 'primary'; candidates = [fromLine(y)]; }
     } else {
       const rel = target.relative;
-      const prim = lines.filter(l => l.relative === rel);
-      const chg = lines.filter(l => l.moving && l.changed && l.changed.relative === rel);
+      const prim = lines.filter(l => l && l.relative === rel);
+      const chg = lines.filter(l => l && l.moving && l.changed && l.changed.relative === rel);
       const hid = (Array.isArray(najia.hidden) ? najia.hidden : []).filter(h => h && h.relative === rel);
       if (prim.length) { found = 'primary'; candidates = prim.map(fromLine); }
       else if (chg.length) { found = 'changed'; candidates = chg.map(fromChanged); }
@@ -135,7 +135,7 @@
     // 一起標的爻：只在本卦上找；找不到就不列
     const secondary = [];
     rule.secondary.forEach(s => {
-      const hits = s.kind === 'ying' ? lines.filter(l => l.ying) : lines.filter(l => l.relative === s.relative);
+      const hits = s.kind === 'ying' ? lines.filter(l => l && l.ying) : lines.filter(l => l && l.relative === s.relative);
       hits.forEach(l => {
         const cand = fromLine(l);
         secondary.push({ role: s.label, kind: s.kind, where: 'primary', position: l.position, relative: l.relative,

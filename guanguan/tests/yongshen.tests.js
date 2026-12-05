@@ -106,13 +106,21 @@ T.suite('yongshen', async () => {
       biHe: '你和這件事同一邊、力量相當。', chiShi: '這件事就落在你身上。'
     });
     T.eq(tx.halfNote, '這裡只看了生剋；古籍判吉凶還要看旺衰，這一版還沒有。');
-    T.ok(tx.confirm('收入').indexOf('收入') >= 0);
-    T.ok(tx.itLabel('收入').indexOf('收入') >= 0); T.ok(tx.where.hidden('二爻').indexOf('二爻') >= 0);
-    T.ok(tx.diagram.head('收入', '二爻', '妻財').indexOf('二爻') >= 0);
-    const plain = [tx.askTitle, tx.askHint, tx.none, tx.confirm('收入'), tx.selfAskNote, tx.healthNote, tx.blockTitle, tx.you,
-      tx.itLabel('收入'), tx.where.changed, tx.where.hidden('二爻'), tx.where.none, tx.shengNote, tx.halfNote, tx.multiNote,
+    // subject 是完整稱呼，confirm／itLabel／diagram.head 照用、不另加「你問的」
+    T.eq(tx.confirm(ys.ruleOf('YS-PARTY').subject), '這一卦會標出：你，和對方。');
+    T.eq(tx.confirm(ys.ruleOf('YS-MONEY').subject), '這一卦會標出：你，和你問的收入。');
+    T.eq(tx.itLabel('對方'), '對方'); T.eq(tx.itLabel('你問的收入'), '你問的收入');
+    T.ok(tx.where.hidden('二爻').indexOf('二爻') >= 0);
+    T.eq(tx.diagram.head('你問的收入', '二爻', '妻財'), '你問的收入 二爻（妻財）');
+    const plain = [tx.askTitle, tx.askHint, tx.none, tx.selfAskNote, tx.healthNote, tx.blockTitle, tx.you,
+      tx.where.changed, tx.where.hidden('二爻'), tx.where.none, tx.shengNote, tx.halfNote, tx.multiNote,
       tx.hiddenNote, tx.noChart, tx.addEntry, tx.addHint, tx.addSave, tx.addedTag, tx.aiNotYet,
-      tx.diagram.head('收入', '二爻', '妻財'), tx.diagram.text].concat(Object.keys(tx.relations).map(k => tx.relations[k]));
+      tx.diagram.text].concat(Object.keys(tx.relations).map(k => tx.relations[k]));
+    Y.rules.forEach(r => {
+      plain.push(tx.confirm(r.subject), tx.itLabel(r.subject), tx.diagram.head(r.subject, '二爻', '妻財'));
+      T.ok(/^(你|對方)/.test(r.subject), r.id + ' subject 要是完整稱呼：' + r.subject);
+      T.ok(tx.confirm(r.subject).indexOf('你問的你問的') < 0, r.id + ' 重複「你問的」');
+    });
     Object.keys(Y.options).forEach(k => {
       const v = Y.options[k];
       (Array.isArray(v) ? v : Object.keys(v).reduce((a, d) => a.concat(v[d]), [])).forEach(o => plain.push(o.label));
@@ -140,6 +148,68 @@ T.suite('yongshen', async () => {
       }));
     });
     T.ok(n >= 20, '引文數 ' + n);
+  });
+  // 出處歸屬：每個引文片段在報告裡的「最近出處」要是這一條標的來源。
+  // 做法：在報告找到片段，往前往後擴到同一子句（遇到不在括號、引號裡的「。」「；」或換行為止）；
+  // 子句裡沒有任何來源標記（例如以「他」開頭）時，再往前併入一個子句（找代名詞指的人）。
+  // 擴出來的範圍裡要出現這個 sourceId 的標記（書名、發言人或連結網域）；有 speaker 的引文，speaker 也要在範圍裡。
+  // 片段在報告裡出現好幾次時，每一處都要符合。
+  await T.check('引文出處歸屬：quotes 與 others 的「」片段，在報告裡的同一子句標的是同一個來源', async () => {
+    const doc = await (await fetch('../docs/2026-12-05-yongshen-research.md')).text();
+    const MARK = {
+      'wikisource-zengshan-buyi': ['增刪卜易', '野鶴', '覺子'],
+      'wikisource-huozhulin': ['火珠林'],
+      'diancang-buzhi-zhengzong': ['卜筮正宗', '王洪緒', 'diancang.xyz'],
+      'ctext-yimao-5': ['ctext.org'],
+      'shidian-yimao-2': ['shidianguji.com'],
+      'fates-yongshen': ['fates.cc', '唯客學院'],
+      'tianjiyao-wiki': ['tianjiyao.com', '天機爻']
+    };
+    const ANY = Object.keys(MARK).reduce((a, k) => a.concat(MARK[k]), ['易冒']);
+    const OPEN = '(「『', CLOSE = ')」』', STOP = '。；\n';
+    const back = from => { let d = 0, i = from - 1; for (; i >= 0; i--) { const ch = doc[i];
+      if (CLOSE.indexOf(ch) >= 0) d++; else if (OPEN.indexOf(ch) >= 0) d = Math.max(0, d - 1);
+      else if (d === 0 && STOP.indexOf(ch) >= 0) break; } return i + 1; };
+    const fwd = from => { let d = 0, i = from; for (; i < doc.length; i++) { const ch = doc[i];
+      if (OPEN.indexOf(ch) >= 0) d++; else if (CLOSE.indexOf(ch) >= 0) d = Math.max(0, d - 1);
+      else if (d === 0 && STOP.indexOf(ch) >= 0) break; } return i; };
+    const windows = frag => { const out = []; let p = doc.indexOf(frag);
+      while (p >= 0) {
+        let s = back(p); const e = fwd(p + frag.length);
+        let w = doc.slice(s, e);
+        if (!ANY.some(m => w.indexOf(m) >= 0) && s > 0) { s = back(s - 1); w = doc.slice(s, e); }
+        out.push(w); p = doc.indexOf(frag, p + 1);
+      }
+      return out; };
+    const attributed = (frag, sourceId, speaker) => windows(frag).length > 0 && windows(frag).every(w =>
+      MARK[sourceId].some(m => w.indexOf(m) >= 0) && (!speaker || w.indexOf(speaker) >= 0));
+    T.deepEq(Object.keys(MARK).sort(), Object.keys(MARK).sort().filter(k => GG.SOURCES.some(s => s.id === k)), '標記表的來源都在 GG.SOURCES');
+    let n = 0;
+    allRules().forEach(r => {
+      r.quotes.forEach(q => { n++;
+        T.ok(MARK[q.sourceId], r.id + ' 引文來源沒有標記表：' + q.sourceId);
+        T.ok(attributed(q.text, q.sourceId, q.speaker), r.id + ' 引文出處不符（' + q.sourceId + (q.speaker ? '／' + q.speaker : '') + '）：' + q.text);
+      });
+      r.others.forEach(o => (o.text.match(/「[^」]+」/g) || []).forEach(f => { n++;
+        T.ok(MARK[o.sourceId], r.id + ' others 來源沒有標記表：' + o.sourceId);
+        T.ok(attributed(f.slice(1, -1), o.sourceId, ''), r.id + ' others 片段出處不符（' + o.sourceId + '）：' + f);
+      }));
+    });
+    T.ok(n >= 20, '檢查數 ' + n);
+    // 反例：這個檢查要抓得到「把王洪緒的話掛到《增刪卜易》」這類錯
+    T.eq(attributed('卜一卦官爻不临世，再卜', 'wikisource-zengshan-buyi', ''), false, '應抓到錯掛');
+    T.eq(attributed('卜一卦官爻不临世，再卜', 'diancang-buzhi-zhengzong', ''), true);
+    T.eq(attributed('常有帶出自身之凶者', 'wikisource-zengshan-buyi', '野鶴'), true, '「他」要找回前一句的野鶴');
+  });
+  await T.check('伴侶規則不帶應爻分量的論戰（secondary 空）；不熟的人不引代占親人的話', () => {
+    ['YS-KIN-SPOUSE-M', 'YS-KIN-SPOUSE-F'].forEach(id => {
+      const r = ys.ruleOf(id);
+      T.eq(r.standingNote, '男問看妻財、女問看官鬼，各書一致。', id);
+      T.ok(JSON.stringify(r.quotes).indexOf('應爲白髮之妻') < 0 && JSON.stringify(r.quotes).indexOf('世應爲輕') < 0, id + ' quotes');
+      T.ok(JSON.stringify(r.others).indexOf('應爻') < 0 || r.others.every(o => o.text.indexOf('白髮') < 0 && o.text.indexOf('重应爻') < 0), id + ' others');
+    });
+    T.ok(ys.ruleOf('YS-OUTSIDER').quotes.every(q => q.text !== '常有帶出自身之凶者'));
+    T.deepEq(ys.ruleOf('YS-MONEY').others, []);
   });
 
   // ── resolve：真的盤。天風姤（乾宮金，一世）：初爻父母丑土持世、二子孫亥水、三兄弟酉金、四官鬼午火應、五兄弟申金、六父母戌土；

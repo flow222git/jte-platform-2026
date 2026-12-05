@@ -72,12 +72,15 @@
   const NOTE_LOVE_X = '「男財女官」是妻、夫兩個婚姻角色的對映，套到同性伴侶等於替古人發明角色表；應爻「代表對方」是唯一不靠性別、又有多本書支持的規則。讀過的古籍與現代來源都沒有討論同性關係，證據很弱，所以標「觀觀延伸」。';
 
   const spouse = (id, base) => Object.assign({}, base, { id, secondary: [] });
+  // 替伴侶問「他好不好」不另標應爻，所以只留財官的引文，不帶應爻分量的論戰
+  const Q_SPOUSE = [Q_LOVE[0], Q_LOVE[1], Q_KIN_SHI];
+  const SPOUSE_STANDING = '男問看妻財、女問看官鬼，各書一致。';
 
   const LOVE_M = {
     id: 'YS-LOVE-M',
     target: { kind: 'relative', relative: '妻財' },
     secondary: [{ kind: 'ying', relative: null, label: '對方（輔看）' }],
-    subject: '那個人',
+    subject: '你問的那個人',
     plain: '男方問女方，看「妻財」這一爻；「應爻」代表對方，一起標出來輔看。',
     quotes: Q_LOVE,
     others: O_LOVE,
@@ -94,7 +97,7 @@
     id: 'YS-LOVE-X',
     target: { kind: 'ying', relative: null },
     secondary: [],
-    subject: '那個人',
+    subject: '你問的那個人',
     plain: '同性伴侶，或不想說性別時，以「應爻」代表對方。這是觀觀自己的對映，古籍沒有討論。',
     quotes: Q_SHIYING,
     others: O_LOVE_X,
@@ -111,7 +114,7 @@
       id: 'YS-JOB',
       target: { kind: 'relative', relative: '官鬼' },
       secondary: [{ kind: 'relative', relative: '父母', label: '合約、單位' }],
-      subject: '職位',
+      subject: '你問的職位',
       plain: '問工作、求職、升遷而最在意職位，看「官鬼」這一爻；「父母」代表合約、單位，一起標出來。',
       quotes: [q(ZS, B_ZS, '', '', '占功名﹐以官爲官﹐最喜官星持世')],
       others: [
@@ -126,16 +129,14 @@
       id: 'YS-MONEY',
       target: { kind: 'relative', relative: '妻財' },
       secondary: [{ kind: 'relative', relative: '子孫', label: '財的來源' }],
-      subject: '收入',
+      subject: '你問的收入',
       plain: '問財運或收入，看「妻財」這一爻；「子孫」是財的來源，一起標出來。',
       quotes: [
         q(HZ, B_HZ, '', '', '私用取财'),
         q(ZS, B_ZS, '求財章', '', '上至國計﹐下至營謀﹐無不以財爲用'),
         q(BZ, B_HJ, '', '', '要问吉凶，但看财福')
       ],
-      others: [
-        { text: '《火珠林》說「占财要财爻持世，占官要官爻持世」，妻財持世古籍明說是好事。', sourceId: HZ }
-      ],
+      others: [],
       status: 'pending', standing: 'consensus',
       standingNote: '求財看妻財，各書沒有看到正面反對。',
       note: '子孫只當「一起標的爻」，這一版不做元神、忌神的推論。'
@@ -144,7 +145,7 @@
       id: 'YS-EXAM-SCORE',
       target: { kind: 'relative', relative: '父母' },
       secondary: [{ kind: 'relative', relative: '官鬼', label: '錄取' }],
-      subject: '考試成績',
+      subject: '你問的考試成績',
       plain: '問考試而最在意成績過關，以「父母」（試卷、文書）為主；「官鬼」（錄取）一定一起標。',
       quotes: [
         q(BZ, B_HJ, '求名', '', '父旺官衰，可惜刘蒉之下第；父衰官旺，堪嗟张奭之登科'),
@@ -157,13 +158,13 @@
       ],
       status: 'pending', standing: 'disputed',
       standingNote: '父母、官鬼要一起看，各書一致；誰當主角有爭議（古籍偏官鬼，現代偏父母）。',
-      note: '《增刪卜易》的「父爲用神」是看榜（發案）一條的說法。'
+      note: '上面引的《增刪卜易》「父爲用神」是看榜（發案）一條的說法，放在這裡只是說明古籍在某些考試階段也以父母為主；把「最在意成績過關」對映到父母，主要是跟著「其他說法」裡的現代教學站。'
     },
     {
       id: 'YS-EXAM-RANK',
       target: { kind: 'relative', relative: '官鬼' },
       secondary: [{ kind: 'relative', relative: '父母', label: '試卷、成績' }],
-      subject: '錄取結果',
+      subject: '你問的錄取結果',
       plain: '問考試而最在意上榜錄取，以「官鬼」（錄取）為主；「父母」（試卷、成績）一定一起標。',
       quotes: [
         q(ZS, B_ZS, '', '', '官星爲用﹐父爻次之'),
@@ -181,7 +182,7 @@
       id: 'YS-HEALTH',
       target: { kind: 'shi', relative: null },
       secondary: [{ kind: 'relative', relative: '官鬼', label: '病（多數古說）／憂（野鶴說）' }],
-      subject: '身體狀況',
+      subject: '你自己的身體',
       plain: '問自己的健康，看「世爻」（你自己）；「官鬼」一起標，多數古書當它是病，野鶴說是憂慮。',
       quotes: [
         q(ZS, B_ZS, '疾病章', '', '自占病﹐世爲用神'),
@@ -201,7 +202,7 @@
       id: 'YS-KIN-ELDER',
       target: { kind: 'relative', relative: '父母' },
       secondary: [],
-      subject: '那位長輩',
+      subject: '你問的那位長輩',
       plain: '問父母、長輩、師長好不好，看「父母」這一爻；你自己（世爻）照樣標出。',
       quotes: Q_KIN.concat([q(ZS, B_ZS, '用神章', '', '一切庇護我身者'), Q_KIN_SHI]),
       others: [O_KIN_FATES, O_KIN_YILIN],
@@ -213,19 +214,19 @@
       id: 'YS-KIN-PEER',
       target: { kind: 'relative', relative: '兄弟' },
       secondary: [],
-      subject: '那位手足或同輩',
+      subject: '你問的那位手足或同輩',
       plain: '問兄弟姊妹、同輩親戚好不好，看「兄弟」這一爻；你自己（世爻）照樣標出。',
       quotes: Q_KIN.concat([Q_KIN_SHI]),
       others: [O_KIN_FATES, O_KIN_YILIN],
       status: 'pending', standing: 'consensus',
       standingNote: '依關係取六親，各書一致；「一律看應爻」的說法只見轉述。',
-      note: NOTE_KIN_SRC
+      note: NOTE_KIN_SRC + '研究報告裡沒有專講替兄弟姊妹問「他好不好」的原句（《卜筮正宗》替弟妹議婚取兄弟爻，那是問婚事），這一條靠「依關係取六親」的通則。'
     },
     {
       id: 'YS-KIN-FRIEND',
       target: { kind: 'relative', relative: '兄弟' },
       secondary: [],
-      subject: '那位朋友',
+      subject: '你問的那位朋友',
       plain: '問知心朋友好不好，看「兄弟」這一爻；你自己（世爻）照樣標出。',
       quotes: [Q_KIN_SHI],
       others: [
@@ -240,7 +241,7 @@
       id: 'YS-KIN-JUNIOR',
       target: { kind: 'relative', relative: '子孫' },
       secondary: [],
-      subject: '那個孩子或晚輩',
+      subject: '你問的那個孩子或晚輩',
       plain: '問子女、晚輩、學生好不好，看「子孫」這一爻；你自己（世爻）照樣標出。',
       quotes: Q_KIN.concat([q(BZ, B_BZ, BZ3, '', '父占子病，吉凶以子孙爻为用神类是也'), Q_KIN_SHI]),
       others: [O_KIN_FATES, O_KIN_YILIN],
@@ -252,38 +253,43 @@
       id: 'YS-KIN-PET',
       target: { kind: 'relative', relative: '子孫' },
       secondary: [],
-      subject: '那隻寵物',
+      subject: '你問的那隻寵物',
       plain: '問寵物好不好，看「子孫」這一爻；你自己（世爻）照樣標出。',
       quotes: [Q_KIN_SHI],
       others: [O_KIN_FATES],
       status: 'pending', standing: 'consensus',
-      standingNote: '《火珠林》《增刪卜易》《卜筮正宗》都把「六畜」歸子孫；把六畜對映到現代寵物是觀觀的延伸。',
-      note: '觀觀手上沒有可直接引用的原句，這裡只寫白話規則。'
+      standingNote: '研究報告只明說《火珠林》把「六畜小兒」歸子孫；《增刪卜易》《卜筮正宗》是依報告的對照表列為依據。把六畜對映到現代寵物是觀觀的延伸。',
+      note: '觀觀手上沒有可直接引用的原句，這裡只寫白話規則；「寵物＝六畜」是觀觀自己的延伸，古籍講的是家裡養的牲畜。'
     },
     spouse('YS-KIN-SPOUSE-M', Object.assign({}, LOVE_M, {
-      subject: '伴侶',
+      subject: '你的伴侶',
+      quotes: Q_SPOUSE,
+      others: [O_KIN_FATES, O_KIN_YILIN],
+      standingNote: SPOUSE_STANDING,
       plain: '問伴侶好不好、男方問女方，看「妻財」這一爻；你自己（世爻）照樣標出。',
       note: '比照自己問感情（男財女官）的規則；替伴侶問「他好不好」時不另標應爻。'
     })),
     spouse('YS-KIN-SPOUSE-F', Object.assign({}, LOVE_F, {
-      subject: '伴侶',
+      subject: '你的伴侶',
+      quotes: Q_SPOUSE,
+      others: [O_KIN_FATES, O_KIN_YILIN],
+      standingNote: SPOUSE_STANDING,
       plain: '問伴侶好不好、女方問男方，看「官鬼」這一爻；你自己（世爻）照樣標出。',
       note: '比照自己問感情（男財女官）的規則；替伴侶問「他好不好」時不另標應爻。'
     })),
     spouse('YS-KIN-SPOUSE-X', Object.assign({}, LOVE_X, {
-      subject: '伴侶',
+      subject: '你的伴侶',
       plain: '問伴侶好不好，同性伴侶或不想說性別時，以「應爻」代表對方；你自己（世爻）照樣標出。這是觀觀自己的對映，古籍沒有討論。'
     })),
     {
       id: 'YS-OUTSIDER',
       target: { kind: 'ying', relative: null },
       secondary: [],
-      subject: '那個人',
+      subject: '你問的那個人',
       plain: '問不熟的人、公眾人物好不好，看「應爻」；你自己（世爻）照樣標出。',
       quotes: [
         q(ZS, B_ZS, '行人章', '', '占親人在用神章中求之﹐疏者以應爻爲用神'),
-        q(BZ, B_BZ, BZ3, '', '凡占交疏之常人，当以应爻为他人……不可概曰我占他人以应爻为用神'),
-        Q_KIN_SHI
+        q(BZ, B_BZ, BZ3, '', '凡占交疏之常人，当以应爻为他人……不可概曰我占他人以应爻为用神')
       ],
       others: [O_KIN_YILIN],
       status: 'pending', standing: 'consensus',
@@ -315,11 +321,12 @@
         { text: '《易冒》的順序是先伏後變：「互之为法，因飞伏变卦之内无用神而后求也」。', sourceId: YM2 },
         { text: '《增刪卜易》飛伏神章把「以日月爲用神」排在伏神前面。', sourceId: ZS },
         { text: '《火珠林》只取伏在世爻底下的：「本宫财官伏世下，方可取，不伏世下，则不取也」。', sourceId: HZ },
-        { text: '野鶴主張這時不用伏神、重新起卦（「予於用神不現﹐卽有伏神亦不用之﹐再占兩卦用神必現」）；王洪緒反對反覆重卜，批評「卜一卦官爻不临世，再卜」。觀觀不提供重抽的按鈕。', sourceId: ZS }
+        { text: '野鶴主張這時不用伏神、重新起卦（「予於用神不現﹐卽有伏神亦不用之﹐再占兩卦用神必現」）。觀觀不提供重抽的按鈕。', sourceId: ZS },
+        { text: '王洪緒批評李文輝「卜一卦官爻不临世，再卜」，反對反覆重卜。', sourceId: BZ }
       ],
       status: 'pending', standing: 'disputed',
       standingNote: '找伏神的大方向一致；先變後伏還是先伏後變、伏神能不能用，各家不同。',
-      note: '先變後伏的順序依《卜筮正宗》；《增刪卜易》也有「飛爻變爻俱無用神者﹐始尋伏神」的說法。'
+      note: '先變後伏的順序依《卜筮正宗》；《增刪卜易》所引《黃金策》也說「飛爻變爻俱無用神者﹐始尋伏神」。'
     },
     multi: {
       id: 'YS-MULTI',
@@ -388,13 +395,14 @@
       none: '不指定',
       // 三個下拉選單各自的題目
       q: { who: '這一卦問的是？', self: '問哪一面？', other: '他和你的關係？', pair: '你們是？', job: '最在意的是？', exam: '最在意的是？' },
-      confirm: subject => '這一卦會標出：你，和你問的' + subject,
+      // subject 本身是完整的稱呼（如「你問的收入」「對方」），這裡照用、不再加「你問的」
+      confirm: subject => '這一卦會標出：你，和' + subject + '。',
       incomplete: '還有一題沒選。不補選的話，這一卦照常起，只是不標出來。',
       selfAskNote: '如果是他自己要決定的事，由他本人來問比較準；古書說「我事必要親占」。',
       healthNote: '這裡只是讀卦，不能取代醫療；身體不舒服請找醫師。',
       blockTitle: '你和這件事',
       you: '你',
-      itLabel: subject => '你問的' + subject,
+      itLabel: subject => subject,
       where: {
         changed: '卦面上沒有直接出現，是動爻變出來的',
         hidden: posName => '卦面上沒有直接出現，藏在' + posName + '底下',
@@ -423,7 +431,7 @@
       standing: { consensus: '各書一致', disputed: '有爭議', extension: '觀觀延伸' },
       aiNotYet: 'AI 解讀還沒有參考上面標出的爻。',
       diagram: {
-        head: (subject, posName, relative) => '你問的' + subject + ' ' + posName + '（' + relative + '）',
+        head: (subject, posName, relative) => subject + ' ' + posName + '（' + relative + '）',
         text: '你問的這件事落在這一爻。'
       }
     }
