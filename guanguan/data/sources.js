@@ -285,6 +285,59 @@
       excerpt: '戊癸　上吉；人说今年胜旧年，也须步步要周旋；一家和气多生福，萋菲谗言莫听偏。（第 50 籤，取得日期 2026-12-02）',
       rights: '籤詩為民間流傳公版文本；網站解說受著作權保護，本專案不取',
       verifiedAt: '2026-12-02'
+    },
+    // ---- 六爻取用神（yongshen-v1）來源，2b，取得日期皆為 2026-12-05 ----
+    // 《增刪卜易》《火珠林》沿用上方 wikisource-zengshan-buyi、wikisource-huozhulin。
+    // 研究報告：guanguan/docs/2026-12-05-yongshen-research.md。引文都還沒對過刻本，規則一律 pending。
+    {
+      id: 'diancang-buzhi-zhengzong',
+      title: '《卜筮正宗》（題王洪緒撰）',
+      edition: '中華典藏網簡體排印本，未註底本；有「张果元／张星元」混用、「邪崇」等疑似錯字。所收《黃金策》各章大多只有賦文、沒有逐句直解，觀觀引《黃金策》一律寫「據《卜筮正宗》所收本」；提到《易林補遺》的主張一律寫「據《卜筮正宗》所述」。維基文庫光緒甲辰（1904）繁體刻本目前只錄了卷前，未能對照',
+      locator: '中華典藏網分頁「卜筮正宗 一」（38411）、「卜筮正宗 三」（38413，含〈世應論用神第二〉）、「卜筮正宗 四」（38414，所收《黃金策》）、「卜筮正宗 五」（38415，第十七問）',
+      url: 'https://www.diancang.xyz/xuanxuewushu/boshizhengzong/38413.html',
+      excerpt: '世为自己，应作他人，世应相生相合是云宾主相投；世应相克相冲可见两情不睦（簡體原文；取得日期 2026-12-05）',
+      rights: '原文公版；網站排版受著作權保護',
+      verifiedAt: null
+    },
+    {
+      id: 'ctext-yimao-5',
+      title: '《易冒》卷之五（中國哲學書電子化計劃）',
+      edition: 'ctext.org 維基區字符識別文字，有已知錯字；只逐頁讀，不批次下載',
+      locator: '卷之五（chapter=966762）',
+      url: 'https://ctext.org/wiki.pl?if=en&chapter=966762',
+      excerpt: '然成卦之主，世應為重（取得日期 2026-12-05）',
+      rights: '原文公版',
+      verifiedAt: null
+    },
+    {
+      id: 'shidian-yimao-2',
+      title: '《易冒》卷二（識典古籍）',
+      edition: '識典古籍字符識別文字，有已知錯字',
+      locator: '卷二（book/NA06416）',
+      url: 'https://www.shidianguji.com/book/NA06416/chapter/1m7f91rlc506j',
+      excerpt: '互之为法，因飞伏变卦之内无用神而后求也（取得日期 2026-12-05）',
+      rights: '原文公版；網站排版受著作權保護',
+      verifiedAt: null
+    },
+    {
+      id: 'fates-yongshen',
+      title: '唯客學院（fates.cc）六爻用神教學頁（現代教學站）',
+      edition: '現代教學站網頁，無紙本出版資訊；只放在「其他說法」，不當古籍依據',
+      locator: '/buqua/analysis/yongshen/',
+      url: 'https://fates.cc/buqua/analysis/yongshen/',
+      excerpt: '官鬼代表管束我的力量，也就是職位（取得日期 2026-12-05）',
+      rights: '受著作權保護，只引短句',
+      verifiedAt: null
+    },
+    {
+      id: 'tianjiyao-wiki',
+      title: '天機爻 Wiki 占法速查頁（現代教學站）',
+      edition: '現代教學站網頁，無紙本出版資訊；只放在「其他說法」，不當古籍依據',
+      locator: '/yijing/divination-methods.html',
+      url: 'https://wiki.tianjiyao.com/yijing/divination-methods.html',
+      excerpt: '看对方心意重应爻，看感情实质重妻财（取得日期 2026-12-05）',
+      rights: '受著作權保護，只引短句',
+      verifiedAt: null
     }
   ];
 })();

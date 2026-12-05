@@ -400,4 +400,31 @@ T.suite('reading', async () => {
     T.eq(s, JSON.stringify(GG.ai.buildSynthesisRequest(sess, [without])));
     T.ok(s.indexOf(mark) < 0 && s.indexOf('photo') < 0 && s.indexOf('recognizedAt') < 0 && s.indexOf('poemMatch') < 0, 'buildSynthesisRequest 不含辨識稿');
   });
+  // 2b：起卦前選了「這一卦問的是誰、問哪一面」，create 存用神快照；不合法或沒給就不加欄位
+  await T.check('create:合法的 yongshenChoice 存快照 { at, choice, result }，result 與直接 resolve 一致', () => {
+    const i = base(); i.yongshenChoice = { who: 'self', topic: 'money' };
+    const r = GG.reading.create(i);
+    T.ok(r.yongshen, '應有 yongshen');
+    T.eq(r.yongshen.at, r.createdAt);
+    T.deepEq(r.yongshen.choice, { who: 'self', topic: 'money' });
+    T.deepEq(r.yongshen.result, GG.yongshen.resolve(r.najia, { who: 'self', topic: 'money' }));
+    T.eq(r.yongshen.result.ruleId, 'YS-MONEY');
+    i.yongshenChoice.topic = 'health'; T.eq(r.yongshen.choice.topic, 'money', '不共用輸入物件');
+  });
+  await T.check('create:沒給、none、不完整的 yongshenChoice 不加欄位，其他欄位不變', () => {
+    const plain = GG.reading.create(base());
+    T.eq('yongshen' in plain, false);
+    [{ who: 'none' }, { who: 'self', topic: 'love' }, { who: 'x' }, 'party', null].forEach(c => {
+      const i = base(); i.yongshenChoice = c;
+      const r = GG.reading.create(i);
+      T.eq('yongshen' in r, false, JSON.stringify(c));
+      T.deepEq(r, plain, '其他欄位相同');
+    });
+  });
+  await T.check('create:沒有排盤（najiaError）時 yongshen.result 為 null，選擇照存', () => {
+    const i = base(); i.timezone = 'Not/AZone'; i.yongshenChoice = { who: 'party' };
+    const r = GG.reading.create(i);
+    T.eq(r.najia, null);
+    T.deepEq(r.yongshen, { at: r.createdAt, choice: { who: 'party' }, result: null });
+  });
 });

@@ -228,4 +228,53 @@ T.suite('store', async () => {
     T.eq(JSON.stringify(o.readings.find(r => r.id === 'old')), JSON.stringify(qianRd('old')));
     T.ok(!('paper' in o.readings.find(r => r.id === 'old').slip));
   });
+  // 2b：起卦後補標「你和這件事」，只能一次；比照 addNajiaBackfill
+  const YS_RES = { ruleSetVersion: 'yongshen-v1', ruleId: 'YS-PARTY', found: 'primary', picked: [4], pickedBy: 'only' };
+  await T.check('addYongshenBackfill 成功時只追加 yongshenBackfill（深拷貝）', () => {
+    const { s, st } = mk(); st.add(rd('a', '2026-12-01T01:00:00.000Z'));
+    const before = JSON.parse(s.getItem('k'))[0];
+    const choice = { who: 'party' }, result = JSON.parse(JSON.stringify(YS_RES));
+    T.deepEq(st.addYongshenBackfill('a', { at: '2026-12-05T00:00:00.000Z', choice, result }), { ok: true });
+    choice.who = 'self'; result.ruleId = 'x';
+    const after = JSON.parse(s.getItem('k'))[0];
+    T.deepEq(after.yongshenBackfill, { at: '2026-12-05T00:00:00.000Z', choice: { who: 'party' }, result: YS_RES });
+    delete after.yongshenBackfill; T.deepEq(after, before, '其他欄位不變');
+  });
+  await T.check('addYongshenBackfill 沒給 at 時補現在時間；result 可為 null', () => {
+    const { st } = mk(); st.add(rd('a', '2026-12-01T01:00:00.000Z'));
+    T.ok(st.addYongshenBackfill('a', { choice: { who: 'self', topic: 'money' }, result: null }).ok);
+    const b = st.get('a').yongshenBackfill;
+    T.ok(!Number.isNaN(Date.parse(b.at)), b.at); T.eq(b.result, null);
+  });
+  await T.check('addYongshenBackfill 已有 yongshen 或已補標時回 exists', () => {
+    const { s, st } = mk();
+    const withYs = rd('y', '2026-12-01T01:00:00.000Z'); withYs.yongshen = { at: 'x', choice: { who: 'party' }, result: null }; st.add(withYs);
+    const before = s.getItem('k');
+    T.deepEq(st.addYongshenBackfill('y', { choice: { who: 'party' }, result: null }), { ok: false, error: 'exists' });
+    T.eq(s.getItem('k'), before, '不寫入');
+    st.add(rd('b', '2026-12-01T02:00:00.000Z'));
+    T.ok(st.addYongshenBackfill('b', { at: '2026-12-05T00:00:00.000Z', choice: { who: 'party' }, result: null }).ok);
+    T.deepEq(st.addYongshenBackfill('b', { at: '2026-12-06T00:00:00.000Z', choice: { who: 'self', topic: 'money' }, result: null }), { ok: false, error: 'exists' });
+    T.eq(st.get('b').yongshenBackfill.at, '2026-12-05T00:00:00.000Z');
+    T.deepEq(st.get('b').yongshenBackfill.choice, { who: 'party' });
+  });
+  await T.check('addYongshenBackfill 選擇不合法回 invalid、不存在的 id 回 not found', () => {
+    const { s, st } = mk(); st.add(rd('a', '2026-12-01T01:00:00.000Z'));
+    T.deepEq(st.addYongshenBackfill('a', { choice: { who: 'self', topic: 'love' }, result: null }), { ok: false, error: 'invalid' });
+    T.deepEq(st.addYongshenBackfill('a', { choice: { who: 'none' }, result: null }), { ok: false, error: 'invalid' });
+    T.deepEq(st.addYongshenBackfill('a'), { ok: false, error: 'invalid' });
+    T.deepEq(st.addYongshenBackfill('zz', { choice: { who: 'party' }, result: null }), { ok: false, error: 'not found' });
+    T.eq('yongshenBackfill' in JSON.parse(s.getItem('k'))[0], false);
+  });
+  await T.check('addYongshenBackfill 遵守寫入封鎖；舊紀錄（沒有兩欄）照常讀', () => {
+    const raw = '{壞掉';
+    const s = GG.store.memoryStorage(); s.setItem('k', raw);
+    const real = s.setItem; s.setItem = (k, v) => { if (k !== 'k') throw new Error('quota'); real(k, v); };
+    const st = GG.store.create(s, 'k');
+    const res = st.addYongshenBackfill('a', { choice: { who: 'party' }, result: null });
+    T.eq(res.ok, false); T.ok(/停止寫入/.test(res.error), res.error);
+    T.eq(s.getItem('k'), raw, '原檔不動');
+    const { st: st2 } = mk(); st2.add(rd('old', '2026-12-01T01:00:00.000Z'));
+    const o = st2.get('old'); T.eq('yongshen' in o, false); T.eq('yongshenBackfill' in o, false); T.eq(o.extra.keep, 1);
+  });
 });
