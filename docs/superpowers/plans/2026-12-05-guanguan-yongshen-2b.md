@@ -60,7 +60,7 @@
     id,                            // 設計 §4 的 id；伴侶另列 YS-KIN-SPOUSE-M／F／X
     target: { kind:'relative'|'shi'|'ying', relative: '父母'|'官鬼'|'兄弟'|'妻財'|'子孫'|null },
     secondary: [ { kind:'relative'|'ying', relative, label } ],   // 一起標的爻；label 白話（如「合約、單位」）
-    subject,                       // 白話稱呼，填進「你問的＿＿」，例：'收入'、'那個人'、'對方'、'職位'
+    subject,                       // 完整的白話名詞片語，直接嵌進句子，例：「你問的收入」「你問的那個人」「對方」
     plain,                         // 一句白話規則，例：'問收入，看「妻財」這一爻。'
     quotes: [ { sourceId, book, chapter, speaker, text } ],       // speaker 可為 ''；text 逐字
     others: [ { text, sourceId } ],                               // 其他說法，一句話
