@@ -193,6 +193,7 @@ r.yongshenBackfill = { at, choice, result }    // 起卦後補標：只能有一
 - 所有規則上線時對校狀態為 `pending`。
 - 對校工作列為獨立任務：找繁體刻本或影印本的掃描（候選：東北大學藏同治九年《增刪卜易》、維基文庫光緒甲辰《卜筮正宗》），逐頁讀、逐條核對 §4 用到的引文，記在 `guanguan/docs/yongshen-verification.md`。核對完成的 `consensus` 規則才改 `verified`。對校不擋上線（納甲規則集目前也是 `pending` 上線）。
 - ctext.org 只逐頁讀，不批次下載。
+- 2026-12-06 已做第一輪對校（AI 研究代理逐頁讀公開掃描影像，一遍，未經人工複核），紀錄在 `guanguan/docs/2026-12-06-yongshen-collation.md`（取代上面預定的 `yongshen-verification.md`）；資料檔已改用刻本字句並逐句標 `collated`，`consensus` 且引文全部對過的規則才改 `verified`。
 
 ## 11. 測試
 

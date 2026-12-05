@@ -288,7 +288,7 @@
     },
     // ---- 六爻取用神（yongshen-v1）來源，2b，取得日期皆為 2026-12-05 ----
     // 《增刪卜易》《火珠林》沿用上方 wikisource-zengshan-buyi、wikisource-huozhulin。
-    // 研究報告：guanguan/docs/2026-12-05-yongshen-research.md。引文都還沒對過刻本，規則一律 pending。
+    // 研究報告：guanguan/docs/2026-12-05-yongshen-research.md。網路本引文都還沒對過刻本；對過的改掛下方「刻本影像」來源。
     {
       id: 'diancang-buzhi-zhengzong',
       title: '《卜筮正宗》（題王洪緒撰）',
@@ -337,6 +337,54 @@
       url: 'https://wiki.tianjiyao.com/yijing/divination-methods.html',
       excerpt: '看对方心意重应爻，看感情实质重妻财（取得日期 2026-12-05）',
       rights: '受著作權保護，只引短句',
+      verifiedAt: null
+    },
+    // ---- 六爻取用神（yongshen-v1）刻本影像，2026-12-06 對校 ----
+    // 對校紀錄：guanguan/docs/2026-12-06-yongshen-collation.md（AI 研究代理逐頁讀掃描影像，一遍，未經人工複核；讀不清記 □）。
+    // 只寫紀錄裡寫到的事；紀錄沒寫的欄位（如 rights）不填。verifiedAt 留 null：這是 AI 讀一遍，不是人工查證。
+    {
+      id: 'nlc-tianjin-zengshan-buyi-qing',
+      title: '《增刪卜易》天津圖書館藏清刻本',
+      edition: '天津圖書館藏清刻本，六卷六冊（編號 NLC892-GBZX0301014984），野鶴老人著，李文輝增刪。影像沒有寫刊刻年。每頁 PDF 是一整葉，解析度中等，有少數字讀不清。2026-12-06 由 AI 研究代理逐頁讀 Wikimedia Commons 掃描影像，一遍，未經人工複核',
+      locator: '第1冊 PDF p27–28（卷一用神章第八，版心「卷一 十六」）；第2冊 PDF p23（飛伏神章）、p35（兩現章第三十二）；第3冊 PDF p22（千金賦章）、p24（卷三）；第4冊 PDF p31（發案掛榜章第五十三、廷試章第五十四）；第5冊 PDF p7（求財章第六十八）、p17–18（婚姻章第八十二）、p25（同舟共行章第九十三、行人章第九十四）；第6冊 PDF p3（疾病章，版心「卷六 二」）。Commons 檔名：NLC892-GBZX0301014984-293266（第1冊）、-293267（第2冊）、-293268（第3冊）、-293269（第4冊）、-293338（第5冊）、-293339（第6冊）',
+      url: 'https://commons.wikimedia.org/wiki/File:NLC892-GBZX0301014984-293266_增刪卜易_六卷_第1冊.pdf',
+      excerpt: '舍其休囚而用旺相舍其靜爻而用動爻舍其月破而用不破舍其旬空而用不空（兩現章，第2冊 PDF p35；讀影像日期 2026-12-06）',
+      verifiedAt: null
+    },
+    {
+      id: 'ntl-zengshan-buyi-minguo',
+      title: '《增刪卜易》民國鉛印本（秦慎安校勘）',
+      edition: '國立臺灣圖書館藏，秦慎安校勘，民國鉛印本：v.1（NTL-9900007896）、v.3（NTL-9900007897）。字很清楚。作清刻本的對照本，清刻本讀不清處據此本。2026-12-06 由 AI 研究代理逐頁讀 Wikimedia Commons 掃描影像，一遍，未經人工複核',
+      locator: 'v.1 PDF p50（用神章，書頁 29）；v.3 PDF p33–34（婚姻章）',
+      url: 'https://commons.wikimedia.org/wiki/File:NTL-9900007896_增刪卜易_v.1.pdf',
+      excerpt: '大抵以財爻爲重他爻爲附和耳黃金策曰應爲百歲之妻重應而不重財謬也（婚姻章，v.3 PDF p34；讀影像日期 2026-12-06）。v.3：https://commons.wikimedia.org/wiki/File:NTL-9900007897_增刪卜易_v.3.pdf',
+      verifiedAt: null
+    },
+    {
+      id: 'harvard-buzhi-zhengzong-1787',
+      title: '《卜筮正宗全書》金閶綠蔭堂藏板，乾隆丁未（1787）',
+      edition: '哈佛燕京圖書館藏《卜筮正宗全書》十四卷，金閶綠蔭堂藏板，乾隆丁未（1787）。卷三署「古吳洞庭西山王維德洪緒著」。每頁 PDF 是一個對開，非常清楚。2026-12-06 由 AI 研究代理逐頁讀掃描影像，一遍，未經人工複核',
+      locator: 'v.1 PDF p28（卷一用神不上卦訣、原神歌）；v.2 PDF p4–5（卷三用神分類定例第一、世應論用神第二）、p21–22（卷三辯易林補遺應爲他人之謬）；v.6 PDF p60（卷十四十八問答第十七問）。Commons 檔名：「Harvard drs 53238001 卜筮正宗全書 v.1叙、目錄、卷之一、卷之二.pdf」「…v.2卷之三、卷之四.pdf」「…v.6卷之十三、卷之十四.pdf」',
+      url: 'https://iiif.lib.harvard.edu/manifests/view/drs:53238001',
+      excerpt: '舍其閒爻而用持世舍其無權而用月日舍其安靜而用動搖舍其不破而用月破舍其不空而用旬空（第十七問，v.6 PDF p60；讀影像日期 2026-12-06）',
+      verifiedAt: null
+    },
+    {
+      id: 'ggzbck421-huozhulin-1824',
+      title: '《火珠林》道光四年（1824）程芝雲校正本',
+      edition: '故宮珍本叢刊第421冊所收本。題「火珠林 麻衣道者著 休陽程…校正」；跋署道光四年（1824）程芝雲識，版心「漢鏡齋」。2026-12-06 由 AI 研究代理逐頁讀 Wikimedia Commons 掃描影像，一遍，未經人工複核',
+      locator: '火珠林在 PDF 第152頁到約第185頁；p155（世應相克、公私用事）、p156、p161（占婚姻）、p166（占賊盜段）',
+      url: 'https://commons.wikimedia.org/wiki/File:GGZBCK421_訂正選擇神煞起例二例_六壬眎斯_鼎鍥卜筮鬼谷源流斷易天機大全_火珠林_奇門卜筮_四季開門.pdf',
+      excerpt: '世爻乃我家情由 應爻爲彼之事理（世應相克，PDF p155；讀影像日期 2026-12-06）',
+      verifiedAt: null
+    },
+    {
+      id: 'cadal-yimao-3',
+      title: '《易冒》CADAL 掃描本（三）',
+      edition: 'CADAL（北京大學）掃描本，《易冒（三）》djvu，程良玉撰。本冊收卷五，djvu 第85頁有「易冒卷之五終」。2026-12-06 由 AI 研究代理逐頁讀 Wikimedia Commons 掃描影像，一遍，未經人工複核',
+      locator: 'djvu p6–7（卷五類總章，版心「卷五 類總」）',
+      url: 'https://commons.wikimedia.org/wiki/File:CADAL02055509_易冒（三）.djvu',
+      excerpt: '然成卦之主世應爲重（djvu p6；讀影像日期 2026-12-06）',
       verifiedAt: null
     }
   ];

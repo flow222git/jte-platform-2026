@@ -1250,12 +1250,16 @@
     return head + out.join('') + '</section>';
   }
   // 原文區「這次怎麼決定看哪一爻」：規則白話、引文、對校與學理狀態、其他說法；用到不現或兩現時附通則。
+  // 對校狀態用資料檔的 statusLabel（不用共用 STATUS 的「已查證」）；每句引文標「對過刻本影像：某本」或「網路本，未對校」。
   function ysRuleItemHTML(rule) {
-    const YT = GG.YONGSHEN.text;
+    const YT = GG.YONGSHEN.text, SL = YT.statusLabel || {};
+    const qsrc = x => x.collated
+      ? YT.quoteCollated + sourceTitle(x.collated) + (x.editionNote ? '；' + x.editionNote : '')
+      : sourceTitle(x.sourceId) + '・' + YT.quoteWeb;
     return `<div class="ys-rule-item"><p class="ys-plain">${esc(rule.plain)}</p>
       ${(rule.quotes || []).map(x => `<blockquote class="quote"><p class="orig">${esc(x.text)}</p>
-        <p class="fine">出處：${esc([x.book, x.chapter, x.speaker].filter(Boolean).join('・'))}（${esc(sourceTitle(x.sourceId))}）</p></blockquote>`).join('')}
-      <p class="fine ys-status">${statusTag(rule.status)}<span class="tag ${rule.standing === 'consensus' ? '' : 'warn'} ys-standing">${esc(YT.standing[rule.standing] || rule.standing)}</span>${rule.standingNote ? ' ' + esc(rule.standingNote) : ''}</p>
+        <p class="fine ys-qsrc">出處：${esc([x.book, x.chapter, x.speaker].filter(Boolean).join('・'))}（${esc(qsrc(x))}）</p></blockquote>`).join('')}
+      <p class="fine ys-status"><span class="tag ${rule.status === 'verified' ? '' : 'warn'} ys-col">${esc(SL[rule.status] || SL.pending || '')}</span><span class="tag ${rule.standing === 'consensus' ? '' : 'warn'} ys-standing">${esc(YT.standing[rule.standing] || rule.standing)}</span>${rule.standingNote ? ' ' + esc(rule.standingNote) : ''}</p>
       ${(rule.others || []).length ? `<p class="fine ys-others-h">${esc(YT.othersTitle)}</p>
         <ul class="ys-others">${rule.others.map(o => `<li>${esc(o.text)}（${esc(sourceTitle(o.sourceId))}）</li>`).join('')}</ul>` : ''}
       ${rule.note ? `<p class="fine">${esc(rule.note)}</p>` : ''}</div>`;
@@ -1271,7 +1275,8 @@
       : `<p class="fine ys-gone">${esc(YT.ruleGone)}</p><p class="fine">${esc([id, res && res.ruleSetVersion, t.kind, t.relative].filter(Boolean).join('・'))}</p>`];
     if (res && res.found !== 'primary') parts.push(ysRuleItemHTML(Y.general.absent));
     if (res && Array.isArray(res.candidates) && res.candidates.length > 1) parts.push(ysRuleItemHTML(Y.general.multi));
-    return `<section class="ys-rule" id="ys-rule" aria-labelledby="ys-rule-h"><h4 id="ys-rule-h">${esc(YT.ruleTitle)}</h4>${parts.join('')}</section>`;
+    const col = YT.collationNote ? `<p class="fine ys-collation">${esc(YT.collationNote)}<a href="${esc(YT.collationHref)}" target="_blank" rel="noopener">${esc(YT.collationPath)}</a></p>` : '';
+    return `<section class="ys-rule" id="ys-rule" aria-labelledby="ys-rule-h"><h4 id="ys-rule-h">${esc(YT.ruleTitle)}</h4>${parts.join('')}${col}</section>`;
   }
   const ysTechHTML = ys => (ys && ys.res ? `<p id="ys-tech">${esc(GG.YONGSHEN.text.techLabel)} ${esc(ys.res.ruleSetVersion)}・${esc(ys.res.ruleId)}・${esc(ys.res.pickedBy || ys.res.found)}</p>` : '');
   const ysMarksOf = ys => (ys && ys.res && ys.res.found === 'primary' && Array.isArray(ys.res.picked) ? ys.res.picked : null);

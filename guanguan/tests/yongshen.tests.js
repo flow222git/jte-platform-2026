@@ -35,10 +35,10 @@ T.suite('yongshen', async () => {
     T.deepEq(Y.rules.map(r => r.id), want);
     T.eq(Y.general.absent.id, 'YS-ABSENT'); T.eq(Y.general.multi.id, 'YS-MULTI');
   });
-  await T.check('每條規則：pending、standing 合法、plain 與 subject 非空、來源都在 GG.SOURCES', () => {
+  await T.check('每條規則：status 只有 pending／verified、standing 合法、plain 與 subject 非空、來源都在 GG.SOURCES', () => {
     const known = GG.SOURCES.map(s => s.id);
     allRules().forEach(r => {
-      T.eq(r.status, 'pending', r.id + ' status');
+      T.ok(['pending', 'verified'].indexOf(r.status) >= 0, r.id + ' status ' + r.status);
       T.ok(['consensus', 'disputed', 'extension'].indexOf(r.standing) >= 0, r.id + ' standing ' + r.standing);
       T.ok(r.standing !== 'extension' || r.status !== 'verified', r.id + ' 延伸規則不可 verified');
       T.ok(typeof r.plain === 'string' && r.plain.length > 0, r.id + ' plain');
@@ -139,18 +139,83 @@ T.suite('yongshen', async () => {
     const s = JSON.stringify(Y) + JSON.stringify(GG.SOURCES);
     ['邵偉華', '王虎應', '李洪成', '朱辰彬', '邵伟华', '王虎应'].forEach(n => T.ok(s.indexOf(n) < 0, '出現 ' + n));
   });
-  await T.check('引文逐字出現在研究報告（quotes 全文、others 內「」片段）', async () => {
+  // 引文分兩種：
+  // - 沒有 collated 的（網路本，未對校）：逐字出現在研究報告。
+  // - 有 collated 的（對過刻本影像）：出現在對校紀錄 2026-12-06-yongshen-collation.md。刻本沒有標點，
+  //   比對時兩邊都去掉標點與空白；引文裡的「……」是省略，分段各自比對。□（讀不清）不算標點，不會被去掉。
+  // others 以整個項目為單位：有 collated 的項目，句中「」片段都要在對校紀錄裡；沒有的照舊在研究報告裡。
+  const COLLATION_DOC = '../docs/2026-12-06-yongshen-collation.md';
+  const EDITIONS = ['nlc-tianjin-zengshan-buyi-qing', 'ntl-zengshan-buyi-minguo', 'harvard-buzhi-zhengzong-1787',
+    'ggzbck421-huozhulin-1824', 'cadal-yimao-3'];
+  const strip = s => s.replace(/[\s\p{P}]/gu, '');
+  const inCollation = (doc, text) => { const d = strip(doc);
+    return text.split(/…+/).map(strip).filter(Boolean).every(seg => d.indexOf(seg) >= 0); };
+  const frags = text => (text.match(/「[^」]+」/g) || []).map(f => f.slice(1, -1));
+  await T.check('引文出處：未對校的逐字在研究報告；已對校的（去標點後）在對校紀錄', async () => {
     const res = await fetch('../docs/2026-12-05-yongshen-research.md');
     T.ok(res.ok, '讀不到研究報告');
     const doc = await res.text();
-    let n = 0;
+    const cres = await fetch(COLLATION_DOC);
+    T.ok(cres.ok, '讀不到對校紀錄');
+    const cdoc = await cres.text();
+    let n = 0, c = 0;
     allRules().forEach(r => {
-      r.quotes.forEach(q => { n++; T.ok(doc.indexOf(q.text) >= 0, r.id + ' 引文不在報告：' + q.text); });
-      r.others.forEach(o => (o.text.match(/「[^」]+」/g) || []).forEach(f => {
-        n++; T.ok(doc.indexOf(f.slice(1, -1)) >= 0, r.id + ' others 片段不在報告：' + f);
+      r.quotes.forEach(q => { n++;
+        if (q.collated) { c++; T.ok(inCollation(cdoc, q.text), r.id + ' 已對校引文不在對校紀錄：' + q.text); }
+        else T.ok(doc.indexOf(q.text) >= 0, r.id + ' 引文不在報告：' + q.text);
+      });
+      r.others.forEach(o => frags(o.text).forEach(f => { n++;
+        if (o.collated) { c++; T.ok(inCollation(cdoc, f), r.id + ' 已對校 others 片段不在對校紀錄：' + f); }
+        else T.ok(doc.indexOf(f) >= 0, r.id + ' others 片段不在報告：' + f);
       }));
     });
     T.ok(n >= 20, '引文數 ' + n);
+    T.ok(c >= 15, '已對校引文數 ' + c);
+    // 反例：去標點比對要分得出讀不清的字
+    T.eq(inCollation(cdoc, '一切庇護我身者'), false, '刻本「庇□我身」讀不清，不能當成「庇護我身」');
+    T.eq(inCollation(cdoc, '應爲百歲之妻﹐重應而不重財'), true);
+  });
+  await T.check('已對校引文：collated 是刻本來源、sourceId 同一個、不含 □；網路本的錯字不再出現', () => {
+    const known = GG.SOURCES.map(s => s.id);
+    EDITIONS.forEach(id => T.ok(known.indexOf(id) >= 0, '來源表缺刻本 ' + id));
+    allRules().forEach(r => {
+      r.quotes.filter(q => q.collated).forEach(q => {
+        T.ok(EDITIONS.indexOf(q.collated) >= 0, r.id + ' collated 不是刻本來源：' + q.collated);
+        T.eq(q.sourceId, q.collated, r.id + ' 已對校引文的 sourceId 要是刻本：' + q.text);
+        T.ok(q.text.indexOf('□') < 0, r.id + ' 已對校引文含 □：' + q.text);
+        T.ok(!q.editionNote || typeof q.editionNote === 'string', r.id + ' editionNote');
+      });
+      r.quotes.filter(q => !q.collated).forEach(q => T.ok(EDITIONS.indexOf(q.sourceId) < 0, r.id + ' 未對校引文不可掛刻本：' + q.text));
+      r.others.filter(o => o.collated).forEach(o => {
+        T.ok(EDITIONS.indexOf(o.collated) >= 0 && o.sourceId === o.collated, r.id + ' others collated：' + o.text);
+        T.ok(o.text.indexOf('□') < 0, r.id + ' 已對校 others 含 □：' + o.text);
+      });
+    });
+    const s = JSON.stringify(Y.rules) + JSON.stringify(Y.general);
+    ['白髮之妻', '重應而又重財', '妹夫以世爻', '姐丈妹夫以世爻', '姊丈妹夫以世爻', '上至國計', '用神章中求之', '舍用不空', '卽有伏神']
+      .forEach(w => T.ok(s.indexOf(w) < 0, '網路本讀法仍在資料檔：' + w));
+    const q17 = Y.general.multi.quotes.find(q => q.text.indexOf('有病之間') >= 0);
+    T.ok(q17 && q17.collated, '第十七問要對過刻本');
+    T.eq((q17.text.match(/舍其/g) || []).length, 5, '第十七問有五個「舍」句');
+    T.ok(q17.text.indexOf('舍其安靜而用動搖') >= 0, '補回網路本漏的那一句');
+    const rank = ys.ruleOf('YS-EXAM-RANK').quotes.find(q => q.text.indexOf('官星爲用') === 0);
+    T.ok(rank && rank.chapter.indexOf('廷試章') >= 0, '「官星爲用」出自廷試章');
+    const fu = Y.general.absent.others.find(o => o.text.indexOf('雖有伏神亦不用之') >= 0);
+    T.ok(fu && fu.collated, '飛伏神章只引刻本確認的「雖有伏神亦不用之」');
+  });
+  await T.check('對校狀態：verified ⇔ 各書一致且引文全部對過刻本；延伸規則不 verified', () => {
+    allRules().forEach(r => {
+      const all = r.quotes.length > 0 && r.quotes.every(q => q.collated);
+      T.eq(r.status === 'verified', r.standing === 'consensus' && all, r.id + ' status ' + r.status);
+      T.ok(r.standing !== 'extension' || r.status !== 'verified', r.id + ' 延伸規則不可 verified');
+    });
+    T.deepEq(allRules().filter(r => r.status === 'verified').map(r => r.id), ['YS-OUTSIDER'], '目前只有不熟的人一條全對過');
+    const tx = Y.text;
+    T.deepEq(tx.statusLabel, { pending: '引文待對校', verified: '引文已對過刻本影像' });
+    T.ok(tx.collationNote.indexOf('AI') >= 0 && tx.collationNote.indexOf('一遍') >= 0, '說明對校是 AI 讀影像一遍');
+    T.eq(tx.collationHref, 'docs/2026-12-06-yongshen-collation.md');
+    T.eq(tx.collationPath, 'guanguan/docs/2026-12-06-yongshen-collation.md');
+    T.ok(tx.quoteCollated && tx.quoteWeb, '引文旁的版本標示文案');
   });
   // 出處歸屬：每個引文片段在報告裡的「最近出處」要是這一條標的來源。
   // 做法：在報告找到片段，往前往後擴到同一子句（遇到不在括號、引號裡的「。」「；」或換行為止）；
@@ -189,11 +254,12 @@ T.suite('yongshen', async () => {
     T.deepEq(Object.keys(MARK).sort(), Object.keys(MARK).sort().filter(k => GG.SOURCES.some(s => s.id === k)), '標記表的來源都在 GG.SOURCES');
     let n = 0;
     allRules().forEach(r => {
-      r.quotes.forEach(q => { n++;
+      // 已對過刻本的引文改查對校紀錄（上一個檢查），不在這裡查研究報告的出處
+      r.quotes.filter(q => !q.collated).forEach(q => { n++;
         T.ok(MARK[q.sourceId], r.id + ' 引文來源沒有標記表：' + q.sourceId);
         T.ok(attributed(q.text, q.sourceId, q.speaker), r.id + ' 引文出處不符（' + q.sourceId + (q.speaker ? '／' + q.speaker : '') + '）：' + q.text);
       });
-      r.others.forEach(o => (o.text.match(/「[^」]+」/g) || []).forEach(f => { n++;
+      r.others.filter(o => !o.collated).forEach(o => (o.text.match(/「[^」]+」/g) || []).forEach(f => { n++;
         T.ok(MARK[o.sourceId], r.id + ' others 來源沒有標記表：' + o.sourceId);
         T.ok(attributed(f.slice(1, -1), o.sourceId, ''), r.id + ' others 片段出處不符（' + o.sourceId + '）：' + f);
       }));
@@ -208,8 +274,8 @@ T.suite('yongshen', async () => {
     ['YS-KIN-SPOUSE-M', 'YS-KIN-SPOUSE-F'].forEach(id => {
       const r = ys.ruleOf(id);
       T.eq(r.standingNote, '男問看妻財、女問看官鬼，各書一致。', id);
-      T.ok(JSON.stringify(r.quotes).indexOf('應爲白髮之妻') < 0 && JSON.stringify(r.quotes).indexOf('世應爲輕') < 0, id + ' quotes');
-      T.ok(JSON.stringify(r.others).indexOf('應爻') < 0 || r.others.every(o => o.text.indexOf('白髮') < 0 && o.text.indexOf('重应爻') < 0), id + ' others');
+      T.ok(JSON.stringify(r.quotes).indexOf('應爲百歲之妻') < 0 && JSON.stringify(r.quotes).indexOf('世應爲輕') < 0, id + ' quotes');
+      T.ok(JSON.stringify(r.others).indexOf('應爻') < 0 || r.others.every(o => o.text.indexOf('百歲') < 0 && o.text.indexOf('重应爻') < 0), id + ' others');
     });
     T.ok(ys.ruleOf('YS-OUTSIDER').quotes.every(q => q.text !== '常有帶出自身之凶者'));
     T.deepEq(ys.ruleOf('YS-MONEY').others, []);

@@ -2169,7 +2169,9 @@ T.suite('page', async () => {
       T.ok(rb && zo.contains(rb), '規則區在原文區');
       T.ok(rb.textContent.indexOf(YT.ruleTitle) >= 0 && rb.textContent.indexOf(rule.plain) >= 0, '規則區有標題與白話規則');
       T.eq(rb.querySelector('.ys-standing') && rb.querySelector('.ys-standing').textContent, YT.standing[rule.standing], '學理狀態標籤');
-      T.ok(rb.textContent.indexOf('待查證') >= 0, '對校狀態標籤');
+      T.eq(rule.status, 'pending', '前提：收入這條還有引文沒對過刻本');
+      T.eq(rb.querySelector('.ys-status .ys-col') && rb.querySelector('.ys-status .ys-col').textContent, YT.statusLabel.pending, '對校狀態標籤取資料檔文案');
+      T.ok(rb.textContent.indexOf('已查證') < 0 && rb.textContent.indexOf('待查證') < 0, '不用共用的查證字樣');
       T.ok(rb.textContent.indexOf(rule.quotes[0].text) >= 0, '列出引文原文');
       if (rule.others.length) T.ok(rb.textContent.indexOf(YT.othersTitle) >= 0 && rb.textContent.indexOf(rule.others[0].text) >= 0, '其他說法');
       const tech = q(f, '#zone-tech');
@@ -2293,6 +2295,46 @@ T.suite('page', async () => {
       T.ok(q(f, '#ys-key') && q(f, '#ys-key').textContent.indexOf(YT.noChart) >= 0, '沒有排盤只顯示提示');
       T.ok(!q(f, '#ys-add'), '沒有排盤不給補標');
       noHScroll(f, '判讀頁（手寫結果）');
+    } finally { made.forEach(id => st.remove(id)); f.remove(); }
+  });
+
+  await T.check('2b 原文區：對校狀態取資料檔文案（不熟的人已對過刻本影像、外人單位待對校），附對校紀錄連結，每句引文標版本', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, Y = GG.YONGSHEN, YT = Y.text;
+    const st = GG.store.create(), made = [];
+    const title = id => GG.SOURCES.find(s => s.id === id).title;
+    const mk = choice => { const r = GG.reading.create(ysBase());
+      r.yongshenBackfill = { at: '2026-12-01T05:00:00Z', choice, result: null };
+      T.ok(st.add(r).ok, '測試紀錄沒有存入'); made.push(r.id); return r; };
+    const verify = (choice, ruleId, want) => {
+      const rule = GG.yongshen.ruleOf(ruleId);
+      T.eq(rule.status, want, '前提：' + ruleId + ' 是 ' + want);
+      openRecord(f, mk(choice).id);
+      const rb = q(f, '#ys-rule'), item = rb && rb.querySelector('.ys-rule-item');
+      T.ok(rb && q(f, '#zone-orig').contains(rb), ruleId + ' 規則區在原文區');
+      const col = item.querySelector('.ys-status .ys-col');
+      T.eq(col && col.textContent, YT.statusLabel[want], ruleId + ' 對校狀態文案');
+      T.eq(col.classList.contains('warn'), want !== 'verified', ruleId + ' 待對校才用提醒色');
+      T.ok(item.querySelector('.ys-status .ys-standing'), ruleId + ' 學理狀態標籤照舊');
+      T.ok(rb.textContent.indexOf('已查證') < 0, ruleId + ' 不用「已查證」');
+      const link = rb.querySelector('.ys-collation a');
+      T.ok(rb.querySelector('.ys-collation').textContent.indexOf(YT.collationNote) >= 0, ruleId + ' 對校說明');
+      T.ok(link && link.getAttribute('href') === YT.collationHref && link.textContent === YT.collationPath, ruleId + ' 對校紀錄連結');
+      const srcs = [...item.querySelectorAll('blockquote .ys-qsrc')];
+      T.eq(srcs.length, rule.quotes.length, ruleId + ' 每句引文一行出處');
+      rule.quotes.forEach((x, i) => {
+        const t = srcs[i].textContent;
+        if (x.collated) T.ok(t.indexOf(YT.quoteCollated) >= 0 && t.indexOf(title(x.collated)) >= 0, ruleId + ' 已對校引文標版本：' + t);
+        else T.ok(t.indexOf(YT.quoteWeb) >= 0 && t.indexOf(YT.quoteCollated) < 0, ruleId + ' 未對校引文標網路本：' + t);
+      });
+      T.ok(q(f, '#zone-plain').textContent.indexOf('用神') < 0 && q(f, '#zone-plain').textContent.indexOf('伏神') < 0, ruleId + ' 白話區不出現專有名詞');
+      return rule;
+    };
+    try {
+      verify({ who: 'other', topic: 'outsider' }, 'YS-OUTSIDER', 'verified');
+      const party = verify({ who: 'party' }, 'YS-PARTY', 'pending');
+      T.ok(party.quotes.some(x => x.collated) && party.quotes.some(x => !x.collated), '前提：外人單位兩種引文都有');
+      noHScroll(f, '判讀頁（對校狀態）');
     } finally { made.forEach(id => st.remove(id)); f.remove(); }
   });
 
