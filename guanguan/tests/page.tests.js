@@ -1,7 +1,7 @@
 // 首頁 index.html 的發版檢查：本機 script 與樣式表都要帶同一個 ?v= 版本號，避免瀏覽器快取到新舊混搭的檔案。
 // 注意：這個測試檔用的是真實同源 localStorage（會建立並清掉測試資料），請在乾淨的瀏覽器設定檔（無個人資料）下執行。
 T.suite('page', async () => {
-  const VERSION = '3d18';
+  const VERSION = '3d19';
   const localRefs = async () => {
     const html = await (await fetch('../index.html', { cache: 'no-store' })).text();
     const refs = [];
@@ -340,6 +340,10 @@ T.suite('page', async () => {
     const question = '測試：六爻單卦線上擲錢 ' + Date.now();
     try {
       q(f, '#enter').click();
+      const A = GG.ENTRY_TEXT.ask;
+      T.eq(q(f, '#q').placeholder, A.placeholder, '問題欄例句取 ENTRY_TEXT');
+      T.ok(!/該不該|要不要/.test(A.placeholder), '例句不用二選一問法');
+      T.ok(/期限/.test(q(f, '.q-hint').textContent) && q(f, '#q-split').textContent === A.split, '問法提示：一件事加期限、二選一拆開問');
       q(f, '#q').value = question;
       check(f, ['liuyao']);
       pick(f, 'opt-liuyao', 'coins');

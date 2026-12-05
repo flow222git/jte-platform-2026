@@ -178,7 +178,8 @@
     const aiHTML = GG.CONFIG.aiSuggest === true && GG.ai && GG.ai.suggest ? `<div class="hs-ai"><p class="fine">${esc(GG.CONFIG.aiSuggestConsent)}</p>
         <div class="actions"><button type="button" id="ai-suggest">${aiLabelHTML('請 AI 建議')}</button></div><p class="fine" id="ai-msg" role="status"></p></div>` : '';
     render(`${backLink()}${head(esc(A.eyebrow), esc(A.title), esc(A.hint))}
-      <textarea id="q" rows="4" maxlength="300" aria-label="想問的事" placeholder="例如：我該不該在年底前接下這個合作？">${esc(p.question)}</textarea>
+      <textarea id="q" rows="4" maxlength="300" aria-label="想問的事" placeholder="${esc(A.placeholder)}">${esc(p.question)}</textarea>
+      <p class="fine" id="q-split">${esc(A.split)}</p>
       ${aiHTML}
       <div class="hs-set" role="group" aria-labelledby="hs-l"><div class="hs-legend-row">${iconHTML('guaCard', 'ic-gua')}<p class="hs-legend" id="hs-l">${esc(A.pickLegend)}</p></div>
         <ol class="hs-list" id="hs-list">${order.map(rowHTML).join('')}</ol></div>
