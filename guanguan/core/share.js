@@ -192,8 +192,11 @@
     try {
       const YD = GG.yongshen && GG.yongshen.stateOf && GG.YONGSHEN && GG.YONGSHEN.text && GG.YONGSHEN.text.diagram;
       if (!YD || typeof YD.head !== 'function' || typeof YD.headMulti !== 'function' || typeof YD.yingPos !== 'function') return null;
-      const res = GG.yongshen.stateOf(r).res;
+      const st = GG.yongshen.stateOf(r), res = st.res;
       if (!res || res.found !== 'primary' || !Array.isArray(res.picked) || !res.picked.length) return null;
+      // 快照裡的六親要與排盤上那一爻相同才標：快照被改過或與排盤對不上時，圖說維持沒有你問的事的樣子
+      const nl = st.nj && Array.isArray(st.nj.lines) ? st.nj.lines : null;
+      if (!nl) return null;
       const YT = GG.YONGSHEN.text, D = GG.DIAGRAM_TEXT, rule = GG.yongshen.ruleOf(res.ruleId);
       const subject = rule && isStr(rule.subject) ? rule.subject : YT.subjectFallback;
       const lines = [];
@@ -201,6 +204,8 @@
       for (const p of res.picked.slice().sort((x, y) => x - y)) {
         const c = isPos(p) ? res.candidates.find(x => x.position === p) : null;
         if (!c || (c.where && c.where !== 'primary') || !isStr(c.relative) || lines.indexOf(p) >= 0) return null;
+        const l = nl[p - 1];
+        if (!l || typeof l !== 'object' || l.relative !== c.relative) return null;
         if (p === shiPos) continue;
         if (rel !== null && c.relative !== rel) return null;
         rel = c.relative;
@@ -208,8 +213,10 @@
       }
       if (!lines.length) return null;
       const pn = p => (p === yingPos ? YD.yingPos(D.posName[p - 1]) : D.posName[p - 1]);
-      const head = lines.length === 1 ? YD.head(subject, pn(lines[0]), rel) : YD.headMulti(subject, lines.map(pn), rel);
-      return isStr(head) ? { lines, head } : null;
+      const headOf = sj => (lines.length === 1 ? YD.head(sj, pn(lines[0]), rel) : YD.headMulti(sj, lines.map(pn), rel));
+      // headShort：稱呼換成通用的「你問的事」，分享圖卡上完整標題兩行排不下時用（ui-share.js）
+      const head = headOf(subject), headShort = headOf(YT.subjectFallback);
+      return isStr(head) && isStr(headShort) ? { lines, head, headShort } : null;
     } catch (e) {
       return null;
     }
@@ -243,7 +250,7 @@
       const ym = ysMarkOf(r, shi.position, ying.position), yn = n;
       if (ym) {
         ym.lines.forEach(p => lineMarks.push({ n: yn, hex: 0, line: p, side: 'left' }));
-        legend.push({ n, head: ym.head, text: '' });
+        legend.push({ n, head: ym.head, text: '', headShort: ym.headShort });
       } else {
         lineMarks.push({ n, hex: 0, line: ying.position, side: 'left' });
         legend.push({ n, head: D.lineHead(D.ying, D.posName[ying.position - 1], ying.relative), text: D.yingText });

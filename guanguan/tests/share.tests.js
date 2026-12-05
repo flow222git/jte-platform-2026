@@ -325,8 +325,9 @@ T.suite('share', async () => {
     T.ok(ps.indexOf(y) >= 0 || !g.lineMarks.some(m => m.side === 'left' && m.line === y), tag + ' 應爻沒被標就沒有號碼');
     const rel = candOf(r, ps[0]).relative, pn = p => (p === y ? YD.yingPos(D.posName[p - 1]) : D.posName[p - 1]);
     const head = ps.length === 1 ? YD.head(subjOf(r), pn(ps[0]), rel) : YD.headMulti(subjOf(r), ps.map(pn), rel);
-    T.deepEq(g.legend[1], { n: 2, head, text: '' }, tag + ' 你問的事那一項（只有標題）');
-    const all = g.legend.map(x => x.head + x.text).join('');
+    const headShort = ps.length === 1 ? YD.head(GG.YONGSHEN.text.subjectFallback, pn(ps[0]), rel) : YD.headMulti(GG.YONGSHEN.text.subjectFallback, ps.map(pn), rel);
+    T.deepEq(g.legend[1], { n: 2, head, text: '', headShort }, tag + ' 你問的事那一項（只有標題；圖卡排不下時的短標題）');
+    const all = g.legend.map(x => x.head + x.text + (x.headShort || '')).join('');
     T.ok(all.indexOf('用神') < 0 && all.indexOf('伏神') < 0, tag + ' 圖例不出現專有名詞');
     return g;
   };
@@ -402,6 +403,8 @@ T.suite('share', async () => {
       'candidate 沒有六親': x => { x.yongshen.result.candidates = [{ where: 'primary', position: p }]; },
       'candidate 在伏神': x => { x.yongshen.result.candidates.forEach(c => { c.where = 'hidden'; }); },
       'yongshen 是數字': x => { x.yongshen = 5; },
+      '快照的六親與排盤對不上': x => { const c = x.yongshen.result.candidates.find(q => q.position === p); c.relative = c.relative === '兄弟' ? '父母' : '兄弟'; },
+      '排盤那一爻的六親與快照對不上': x => { const l = x.najia.lines[p - 1]; l.relative = l.relative === '兄弟' ? '父母' : '兄弟'; },
       '選擇被改壞': x => { x.yongshen = { at: NOW, choice: { who: 'other', topic: 'nonexistent' }, result: null }; },
       '排盤會讓取爻丟錯': x => { x.yongshen.result = null; x.najia.lines.forEach(l => { l.element = '鐵' + l.position; }); }
     };
@@ -486,7 +489,8 @@ T.suite('share', async () => {
     const legMin = Math.min(...P.filter(p => p.part === 'legend').map(p => boxOf(p)[k]));
     T.ok(legMin > hexMax, at + ' 圖例與卦畫重疊 ' + legMin + ' ≤ ' + hexMax);
     const joined = P.filter(p => p.t === 'text' && p.part === 'legend').map(p => p.text).join('');
-    g.legend.forEach(it => { T.ok(joined.indexOf(it.head) >= 0, at + ' 缺圖例標題 ' + it.head); T.ok(joined.indexOf(it.text) >= 0, at + ' 缺圖例說明 ' + it.text); });
+    // 你問的事那一條：完整標題兩行排不下時改用 headShort（稱呼換成「你問的事」），兩者之一完整出現
+    g.legend.forEach(it => { T.ok(joined.indexOf(it.head) >= 0 || (!!it.headShort && joined.indexOf(it.headShort) >= 0), at + ' 缺圖例標題 ' + it.head); T.ok(joined.indexOf(it.text) >= 0, at + ' 缺圖例說明 ' + it.text); });
     const ns = cs.map(c => c.n);
     g.legend.forEach(it => T.ok(ns.filter(n => n === it.n).length >= 2, at + ' 號碼 ' + it.n + ' 圖上與圖例都要有'));
     const caps = P.filter(p => p.t === 'text' && p.part === 'hex').map(p => p.text);
@@ -574,6 +578,66 @@ T.suite('share', async () => {
     });
   });
 
+  // 全卦掃描（審查項）：圖例換行規則（legWrap）會影響每一張圖說，抽樣不夠，4096 組爻全部排一次。
+  // 一張圖說三種尺寸跑 geom（高度上限、不出界、不重疊、圖例齊全），另外查圖例每一行的行首不是避頭標點。
+  // 失敗先收集再一起報，免得只看到第一個。
+  const NO_START = UI.NO_START;
+  const SHORT = { large: [], normal: [], small: [] };
+  const sweep = (g, tag, bad) => ['large', 'normal', 'small'].forEach(s => {
+    try {
+      const L = geom(g, s, tag);
+      const joined = L.prims.filter(p => p.t === 'text' && p.part === 'legend').map(p => p.text).join('');
+      if (g.legend.some(it => it.headShort && joined.indexOf(it.head) < 0)) SHORT[s].push(tag);
+      L.prims.forEach(p => {
+        if (p.t === 'text' && p.part === 'legend' && NO_START.indexOf(Array.from(p.text)[0]) >= 0) throw new Error(tag + NAME[s] + ' 圖例行首是標點 ' + p.text);
+      });
+    } catch (e) { bad.push(e.message); }
+  });
+  const report = bad => T.ok(!bad.length, bad.length + ' 個失敗：' + bad.slice(0, 12).join('；'));
+
+  await T.check('圖說版面・六爻全卦掃描：4096 組爻（沒有你問的事）三種尺寸都放得下、行首不放標點', () => {
+    const bad = [];
+    let n = 0;
+    for (const ls of T.allLineSets()) {
+      const g = sh.diagramOf(liuyao(ls));
+      T.ok(g, ls.join('') + ' 有圖說');
+      n += 1;
+      sweep(g, ls.join(''), bad);
+    }
+    T.eq(n, 4096);
+    report(bad);
+  });
+
+  await T.check('圖說版面・六爻全卦掃描加你問的事：每組爻輪流配一種稱呼，六爻全動的配全部稱呼，三種尺寸都放得下', () => {
+    const ids = [...new Set(GG.YONGSHEN.rules.map(r => r.id))];
+    const bad = [];
+    let n = 0;
+    T.allLineSets().forEach((ls, i) => {
+      const r = liuyao(ls);
+      const all = ls.every(v => v === 6 || v === 9);
+      // 第 i 組爻從第 i 種選擇開始找第一個取得到本卦爻（不是只有世爻）的選擇
+      let res = null;
+      for (let k = 0; k < CHOICES.length && !res; k++) {
+        const x = GG.yongshen.resolve(r.najia, CHOICES[(i + k) % CHOICES.length]);
+        if (x && x.found === 'primary' && x.picked.some(p => p !== posOf(r, 'shi'))) res = x;
+      }
+      if (!res) return;
+      (all ? ids : [ids[i % ids.length]]).forEach(id => {
+        const x = clone(r);
+        x.yongshen = { at: NOW, choice: CHOICES[0], result: Object.assign(clone(res), { ruleId: id }) };
+        const g = sh.diagramOf(x);
+        if (!g || !g.legend.some(it => it.text === '')) { bad.push(ls.join('') + ' 沒標出你問的事'); return; }
+        n += 1;
+        sweep(g, ls.join('') + '・' + GG.yongshen.ruleOf(id).subject, bad);
+      });
+    });
+    T.ok(n > 3000, '掃到的張數 ' + n);
+    report(bad);
+    // 短標題只在排不下時用：大版圖例佔滿寬度，一定用完整標題；橫排的少數情況（多個動爻、稱呼長、兩爻含應爻）才用
+    T.eq(SHORT.large.length, 0, '大版不用短標題 ' + SHORT.large.slice(0, 5).join('；'));
+    T.ok(SHORT.normal.length > 0, '一般尺寸有用到短標題的例子（掃描有涵蓋到）');
+  });
+
   await T.check('圖說接進圖卡：單張用大版、有 AI 仍畫圖說、合參方法圖卡退到橫排、沒有圖說的圖卡照舊', () => {
     const cv = document.createElement('canvas');
     T.eq(UI.draw(cv, sh.cardData(meihua()), null).hexes, 'large', '沒有 AI 的梅花單張用大版');
@@ -626,5 +690,10 @@ T.suite('share', async () => {
     const bad = H(g);
     T.ok(bad.indexOf('&lt;b&gt;粗&lt;/b&gt;') >= 0 && bad.indexOf('<b>') < 0, '圖例文字要跳脫');
     T.eq(H(sh.diagramOf(jb())), '', '擲筊沒有圖說');
+    // 你問的事那一條只有標題：不輸出空的說明 span
+    const yg = sh.diagramOf(ysOne), yh = H(yg);
+    T.ok(yg.legend.some(it => it.text === ''), '前提：有只有標題的一條');
+    T.ok(yh.indexOf('<span class="diagram-text"></span>') < 0, '沒有空的說明 span');
+    T.eq((yh.match(/class="diagram-text"/g) || []).length, yg.legend.filter(it => it.text).length, '有說明的才輸出說明 span');
   });
 });

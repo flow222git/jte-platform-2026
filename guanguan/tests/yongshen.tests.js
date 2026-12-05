@@ -213,7 +213,7 @@ T.suite('yongshen', async () => {
     const tx = Y.text;
     T.deepEq(tx.statusLabel, { pending: '引文待對校', verified: '引文已對過刻本影像' });
     T.ok(tx.collationNote.indexOf('AI') >= 0 && tx.collationNote.indexOf('一遍') >= 0, '說明對校是 AI 讀影像一遍');
-    T.eq(tx.collationHref, 'docs/2026-12-06-yongshen-collation.md');
+    T.eq(tx.collationHref, 'docs/2026-12-06-yongshen-collation.html', '線上連到 Pages 排好的頁面');
     T.eq(tx.collationPath, 'guanguan/docs/2026-12-06-yongshen-collation.md');
     T.ok(tx.quoteCollated && tx.quoteWeb, '引文旁的版本標示文案');
   });

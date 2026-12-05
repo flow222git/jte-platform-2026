@@ -247,7 +247,9 @@
     const hf = font(K.head, 500, SANS), bf = font(K.body, 400, SANS), sp = K.sp || Math.round(K.body * 0.6);
     let ly = 0;
     // 圖例換行：wrapLines 會讓避頭的標點（如「）」「、」）掛在行尾而超出右緣。只在這種情況改排：
-    // 標點連同前一個字一起換到下一行；改排後超過兩行就維持原樣。沒有超出右緣的圖例結果與 wrapLines 相同。
+    // 標點連同前一個字一起換到下一行（連著好幾個標點就一起帶下去，行首不放標點）；改排後超過兩行、
+    // 仍超出右緣或行首仍是標點，就維持原樣。沒有超出右緣的圖例結果與 wrapLines 相同。
+    // 全卦掃描（tests/share.tests.js）確認沒有你問的事的 4096 組爻排出來與加這條規則以前完全相同。
     const legWrap = (text, f) => {
       const m = s => measure(s, f), ls = wrapLines(m, text, tw, 2);
       if (!ls.some(l => m(l) > tw)) return ls;
@@ -256,12 +258,17 @@
       Array.from(String(text || '')).forEach(ch => {
         if (!cur || m(cur + ch) <= tw) { cur += ch; return; }
         const cs = Array.from(cur);
-        if (NO_START.indexOf(ch) >= 0 && cs.length > 1) { out.push(cs.slice(0, -1).join('')); cur = cs[cs.length - 1] + ch; }
+        let j = cs.length - 1;
+        if (NO_START.indexOf(ch) >= 0) while (j > 0 && NO_START.indexOf(cs[j]) >= 0) j--;
+        if (NO_START.indexOf(ch) >= 0 && j > 0) { out.push(cs.slice(0, j).join('')); cur = cs.slice(j).join('') + ch; }
         else { out.push(cur); cur = ch; }
       });
       if (cur) out.push(cur);
-      return out.length <= 2 && !out.some(l => m(l) > tw) ? out : ls;
+      const ok = out.length <= 2 && !out.some(l => m(l) > tw || NO_START.indexOf(Array.from(l)[0]) >= 0);
+      return ok ? out : ls;
     };
+    // 兩行內排得完整、不超出右緣
+    const fits = (ls, text, f) => ls.join('') === String(text || '') && !ls.some(l => measure(l, f) > tw);
     (g.legend || []).forEach((it, i) => {
       if (i) ly += K.item;
       const top = ly;
@@ -271,7 +278,13 @@
         txt(legP, 'legend', tx + hw + sp, ly + (K.lhHead - K.body) / 2, it.text, K.body, 400, SANS, C.soft);
         ly += K.lhHead;
       } else {
-        legWrap(it.head, hf).forEach(ln => { txt(legP, 'legend', tx, ly + (K.lhHead - K.head) / 2, ln, K.head, 500, SANS, C.ink); ly += K.lhHead; });
+        // 你問的事那一條帶 headShort（稱呼換成「你問的事」）：完整標題兩行排不下時改用，爻位與六親照寫
+        let hl = legWrap(it.head, hf);
+        if (it.headShort && !fits(hl, it.head, hf)) {
+          const sl = legWrap(it.headShort, hf);
+          if (fits(sl, it.headShort, hf)) hl = sl;
+        }
+        hl.forEach(ln => { txt(legP, 'legend', tx, ly + (K.lhHead - K.head) / 2, ln, K.head, 500, SANS, C.ink); ly += K.lhHead; });
         legWrap(it.text, bf).forEach(ln => { txt(legP, 'legend', tx, ly + (K.lhBody - K.body) / 2, ln, K.body, 400, SANS, C.soft); ly += K.lhBody; });
       }
       circle(legP, 'legend', legX + r, top + K.lhHead / 2, it.n);
@@ -482,5 +495,5 @@
   }
 
   // colors／SANS 給判讀頁的圖說 SVG（ui-diagram.js）沿用同一套宣紙／墨／松綠。
-  GG.shareUI = { W, H, wrapLines, draw, open, close, fontsReady, diagramLayout, colors: C, SANS };
+  GG.shareUI = { W, H, wrapLines, draw, open, close, fontsReady, diagramLayout, colors: C, SANS, NO_START };
 })();

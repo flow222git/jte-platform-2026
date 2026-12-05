@@ -463,7 +463,8 @@
       // 原文區的對校狀態（不用共用的「已查證」：對校只是 AI 讀掃描影像一遍）；引文旁的版本標示；對校紀錄連結
       statusLabel: { pending: '引文待對校', verified: '引文已對過刻本影像' },
       collationNote: '標「對過刻本影像」的引文，是 AI 研究代理逐頁讀公開的掃描影像對過的，只讀一遍，沒有人工複核；讀不清的字沒有猜。對校紀錄：',
-      collationHref: 'docs/2026-12-06-yongshen-collation.md',
+      // 連到 .html：線上（GitHub Pages）.md 會當原始文字送出，同路徑的 .html 才是排好的頁面；本機的靜態伺服器沒有這個 .html
+      collationHref: 'docs/2026-12-06-yongshen-collation.html',
       collationPath: 'guanguan/docs/2026-12-06-yongshen-collation.md',
       quoteCollated: '對過刻本影像：',
       quoteWeb: '網路本，未對校',
@@ -473,6 +474,7 @@
         // 幾爻並列時共用一個號碼：你問的收入 二爻、五爻（妻財）。標出的爻是應爻時爻位寫成 yingPos：你問的收入 初爻・應爻（妻財）
         head: (subject, posName, relative) => subject + ' ' + posName + '（' + relative + '）',
         headMulti: (subject, posNames, relative) => subject + ' ' + posNames.join('、') + '（' + relative + '）',
+        // 分享圖卡橫排時完整標題兩行排不下，改用 subjectFallback 當稱呼（爻位與六親照寫），見 core/share.js headShort
         yingPos: posName => posName + '・應爻'
       }
     }
