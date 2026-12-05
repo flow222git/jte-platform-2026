@@ -115,7 +115,8 @@ T.suite('yongshen', async () => {
     const plain = [tx.askTitle, tx.askHint, tx.none, tx.selfAskNote, tx.healthNote, tx.blockTitle, tx.you,
       tx.where.changed, tx.where.hidden('二爻'), tx.where.none, tx.shengNote, tx.halfNote, tx.multiNote,
       tx.hiddenNote, tx.noChart, tx.addEntry, tx.addHint, tx.addSave, tx.addedTag, tx.aiNotYet,
-      tx.diagram.text].concat(Object.keys(tx.relations).map(k => tx.relations[k]));
+      tx.diagram.text, tx.pick, tx.addPick, tx.addErr.exists, tx.addErr.invalid, tx.alsoLabel, tx.subjectFallback, tx.incomplete]
+      .concat(Object.keys(tx.q).map(k => tx.q[k])).concat(Object.keys(tx.relations).map(k => tx.relations[k]));
     Y.rules.forEach(r => {
       plain.push(tx.confirm(r.subject), tx.itLabel(r.subject), tx.diagram.head(r.subject, '二爻', '妻財'));
       T.ok(/^(你|對方)/.test(r.subject), r.id + ' subject 要是完整稱呼：' + r.subject);

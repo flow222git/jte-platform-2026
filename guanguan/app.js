@@ -153,12 +153,15 @@
           ${trads.map(t => `<label><input type="radio" name="qtrad" value="${esc(t.id)}" ${qtrad === t.id ? 'checked' : ''}> ${esc(t.name)}</label>`).join('')}</fieldset>`);
     const nums = Array.isArray(p.nums) ? p.nums : [];
     let suggestion = p.suggestion || null;
+    // 2b「你和這件事」：只在只勾六爻時的單卦選項裡出現；模組沒載入就不顯示，照常起卦。
+    const ysOn = ysReady();
     // 只勾一種時才出現的選項（原本單一卜卦問事頁的內容），放在該方法那一列裡。
     const soloHTML = id => (id === 'liuyao' ? `<div class="opts hs-solo" data-solo="liuyao">
           <fieldset class="method" id="mset"><legend>擲錢方式</legend>
             <label><input type="radio" name="m" value="crypto" ${p.method === 'manual' ? '' : 'checked'}> 線上擲古錢</label>
             <label><input type="radio" name="m" value="manual" ${p.method === 'manual' ? 'checked' : ''}> 用實體銅錢自己擲</label></fieldset>
-          <p class="fine" id="odds">${esc(GG.CAST_ODDS_NOTE)}</p></div>`
+          <p class="fine" id="odds">${esc(GG.CAST_ODDS_NOTE)}</p>
+          ${ysOn ? ysFieldsHTML('ys', true) : ''}</div>`
       : id === 'meihua' ? `<div class="opts hs-solo" data-solo="meihua"><p class="fine" id="mhhint"></p>
           ${numsHTML(nums)}<p class="fine warn-text" id="nummsg" role="status"></p></div>`
         : id === 'jiaobei' ? `<div class="opts hs-solo" data-solo="jiaobei"><p class="fine">${esc(GG.JIAOBEI.yesNoHint)}</p></div>` : '');
@@ -253,6 +256,7 @@
       by('zimsg').textContent = '目前設定：' + ZI_LABEL[by('zi').value] + '。' + (ok ? '這是本機設定，之後起卦都照這個排盤。' : '這個瀏覽器無法保存設定，只用在這次起卦。');
     });
     sync();
+    const ysRead = ysOn ? ysBind('ys', p.ys, GG.YONGSHEN.text.incomplete) : () => null;
     // 這一頁的全部內容（返回修改時原樣帶回）。
     const collect = () => {
       const st = {
@@ -261,7 +265,8 @@
         method: picked('m') === 'manual' ? 'manual' : 'crypto', nums: [by('n1').value, by('n2').value],
         timeEdited, castAtInput: by('t').value, timePrecision: by('p').value,
         intentAtInput: by('it').value, intentPrecision: by('ip').value, ziRule: by('zi').value,
-        watch: { until: by('wu').value || undefined, criteria: by('wc').value }
+        watch: { until: by('wu').value || undefined, criteria: by('wc').value },
+        ys: ysRead()
       };
       rows().forEach(li => {
         const id = li.dataset.m;
@@ -338,6 +343,8 @@
         castOption: pm === 'jiaobei' ? (o === 'physical' ? 'physical' : 'online')
           : pm === 'qian' ? (o === 'temple' ? 'temple' : 'online') : undefined,
         qianTrad: pm === 'qian' ? st.qtrad : undefined,
+        // 選擇不完整就視為不指定（不擋起卦；#ys-sum 已先說明）
+        ysChoice: pm === 'liuyao' ? ysChoiceOf(st.ys) : null,
         ask: st // 返回修改時帶回問事頁
       };
       // 實體籤已在廟裡抽好，不必再靜心，直接輸入。
@@ -523,7 +530,7 @@
     ? `<p class="seat">多法合參・第 ${draft.seat.n}／${draft.seat.total} 種：${esc(draft.seat.label)}</p>` : '');
   function save() {
     const castAt = draft.timeEdited && draft.castAtInput ? new Date(draft.castAtInput).toISOString() : new Date().toISOString();
-    const r = GG.reading.create(Object.assign(recordBase(castAt), draft.tool === 'yarrow'
+    const r = GG.reading.create(Object.assign(recordBase(castAt), { yongshenChoice: draft.ysChoice || undefined }, draft.tool === 'yarrow'
       ? { castMethod: 'crypto', castTool: 'yarrow', yarrow: draft.yarrow }
       : { castMethod: draft.method, castTool: 'coins', coins: draft.coins }));
     const res = store.add(r);
@@ -1067,7 +1074,9 @@
   // 補排的子時規則：紀錄起卦時有記下就用它，否則用目前的本機設定。
   const backfillZi = r => (ZI_LABEL[r.ziRule] ? r.ziRule : loadSettings().ziRule);
   const backfillZiNote = r => (ZI_LABEL[r.ziRule] ? '依起卦時記下的子時設定' : '依目前曆法設定');
-  function najiaChartHTML(nj, backfillAt, backfillNote) {
+  // ysMarks：2b 取出的本卦爻位（技術細節裡標 ys-row）；沒有就與原本完全相同。
+  function najiaChartHTML(nj, backfillAt, backfillNote, ysMarks) {
+    const marks = Array.isArray(ysMarks) ? ysMarks : [];
     const pl = nj.pillars || {};
     const pal = nj.palace || {};
     const lines = Array.isArray(nj.lines) ? nj.lines : [];
@@ -1081,9 +1090,10 @@
     const rows = lines.slice().reverse().map(x => {
       const c = x.changed;
       const mv = x.moving ? `<span class="nj-mv">動</span>${c ? `<span class="nj-chg">→ ${esc(gz(c))}・${esc(c.relative)}</span>` : ''}` : '';
-      return `<tr class="${x.moving ? 'moving' : ''}"><th scope="row">${esc(POS_NAME[x.position - 1])}</th>
+      const ys = marks.indexOf(x.position) >= 0;
+      return `<tr class="${[x.moving ? 'moving' : '', ys ? 'ys-row' : ''].filter(Boolean).join(' ')}"><th scope="row">${esc(POS_NAME[x.position - 1])}</th>
         <td data-l="六神">${esc(x.spirit)}</td><td data-l="六親">${esc(x.relative)}</td><td data-l="干支五行">${esc(gz(x))}</td>
-        <td data-l="世應">${x.shi ? '世' : x.ying ? '應' : ''}</td><td data-l="動變">${mv}</td></tr>`;
+        <td data-l="世應">${x.shi ? '世' : x.ying ? '應' : ''}${ys ? `<span class="nj-ys">${esc(GG.YONGSHEN.text.chartMark)}</span>` : ''}</td><td data-l="動變">${mv}</td></tr>`;
     }).join('');
     const hidden = (Array.isArray(nj.hidden) ? nj.hidden : []).map(h => {
       const f = lines[h.position - 1] || {};
@@ -1103,11 +1113,11 @@
       <p class="fine">排盤是確定的計算；旺衰、用神、應期等判讀尚未加入。</p>
     </details>`;
   }
-  function najiaHTML(r, saveError) {
-    if (r.najia && Array.isArray(r.najia.lines)) return najiaChartHTML(r.najia, null);
+  function najiaHTML(r, saveError, ysMarks) {
+    if (r.najia && Array.isArray(r.najia.lines)) return najiaChartHTML(r.najia, null, null, ysMarks);
     if (r.najiaBackfill && r.najiaBackfill.najia) {
       const used = r.najiaBackfill.najia.pillars && r.najiaBackfill.najia.pillars.ziRule;
-      return najiaChartHTML(r.najiaBackfill.najia, r.najiaBackfill.at, ZI_LABEL[r.ziRule] && used === r.ziRule ? backfillZiNote(r) : '依目前曆法設定');
+      return najiaChartHTML(r.najiaBackfill.najia, r.najiaBackfill.at, ZI_LABEL[r.ziRule] && used === r.ziRule ? backfillZiNote(r) : '依目前曆法設定', ysMarks);
     }
     const head = '<section class="najia-empty" aria-labelledby="nj-h"><h3 id="nj-h">六爻排盤</h3>';
     const why = r.najiaError ? najiaErrText(r.najiaError) : '';
@@ -1121,6 +1131,159 @@
     return head + `<p class="fine">${why ? '起卦當下沒有排出盤：' + esc(why) + '。' : '這筆紀錄在加入六爻排盤之前建立，還沒有排盤。'}可以用當時的起卦時間補排，結果會標明是事後補排，原判讀不會被改寫。</p>
       <p class="fine">補排的子時設定：${esc(ZI_LABEL[backfillZi(r)])}（${esc(backfillZiNote(r))}）。</p>
       <div class="actions"><button type="button" id="nj-fill">補排盤</button></div><p class="fine" id="nj-msg" role="status"></p></section>`;
+  }
+
+  // ───── 2b 六爻「你和這件事」（取用神 yongshen-v1）─────
+  // 規則、選項與文案全取 GG.YONGSHEN；結果取紀錄上的快照（r.yongshen 起卦前選、r.yongshenBackfill 起卦後補標），
+  // 快照沒有結果但現在有排盤時當場 resolve。白話區（#zone-plain）不寫專有名詞；出處與狀態讀資料檔目前的值。
+  const ysReady = () => !!(GG.YONGSHEN && GG.YONGSHEN.text && GG.yongshen && GG.yongshen.normalize && store.addYongshenBackfill);
+  // 下拉選單的原始值 → 正規化的選擇；不指定或不完整回 null。
+  const ysChoiceOf = raw => {
+    if (!raw || !raw.who || raw.who === 'none' || !ysReady()) return null;
+    const c = { who: raw.who };
+    if (raw.topic) c.topic = raw.topic;
+    if (raw.detail) c.detail = raw.detail;
+    return GG.yongshen.normalize(c);
+  };
+  // 問事頁（px 'ys'）與補標（px 'ysb'）共用的三個下拉選單。
+  const ysFieldsHTML = (px, ask) => {
+    const YT = GG.YONGSHEN.text;
+    return `<fieldset class="method ys" id="${px}">${ask ? `<legend>${esc(YT.askTitle)}</legend><p class="fine">${esc(YT.askHint)}</p>` : ''}
+            <label class="field" id="${px}-who-f"><span>${esc(YT.q.who)}</span><select id="${px}-who"></select></label>
+            <label class="field" id="${px}-topic-f" hidden><span id="${px}-topic-l"></span><select id="${px}-topic"></select></label>
+            <label class="field" id="${px}-detail-f" hidden><span id="${px}-detail-l"></span><select id="${px}-detail"></select></label>
+            <p class="fine" id="${px}-sum" role="status"></p><p class="fine" id="${px}-note"></p></fieldset>`;
+  };
+  // 依前一題決定後兩題要不要出現與有哪些選項；回傳讀目前值的函式。incomplete：選到一半時的提示。
+  function ysBind(px, init, incomplete) {
+    const Y = GG.YONGSHEN, YT = Y.text;
+    const opts = (list, cur) => `<option value="">${esc(YT.pick)}</option>`
+      + list.map(o => `<option value="${esc(o.id)}" ${o.id === cur ? 'selected' : ''}>${esc(o.label)}</option>`).join('');
+    const s0 = init || {};
+    const who0 = Y.options.who.some(o => o.id === s0.who) ? s0.who : 'none';
+    by(px + '-who').innerHTML = Y.options.who.map(o => `<option value="${esc(o.id)}" ${o.id === who0 ? 'selected' : ''}>${esc(o.label)}</option>`).join('');
+    const level = (key, list, cur, label) => {
+      const f = by(px + '-' + key + '-f'), sel = by(px + '-' + key);
+      const v = list && list.some(o => o.id === cur) ? cur : '';
+      f.hidden = !list;
+      by(px + '-' + key + '-l').textContent = list ? label : '';
+      sel.innerHTML = list ? opts(list, v) : '';
+      sel.value = v;
+      return v;
+    };
+    const fill = s => {
+      const who = by(px + '-who').value;
+      const tl = who === 'self' || who === 'other' ? Y.options[who] : null;
+      const topic = level('topic', tl, s.topic, tl ? YT.q[who] : '');
+      const t = tl && tl.find(o => o.id === topic);
+      const dk = t && t.detail;
+      level('detail', dk ? Y.options.detail[dk] : null, s.detail, dk ? YT.q[dk] : '');
+      const c = ysChoiceOf(read());
+      const rule = c && GG.yongshen.ruleOf(GG.yongshen.ruleIdOf(c));
+      by(px + '-sum').textContent = who === 'none' ? '' : rule ? YT.confirm(rule.subject) : incomplete;
+      by(px + '-note').textContent = (who === 'other' ? YT.selfAskNote : '') + (who === 'self' && topic === 'health' ? YT.healthNote : '');
+    };
+    const read = () => ({ who: by(px + '-who').value, topic: by(px + '-topic').value, detail: by(px + '-detail').value });
+    fill(s0);
+    by(px).addEventListener('change', () => fill(read()));
+    return read;
+  }
+  const ysChartOf = r => (r.najia && Array.isArray(r.najia.lines) ? r.najia
+    : r.najiaBackfill && r.najiaBackfill.najia && Array.isArray(r.najiaBackfill.najia.lines) ? r.najiaBackfill.najia : null);
+  // 這筆紀錄的「你和這件事」狀態；模組沒載入回 null（整區不顯示）。
+  function ysStateOf(r) {
+    if (!ysReady()) return null;
+    const ent = r.yongshen || r.yongshenBackfill || null;
+    const nj = ysChartOf(r);
+    let res = ent && ent.result && typeof ent.result === 'object' ? ent.result : null;
+    if (ent && !res && nj) res = GG.yongshen.resolve(nj, ent.choice);
+    return { ent, res, nj, added: !r.yongshen && !!r.yongshenBackfill };
+  }
+  // 白話區「你和這件事」。沒有排盤只給提示；沒選過給補標入口（沒存下來的紀錄不給）。
+  function ysKeyHTML(ys, saveError) {
+    if (!ys) return '';
+    const YT = GG.YONGSHEN.text;
+    const head = `<section class="anchor ys-key" id="ys-key" aria-labelledby="ys-key-h"><h3 id="ys-key-h">${esc(YT.blockTitle)}${ys.added ? `<span class="tag" id="ys-added">${esc(YT.addedTag)}</span>` : ''}</h3>`;
+    if (!ys.res && !ys.nj) return head + `<p class="fine">${esc(YT.noChart)}</p></section>`;
+    if (!ys.ent) {
+      if (saveError) return '';
+      return head + `<p class="fine">${esc(YT.addHint)}</p><div class="actions"><button type="button" id="ys-add">${esc(YT.addEntry)}</button></div>
+        <div class="ys-form" id="ysb-box" hidden>${ysFieldsHTML('ysb', false)}
+          <div class="actions"><button type="button" id="ysb-save">${esc(YT.addSave)}</button></div><p class="fine warn-text" id="ysb-msg" role="status"></p></div></section>`;
+    }
+    const res = ys.res, rule = GG.yongshen.ruleOf(res.ruleId);
+    const subject = rule && rule.subject ? rule.subject : YT.subjectFallback;
+    const lineAt = pos => (ys.nj && ys.nj.lines[pos - 1]) || null;
+    const desc = (pos, rel, g) => [POS_NAME[pos - 1], rel, g].filter(Boolean).join('・');
+    const lead = s => `<span class="ys-lead">${esc(s)}</span>`;
+    const shi = res.shi || {}, shiL = lineAt(shi.position);
+    const out = [`<p class="ys-you">${lead(YT.you)}${esc(desc(shi.position, shi.relative, shiL ? gz(shiL) : shi.element))}</p>`];
+    const cands = Array.isArray(res.candidates) ? res.candidates : [], picked = Array.isArray(res.picked) ? res.picked : [];
+    if (res.found === 'none' || !picked.length) out.push(`<p class="ys-it">${lead(YT.itLabel(subject))}${esc(YT.where.none)}</p>`);
+    picked.forEach(p => {
+      const c = cands.find(x => x.position === p) || {};
+      const at = c.where === 'changed' ? YT.where.changed + '：' + desc(p, c.relative, gz(c))
+        : c.where === 'hidden' ? YT.where.hidden(POS_NAME[p - 1]) + '：' + [c.relative, gz(c)].filter(Boolean).join('・')
+          : desc(p, c.relative, gz(c));
+      const rel = (Array.isArray(res.relations) ? res.relations : []).find(x => x.position === p && (!c.where || x.where === c.where));
+      const rt = rel && YT.relations[rel.type];
+      out.push(`<div class="ys-pair"><p class="ys-it">${lead(YT.itLabel(subject))}${esc(at)}</p>`
+        + (rt ? `<p class="ys-rel">${esc(rt)}${rel.type === 'yongShengShi' ? `<span class="ys-sheng">${esc(YT.shengNote)}</span>` : ''}</p>` : '') + '</div>');
+    });
+    (Array.isArray(res.secondary) ? res.secondary : []).forEach(s => {
+      const l = lineAt(s.position);
+      out.push(`<p class="ys-also">${lead(YT.alsoLabel)}${esc(s.role)}：${esc(desc(s.position, s.relative, l ? gz(l) : s.element))}</p>`);
+    });
+    if (res.pickedBy === 'all' && picked.length > 1) out.push(`<p class="fine ys-multi">${esc(YT.multiNote)}</p>`);
+    if (res.found === 'hidden') out.push(`<p class="fine ys-hidden">${esc(YT.hiddenNote)}</p>`);
+    if (res.choice && res.choice.topic === 'health') out.push(`<p class="fine ys-health">${esc(YT.healthNote)}</p>`);
+    out.push(`<p class="fine ys-half">${esc(YT.halfNote)}</p>`);
+    return head + out.join('') + '</section>';
+  }
+  // 原文區「這次怎麼決定看哪一爻」：規則白話、引文、對校與學理狀態、其他說法；用到不現或兩現時附通則。
+  function ysRuleItemHTML(rule) {
+    const YT = GG.YONGSHEN.text;
+    return `<div class="ys-rule-item"><p class="ys-plain">${esc(rule.plain)}</p>
+      ${(rule.quotes || []).map(x => `<blockquote class="quote"><p class="orig">${esc(x.text)}</p>
+        <p class="fine">出處：${esc([x.book, x.chapter, x.speaker].filter(Boolean).join('・'))}（${esc(sourceTitle(x.sourceId))}）</p></blockquote>`).join('')}
+      <p class="fine ys-status">${statusTag(rule.status)}<span class="tag ${rule.standing === 'consensus' ? '' : 'warn'} ys-standing">${esc(YT.standing[rule.standing] || rule.standing)}</span>${rule.standingNote ? ' ' + esc(rule.standingNote) : ''}</p>
+      ${(rule.others || []).length ? `<p class="fine ys-others-h">${esc(YT.othersTitle)}</p>
+        <ul class="ys-others">${rule.others.map(o => `<li>${esc(o.text)}（${esc(sourceTitle(o.sourceId))}）</li>`).join('')}</ul>` : ''}
+      ${rule.note ? `<p class="fine">${esc(rule.note)}</p>` : ''}</div>`;
+  }
+  function ysRuleHTML(ys) {
+    if (!ys || !ys.ent) return '';
+    const Y = GG.YONGSHEN, YT = Y.text, res = ys.res;
+    const id = res ? res.ruleId : GG.yongshen.ruleIdOf(ys.ent.choice);
+    const rule = GG.yongshen.ruleOf(id);
+    const t = res && res.target ? res.target : {};
+    const parts = [rule ? ysRuleItemHTML(rule)
+      : `<p class="fine ys-gone">${esc(YT.ruleGone)}</p><p class="fine">${esc([id, res && res.ruleSetVersion, t.kind, t.relative].filter(Boolean).join('・'))}</p>`];
+    if (res && res.found !== 'primary') parts.push(ysRuleItemHTML(Y.general.absent));
+    if (res && Array.isArray(res.candidates) && res.candidates.length > 1) parts.push(ysRuleItemHTML(Y.general.multi));
+    return `<section class="ys-rule" id="ys-rule" aria-labelledby="ys-rule-h"><h4 id="ys-rule-h">${esc(YT.ruleTitle)}</h4>${parts.join('')}</section>`;
+  }
+  const ysTechHTML = ys => (ys && ys.res ? `<p id="ys-tech">${esc(GG.YONGSHEN.text.techLabel)} ${esc(ys.res.ruleSetVersion)}・${esc(ys.res.ruleId)}・${esc(ys.res.pickedBy || ys.res.found)}</p>` : '');
+  const ysMarksOf = ys => (ys && ys.res && ys.res.found === 'primary' && Array.isArray(ys.res.picked) ? ys.res.picked : null);
+  // 補標：就地展開選單，存一次就重繪判讀頁。
+  function bindYsBackfill(r) {
+    if (!by('ys-add')) return;
+    const YT = GG.YONGSHEN.text;
+    let read = null;
+    by('ys-add').onclick = () => {
+      by('ysb-box').hidden = false;
+      by('ys-add').hidden = true;
+      if (!read) read = ysBind('ysb', {}, YT.addPick);
+      refocus(by('ysb-who'));
+    };
+    by('ysb-save').onclick = () => {
+      const c = ysChoiceOf(read ? read() : null);
+      if (!c) { by('ysb-msg').textContent = YT.addPick; return; }
+      const nj = ysChartOf(r);
+      const res = store.addYongshenBackfill(r.id, { at: new Date().toISOString(), choice: c, result: nj ? GG.yongshen.resolve(nj, c) : null });
+      if (res.ok) showReading(r.id);
+      else by('ysb-msg').textContent = YT.addErr[res.error] || '沒有存下來：' + storeErrText(res.error) + '。';
+    };
   }
 
   function showReading(id) {
@@ -1187,6 +1350,7 @@
     const changedValues = r.lines.map(v => (v === 6 ? 7 : v === 9 ? 8 : v));
     const yarrow = r.castTool === 'yarrow';
     const Zt = GG.ZONE_TEXT;
+    const ys = ysStateOf(r);
     render(`${backLink()}<p class="q-eyebrow">卜易 · 卦象</p>
       ${st.html}${saveErrorHTML(saveError)}
       <div class="buyi-q">你問：${esc(r.question)}</div>
@@ -1197,17 +1361,21 @@
           </dl>
           ${a.literal ? `<p class="lit anchor-lit" id="ly-key-lit"><span class="lit-label">${esc(Zt.keyLiteral)}</span>${esc(a.literal)}</p>` : ''}
         </section>
+        ${ysKeyHTML(ys, saveError)}
         ${GG.diagramUI.html(GG.share.diagramOf(r))}
+        ${ys && ys.res ? `<p class="fine" id="ys-ai-note">${esc(GG.YONGSHEN.text.aiNotYet)}</p>` : ''}
         <section class="ai" id="ai" aria-labelledby="ai-h"></section>`)}
       ${zoneOrig(`${riskHTML(r)}
         <p class="frame-note">${esc(GG.CONFIG.frameNote)}</p>
         <div class="anchor"><p class="lit-label">${esc(a.title)}</p><p class="orig">${esc(a.original)}</p></div>
         ${r.ruleTrace.readings.map(readingBlock).join('')}
-        <p class="fine">白話為練息場自譯草稿，僅供參考。</p>`,
+        <p class="fine">白話為練息場自譯草稿，僅供參考。</p>
+        ${ysRuleHTML(ys)}`,
       `${timesHTML(r)}
         <div class="pair">${fig(r.lines, '本卦・' + esc(P.name))}${C ? `<span class="arrow" aria-hidden="true">→</span>${fig(changedValues, '之卦・' + esc(C.name))}` : ''}</div>
         <p class="rule">${esc(meta.text)}${meta.status === 'verified' ? '' : `<span class="tag warn">規則${esc(STATUS[meta.status])}</span>`}</p>
-        ${najiaHTML(r, saveError)}
+        ${najiaHTML(r, saveError, ysMarksOf(ys))}
+        ${ysTechHTML(ys)}
         <p>本卦 ${esc(P.fullName)}（第 ${P.number} 卦）${C ? `・之卦 ${esc(C.fullName)}（第 ${C.number} 卦）` : ''}・動爻 ${r.movingLines.length ? esc(r.movingLines.join('、')) : '無'}</p>
         ${yarrow ? `<p>蓍草三變剩下的策數（由初爻起）：${esc(yarrowTrail(r.yarrow))}</p><p class="fine">${esc(GG.CAST_ODDS_NOTE)}</p>`
           : Array.isArray(r.coins) ? `<p>錢面（由初爻起）：${r.coins.map(c => c.map(x => (x === 3 ? '正' : '反')).join('')).join(' / ')}</p>` : ''}
@@ -1224,6 +1392,7 @@
       if (res.ok) showReading(r.id);
       else msg.textContent = '沒有存下來：' + storeErrText(res.error) + '。';
     };
+    bindYsBackfill(r);
     aiSection(r, by('ai'), { plain: GG.ZONE_TEXT.liuyaoAi });
     bindRecord(r);
   }

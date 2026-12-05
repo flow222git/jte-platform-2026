@@ -2077,4 +2077,222 @@ T.suite('page', async () => {
     T.deepEq(wl(m, '一二三，四五', 30, 0), ['一二三，', '四五'], '逗號不放行首');
     T.deepEq(wl(m, '一二三四五六七八九', 30, 2), ['一二三', '四五…']);
   });
+
+  // ───── 2b「你和這件事」（取用神）：問事頁三個選單、判讀頁兩區區塊、起卦後補標 ─────
+  // 線上擲古錢擲滿六爻，停在「看卦象」。
+  const castSix = async f => {
+    q(f, '#start').click();
+    for (let i = 0; i < 6; i++) {
+      await until(() => { const b = q(f, '#toss'); return b && !b.disabled && q(f, '.q-eyebrow').textContent.indexOf('（' + i + '/6）') >= 0; });
+      q(f, '#toss').click();
+    }
+    await until(() => q(f, '#toss') && /看卦象/.test(q(f, '#toss').textContent) && !q(f, '#toss').disabled);
+  };
+  const noRetryButton = (f, where) => {
+    const bs = [...f.contentWindow.document.querySelectorAll('button')];
+    T.ok(!bs.some(b => /再問一次|重新起卦/.test(b.textContent)), where + ' 不該有「再問一次」「重新起卦」按鈕');
+  };
+  // 從首頁點進紀錄判讀頁
+  const openRecord = (f, id) => { q(f, '#logo').click(); q(f, '#hist').click(); q(f, `.row[data-id="${id}"]`).click(); };
+  const YS_COIN = { 7: [3, 2, 2], 8: [3, 3, 2], 9: [3, 3, 3] };
+  const ysBase = () => ({ question: '測試：2b 你和這件事 ' + Date.now(), castAt: '2026-12-01T04:00:00Z', timezone: 'Asia/Taipei',
+    castMethod: 'crypto', coins: [9, 7, 7, 8, 8, 8].map(v => YS_COIN[v].slice()) });
+
+  await T.check('2b 問事頁：只勾六爻才有「你和這件事」三個選單（預設不指定、逐題出現、確認句與提醒）；選收入起卦存快照；判讀頁白話區與原文區的區塊', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, YT = GG.YONGSHEN.text;
+    const before = idsOf(GG);
+    try {
+      q(f, '#enter').click();
+      q(f, '#q').value = '測試：2b 收入 ' + Date.now();
+      check(f, ['liuyao']);
+      pick(f, 'opt-liuyao', 'coins');
+      pick(f, 'm', 'crypto');
+      T.ok(shown(f, '#ys') && q(f, '#ys legend').textContent === YT.askTitle, '只勾六爻要有選單區，標題取 askTitle');
+      T.ok(q(f, '[data-solo="liuyao"]').contains(q(f, '#ys')), '選單放在六爻的單卦選項裡');
+      T.eq(q(f, '#ys-who').value, 'none', '預設不指定');
+      T.ok(!shown(f, '#ys-topic') && !shown(f, '#ys-detail'), '不指定時後兩題收起');
+      T.eq(q(f, '#ys-sum').textContent, '', '不指定時沒有確認句');
+      T.ok(q(f, '#ys').textContent.indexOf('用神') < 0, '問事頁不出現「用神」');
+      pick(f, 'opt-liuyao', 'yarrow');
+      T.ok(shown(f, '#ys'), '蓍草也有選單');
+      pick(f, 'opt-liuyao', 'coins');
+      check(f, ['liuyao', 'meihua']);
+      T.ok(!shown(f, '#ys'), '勾兩種時沒有選單');
+      check(f, ['liuyao']);
+      setVal(f, '#ys-who', 'self');
+      T.ok(shown(f, '#ys-topic') && !shown(f, '#ys-detail'), '選「我自己的事」後出現第二題');
+      T.eq(q(f, '#ys-sum').textContent, YT.incomplete, '還沒選完要提示');
+      setVal(f, '#ys-topic', 'love');
+      T.ok(shown(f, '#ys-detail'), '感情要第三題');
+      T.eq([...q(f, '#ys-detail').options].filter(o => o.value).map(o => o.value).join(','), 'm,f,x', '感情第三題三選一');
+      setVal(f, '#ys-topic', 'health');
+      T.ok(!shown(f, '#ys-detail'), '健康沒有第三題');
+      T.ok(q(f, '#ys').textContent.indexOf(YT.healthNote) >= 0, '健康要加不能取代醫療');
+      setVal(f, '#ys-who', 'other');
+      T.eq(q(f, '#ys-topic').value, '', '換第一題要清掉第二題');
+      T.ok(q(f, '#ys').textContent.indexOf(YT.selfAskNote) >= 0, '替某人問要加親占提醒');
+      setVal(f, '#ys-who', 'party');
+      T.ok(!shown(f, '#ys-topic') && !shown(f, '#ys-detail'), '外人、單位沒有第二題');
+      T.eq(q(f, '#ys-sum').textContent, YT.confirm(GG.yongshen.ruleOf('YS-PARTY').subject), '外人、單位的確認句');
+      setVal(f, '#ys-who', 'self');
+      setVal(f, '#ys-topic', 'money');
+      const rule = GG.yongshen.ruleOf('YS-MONEY');
+      T.eq(q(f, '#ys-sum').textContent, YT.confirm(rule.subject), '收入的確認句');
+      noHScroll(f, '問事頁（你和這件事）');
+      q(f, '#next').click();
+      if (q(f, '#force')) q(f, '#force').click();
+      await castSix(f);
+      const made = newIds(GG, before);
+      T.eq(made.length, 1, '起卦存一筆');
+      const r = GG.store.create().get(made[0]);
+      T.deepEq(r.yongshen && r.yongshen.choice, { who: 'self', topic: 'money' }, '紀錄存選擇');
+      T.eq(r.yongshen.result && r.yongshen.result.ruleId, 'YS-MONEY', '紀錄存取用神快照');
+      const res = r.yongshen.result;
+      q(f, '#toss').click();
+      const zp = q(f, '#zone-plain'), zo = q(f, '#zone-orig'), key = q(f, '#ys-key');
+      T.ok(key && zp.contains(key), '「你和這件事」在白話區');
+      T.ok(q(f, '.ly-key').compareDocumentPosition(key) & 4, '在卦名重點之後');
+      T.ok(key.compareDocumentPosition(q(f, '#diagram')) & 4, '在圖說之前');
+      T.eq(key.querySelector('h3').textContent.indexOf(YT.blockTitle), 0, '標題取 blockTitle');
+      ['.ys-you', '.ys-it', '.ys-rel', '.ys-half'].forEach(s => T.ok(key.querySelector(s), '缺 ' + s));
+      T.eq(key.querySelectorAll('.ys-it').length, res.found === 'none' ? 1 : res.picked.length, '每個取出的爻一行');
+      T.ok(key.querySelector('.ys-it').textContent.indexOf(rule.subject) >= 0, '稱呼用 subject');
+      if (res.relations.length) T.ok(key.querySelector('.ys-rel').textContent.indexOf(YT.relations[res.relations[0].type]) === 0, '關係句取 relations 文案');
+      T.eq(key.querySelectorAll('.ys-also').length, res.secondary.length, '一起標的爻各一行');
+      T.eq(key.querySelector('.ys-half').textContent, YT.halfNote, '固定的只看生剋句');
+      T.ok(zp.textContent.indexOf('用神') < 0 && zp.textContent.indexOf('伏神') < 0, '白話區不出現「用神」「伏神」');
+      T.ok(!q(f, '#ys-add') && !q(f, '#ys-added'), '起卦前選的不顯示補標與補標標籤');
+      const note = q(f, '#ys-ai-note');
+      T.ok(note && note.textContent === YT.aiNotYet && (note.compareDocumentPosition(q(f, '#ai')) & 4), 'AI 區上方說明 AI 還沒參考');
+      const rb = q(f, '#ys-rule');
+      T.ok(rb && zo.contains(rb), '規則區在原文區');
+      T.ok(rb.textContent.indexOf(YT.ruleTitle) >= 0 && rb.textContent.indexOf(rule.plain) >= 0, '規則區有標題與白話規則');
+      T.eq(rb.querySelector('.ys-standing') && rb.querySelector('.ys-standing').textContent, YT.standing[rule.standing], '學理狀態標籤');
+      T.ok(rb.textContent.indexOf('待查證') >= 0, '對校狀態標籤');
+      T.ok(rb.textContent.indexOf(rule.quotes[0].text) >= 0, '列出引文原文');
+      if (rule.others.length) T.ok(rb.textContent.indexOf(YT.othersTitle) >= 0 && rb.textContent.indexOf(rule.others[0].text) >= 0, '其他說法');
+      const tech = q(f, '#zone-tech');
+      T.ok(tech.contains(q(f, '#ys-tech')) && ['yongshen-v1', 'YS-MONEY', res.pickedBy].every(s => q(f, '#ys-tech').textContent.indexOf(s) >= 0), '技術細節列規則集、規則 id、取法');
+      const prim = res.found === 'primary' ? res.picked.length : 0;
+      T.eq(W.document.querySelectorAll('#najia tr.ys-row').length, prim, '納甲表標出取出的那幾列');
+      noRetryButton(f, '判讀頁');
+      diagram(f, GG, r, '.ly-key', '判讀頁（你和這件事）');
+      noHScroll(f, '判讀頁（你和這件事）');
+      tech.open = true;
+      noHScroll(f, '判讀頁（你和這件事，展開技術細節）');
+    } finally { cleanup(GG, before); f.remove(); }
+  });
+
+  await T.check('2b 問事頁：返回修改帶回三個選單；少第三題照常起卦但不標；判讀頁補標一次（起卦後才標），再補回 exists', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, YT = GG.YONGSHEN.text;
+    const before = idsOf(GG);
+    try {
+      q(f, '#enter').click();
+      q(f, '#q').value = '測試：2b 返回修改 ' + Date.now();
+      check(f, ['liuyao']);
+      pick(f, 'opt-liuyao', 'coins');
+      pick(f, 'm', 'crypto');
+      setVal(f, '#ys-who', 'other');
+      setVal(f, '#ys-topic', 'spouse');
+      setVal(f, '#ys-detail', 'f');
+      q(f, '#next').click();
+      if (q(f, '#force')) q(f, '#force').click();
+      T.ok(q(f, '#start'), '進靜心頁');
+      q(f, '#back').click();
+      T.eq(q(f, '#ys-who').value, 'other', '帶回第一題');
+      T.eq(q(f, '#ys-topic').value, 'spouse', '帶回第二題');
+      T.eq(q(f, '#ys-detail').value, 'f', '帶回第三題');
+      T.ok(shown(f, '#ys-topic') && shown(f, '#ys-detail'), '帶回後顯示後兩題');
+      setVal(f, '#ys-who', 'self');
+      setVal(f, '#ys-topic', 'love');
+      T.eq(q(f, '#ys-sum').textContent, YT.incomplete, '少第三題要提示');
+      q(f, '#next').click();
+      if (q(f, '#force')) q(f, '#force').click();
+      T.ok(q(f, '#start'), '少第三題不擋起卦');
+      await castSix(f);
+      const made = newIds(GG, before);
+      T.eq(made.length, 1, '起卦存一筆');
+      const st = GG.store.create();
+      T.ok(!('yongshen' in st.get(made[0])), '不完整的選擇不存');
+      q(f, '#toss').click();
+      const add = q(f, '#ys-add');
+      T.ok(add && q(f, '#ys-key').contains(add) && add.textContent === YT.addEntry, '沒選的紀錄有補標入口');
+      T.ok(!q(f, '#ys-ai-note') && !q(f, '#ys-rule'), '沒有結果時沒有 AI 說明與規則區');
+      T.ok(!shown(f, '#ysb-who'), '按下前不展開選單');
+      add.click();
+      T.ok(shown(f, '#ysb-who') && shown(f, '#ysb-save'), '按下後就地展開');
+      q(f, '#ysb-save').click();
+      T.ok(q(f, '#ysb-msg').textContent.length > 0, '沒選就存要說明');
+      T.ok(!st.get(made[0]).yongshenBackfill, '沒選不存');
+      setVal(f, '#ysb-who', 'party');
+      T.eq(q(f, '#ysb-sum').textContent, YT.confirm(GG.yongshen.ruleOf('YS-PARTY').subject), '補標也有確認句');
+      q(f, '#ysb-save').click();
+      const r = st.get(made[0]);
+      T.ok(r.yongshenBackfill && r.yongshenBackfill.choice.who === 'party' && r.yongshenBackfill.result.ruleId === 'YS-PARTY', '補標存選擇與快照');
+      T.ok(q(f, '#ys-added') && q(f, '#ys-added').textContent === YT.addedTag, '補標的標「起卦後才標」');
+      T.ok(!q(f, '#ys-add'), '補標後不再有入口');
+      T.ok(q(f, '#ys-key .ys-it') && q(f, '#ys-rule'), '補標後顯示結果與規則');
+      T.eq(st.addYongshenBackfill(r.id, { choice: { who: 'party' }, result: null }).error, 'exists', '再補回 exists');
+      noRetryButton(f, '補標後判讀頁');
+      noHScroll(f, '補標後判讀頁');
+    } finally { cleanup(GG, before); f.remove(); }
+  });
+
+  await T.check('2b 判讀頁：手寫結果驗兩現分不出來、伏神、規則已改版；沒有排盤只顯示提示、不給補標', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, Y = GG.YONGSHEN, YT = Y.text;
+    const st = GG.store.create(), made = [];
+    const POS = ['初爻', '二爻', '三爻', '四爻', '五爻', '上爻'];
+    try {
+      const mk = () => { const r = GG.reading.create(ysBase()); T.ok(st.add(r).ok, '測試紀錄沒有存入'); made.push(r.id); return r; };
+      // 兩現分不出來：取兩個非世爻的本卦爻
+      const r1 = mk();
+      const ls = r1.najia.lines.filter(l => !l.shi).slice(0, 2);
+      const shiL = r1.najia.lines.find(l => l.shi);
+      const cand = l => ({ where: 'primary', position: l.position, relative: l.relative, stem: l.stem, branch: l.branch, element: l.element, moving: false, shi: false, ying: !!l.ying });
+      const multi = { ruleSetVersion: 'yongshen-v1', choice: { who: 'other', topic: 'elder' }, ruleId: 'YS-KIN-ELDER',
+        target: { kind: 'relative', relative: '父母' }, found: 'primary', candidates: ls.map(cand), picked: ls.map(l => l.position), pickedBy: 'all',
+        secondary: [], shi: { position: shiL.position, relative: shiL.relative, element: shiL.element },
+        relations: ls.map(l => ({ where: 'primary', position: l.position, type: 'biHe' })), ruleTrace: [] };
+      T.ok(st.addYongshenBackfill(r1.id, { choice: { who: 'other', topic: 'elder' }, result: multi }).ok, '寫入兩現');
+      openRecord(f, r1.id);
+      T.eq(W.document.querySelectorAll('#ys-key .ys-it').length, 2, '兩現兩行');
+      T.eq(W.document.querySelectorAll('#ys-key .ys-rel').length, 2, '兩行各一句關係');
+      T.ok(q(f, '#ys-key .ys-multi') && q(f, '#ys-key .ys-multi').textContent === YT.multiNote, '兩現分不出來要說明');
+      T.ok(!q(f, '#ys-key .ys-hidden'), '不是伏神');
+      T.ok(q(f, '#ys-rule').textContent.indexOf(Y.general.multi.plain) >= 0, '規則區列兩現通則');
+      T.eq(W.document.querySelectorAll('#najia tr.ys-row').length, 2, '納甲表兩列');
+      T.ok(q(f, '#zone-plain').textContent.indexOf('用神') < 0, '白話區不出現「用神」');
+      // 伏神：只標位置
+      const r2 = mk();
+      const hid = { ruleSetVersion: 'yongshen-v1', choice: { who: 'self', topic: 'money' }, ruleId: 'YS-MONEY',
+        target: { kind: 'relative', relative: '妻財' }, found: 'hidden',
+        candidates: [{ where: 'hidden', position: 2, relative: '妻財', stem: '甲', branch: '寅', element: '木', moving: false, shi: false, ying: false }],
+        picked: [2], pickedBy: 'only', secondary: [], shi: multi.shi, relations: [{ where: 'hidden', position: 2, type: 'biHe' }], ruleTrace: [] };
+      T.ok(st.addYongshenBackfill(r2.id, { choice: { who: 'self', topic: 'money' }, result: hid }).ok, '寫入伏神');
+      openRecord(f, r2.id);
+      T.ok(q(f, '#ys-key .ys-hidden') && q(f, '#ys-key .ys-hidden').textContent === YT.hiddenNote, '伏神只標不判');
+      T.ok(q(f, '#ys-key .ys-it').textContent.indexOf(YT.where.hidden(POS[1])) >= 0, '寫出藏在哪一爻底下');
+      T.ok(q(f, '#ys-rule').textContent.indexOf(Y.general.absent.plain) >= 0, '規則區列不現通則');
+      T.eq(W.document.querySelectorAll('#najia tr.ys-row').length, 0, '伏神不在表上標列');
+      T.ok(q(f, '#zone-plain').textContent.indexOf('用神') < 0 && q(f, '#zone-plain').textContent.indexOf('伏神') < 0, '白話區不出現專有名詞');
+      // 規則已改版：照快照顯示並註明
+      const r3 = mk();
+      const gone = Object.assign({}, multi, { ruleId: 'YS-OLD-GONE', found: 'primary', candidates: [cand(ls[0])], picked: [ls[0].position], pickedBy: 'only',
+        relations: [{ where: 'primary', position: ls[0].position, type: 'yongShengShi' }] });
+      T.ok(st.addYongshenBackfill(r3.id, { choice: { who: 'other', topic: 'elder' }, result: gone }).ok, '寫入舊規則');
+      openRecord(f, r3.id);
+      T.ok(q(f, '#ys-rule').textContent.indexOf(YT.ruleGone) >= 0 && q(f, '#ys-rule').textContent.indexOf('YS-OLD-GONE') >= 0, '規則已改版要註明');
+      T.ok(q(f, '#ys-key .ys-rel').textContent.indexOf(YT.shengNote) >= 0, '用生世加出處句');
+      // 沒有排盤：只顯示提示
+      const r4 = GG.reading.create(Object.assign(ysBase(), { castAt: '1850-01-01T04:00:00Z' }));
+      T.ok(st.add(r4).ok, '測試紀錄沒有存入'); made.push(r4.id);
+      openRecord(f, r4.id);
+      T.ok(q(f, '#ys-key') && q(f, '#ys-key').textContent.indexOf(YT.noChart) >= 0, '沒有排盤只顯示提示');
+      T.ok(!q(f, '#ys-add'), '沒有排盤不給補標');
+      noHScroll(f, '判讀頁（手寫結果）');
+    } finally { made.forEach(id => st.remove(id)); f.remove(); }
+  });
 });
