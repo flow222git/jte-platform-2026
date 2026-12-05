@@ -200,7 +200,7 @@ T.suite('share', async () => {
       const img = p => (p === 'upper' ? P.upperImage : P.lowerImage);
       T.deepEq(g.legend.map(x => x.n), [1, 2, 3, 4]);
       T.eq(g.legend[0].head, '體卦 ' + c.ti + '（' + img(c.tiPosition) + '，屬' + c.tiElement + '）');
-      T.eq(g.legend[0].text, '代表問事的人');
+      T.eq(g.legend[0].text, '代表你自己');
       T.eq(g.legend[1].head, '用卦 ' + c.yong + '（' + img(c.yongPosition) + '，屬' + c.yongElement + '）');
       T.eq(g.legend[1].text, '代表所問的事');
       T.eq(g.legend[2].head, '動爻 ' + D.posName[c.moving - 1]); T.eq(g.legend[2].text, '變化發生的地方');
@@ -243,7 +243,7 @@ T.suite('share', async () => {
     ]);
     T.deepEq(g.hexMarks, [{ n: 4, hex: 1 }]);
     T.deepEq(g.legend, [
-      { n: 1, head: '世爻 ' + D.posName[shi.position - 1] + '（' + shi.relative + '）', text: '代表問事的人' },
+      { n: 1, head: '世爻 ' + D.posName[shi.position - 1] + '（' + shi.relative + '）', text: '代表你自己' },
       { n: 2, head: '應爻 ' + D.posName[ying.position - 1] + '（' + ying.relative + '）', text: '代表對方，或所問的事' },
       { n: 3, head: '動爻 初爻、五爻', text: '變化發生的地方' },
       { n: 4, head: '之卦 ' + C.fullName, text: S.toward }

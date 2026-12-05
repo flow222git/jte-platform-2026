@@ -432,12 +432,12 @@
   GG.DIAGRAM_TEXT = {
     posName: ['初爻', '二爻', '三爻', '四爻', '五爻', '上爻'],
     ti: '體卦', yong: '用卦', moving: '動爻', changed: '變卦',
-    tiText: '代表問事的人', yongText: '代表所問的事', movingText: '變化發生的地方',
+    tiText: '代表你自己', yongText: '代表所問的事', movingText: '變化發生的地方',
     // 梅花圖例標題：體卦 震（雷，屬木）
     trigramHead: (role, name, image, element) => role + ' ' + name + '（' + image + '，屬' + element + '）',
     arrow: { sheng: '生', ke: '克', biHe: '比和' },
     shi: '世爻', ying: '應爻', zhi: '之卦',
-    shiText: '代表問事的人', yingText: '代表對方，或所問的事',
+    shiText: '代表你自己', yingText: '代表對方，或所問的事',
     // 六爻圖例標題：世爻 三爻（兄弟）；動爻 初爻、五爻
     lineHead: (role, pos, relative) => role + ' ' + pos + '（' + relative + '）',
     movingHead: (role, poss) => role + ' ' + poss.join('、'),
@@ -478,7 +478,10 @@
     ask: {
       eyebrow: '問事',
       title: '想問什麼事？',
-      hint: '一次問一件事，寫具體一點，之後比較好對照。',
+      // 問法提示（2026-12-05）：一件事、加期限；二選一拆開問。例句不用「該不該」。
+      hint: '一次問一件事，最好加上期限（例如「年底前」），之後比較好對照。',
+      split: '「要不要」或「A 還是 B」的問題，請拆成一次問一個選項，例如「年底前接下這個合作，會順利嗎？」',
+      placeholder: '例如：年底前接下這個合作，會順利嗎？',
       pickLegend: '用哪些方法看（可選一種或幾種）',
       modeNone: '勾一種方法就起卦；勾幾種，就用不同角度各看一次。',
       modeOne: '只選一種：下一步靜心，然後起卦。',
