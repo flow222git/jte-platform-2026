@@ -1197,7 +1197,21 @@
     const nj = ysChartOf(r);
     let res = ent && ent.result && typeof ent.result === 'object' ? ent.result : null;
     if (ent && !res && nj) res = GG.yongshen.resolve(nj, ent.choice);
+    // 快照可能被改過或來自舊版：清單只留物件，免得一個空項目拖垮整區
+    const objs = a => (Array.isArray(a) ? a.filter(x => !!x && typeof x === 'object') : []);
+    if (res) res = Object.assign({}, res, { candidates: objs(res.candidates), relations: objs(res.relations), secondary: objs(res.secondary) });
     return { ent, res, nj, added: !r.yongshen && !!r.yongshenBackfill };
+  }
+  // 2b 整區的輸出一次算好；資料或排盤壞掉丟錯時整區不顯示（也不給補標），判讀頁其他部分照常。
+  const YS_NONE = { key: '', rule: '', tech: '', marks: null, ai: false };
+  function ysViewOf(r, saveError) {
+    try {
+      const ys = ysStateOf(r);
+      return { key: ysKeyHTML(ys, saveError), rule: ysRuleHTML(ys), tech: ysTechHTML(ys), marks: ysMarksOf(ys), ai: !!(ys && ys.res) };
+    } catch (e) {
+      console.error(e);
+      return YS_NONE;
+    }
   }
   // 白話區「你和這件事」。沒有排盤只給提示；沒選過給補標入口（沒存下來的紀錄不給）。
   function ysKeyHTML(ys, saveError) {
@@ -1211,6 +1225,8 @@
         <div class="ys-form" id="ysb-box" hidden>${ysFieldsHTML('ysb', false)}
           <div class="actions"><button type="button" id="ysb-save">${esc(YT.addSave)}</button></div><p class="fine warn-text" id="ysb-msg" role="status"></p></div></section>`;
     }
+    // 有選擇、有排盤卻算不出來（選擇被改壞、規則已拿掉、排盤沒有世爻）：只說明，不給半套
+    if (!ys.res) return head + `<p class="fine">${esc(YT.cantMark)}</p></section>`;
     const res = ys.res, rule = GG.yongshen.ruleOf(res.ruleId);
     const subject = rule && rule.subject ? rule.subject : YT.subjectFallback;
     const lineAt = pos => (ys.nj && ys.nj.lines[pos - 1]) || null;
@@ -1222,6 +1238,7 @@
     if (res.found === 'none' || !picked.length) out.push(`<p class="ys-it">${lead(YT.itLabel(subject))}${esc(YT.where.none)}</p>`);
     picked.forEach(p => {
       const c = cands.find(x => x.position === p) || {};
+      if (c.where === 'hidden' && !POS_NAME[p - 1]) return;
       const at = c.where === 'changed' ? YT.where.changed + '：' + desc(p, c.relative, gz(c))
         : c.where === 'hidden' ? YT.where.hidden(POS_NAME[p - 1]) + '：' + [c.relative, gz(c)].filter(Boolean).join('・')
           : desc(p, c.relative, gz(c));
@@ -1255,6 +1272,7 @@
     if (!ys || !ys.ent) return '';
     const Y = GG.YONGSHEN, YT = Y.text, res = ys.res;
     const id = res ? res.ruleId : GG.yongshen.ruleIdOf(ys.ent.choice);
+    if (!id) return '';
     const rule = GG.yongshen.ruleOf(id);
     const t = res && res.target ? res.target : {};
     const parts = [rule ? ysRuleItemHTML(rule)
@@ -1280,7 +1298,13 @@
       const c = ysChoiceOf(read ? read() : null);
       if (!c) { by('ysb-msg').textContent = YT.addPick; return; }
       const nj = ysChartOf(r);
-      const res = store.addYongshenBackfill(r.id, { at: new Date().toISOString(), choice: c, result: nj ? GG.yongshen.resolve(nj, c) : null });
+      let result = null;
+      if (nj) {
+        try { result = GG.yongshen.resolve(nj, c); } catch (e) { console.error(e); }
+        // 有排盤卻算不出來就不存，免得留下一筆永遠標不出來的補標
+        if (!result) { by('ysb-msg').textContent = YT.addErr.unresolved; return; }
+      }
+      const res = store.addYongshenBackfill(r.id, { at: new Date().toISOString(), choice: c, result });
       if (res.ok) showReading(r.id);
       else by('ysb-msg').textContent = YT.addErr[res.error] || '沒有存下來：' + storeErrText(res.error) + '。';
     };
@@ -1350,7 +1374,7 @@
     const changedValues = r.lines.map(v => (v === 6 ? 7 : v === 9 ? 8 : v));
     const yarrow = r.castTool === 'yarrow';
     const Zt = GG.ZONE_TEXT;
-    const ys = ysStateOf(r);
+    const ys = ysViewOf(r, saveError);
     render(`${backLink()}<p class="q-eyebrow">卜易 · 卦象</p>
       ${st.html}${saveErrorHTML(saveError)}
       <div class="buyi-q">你問：${esc(r.question)}</div>
@@ -1361,21 +1385,21 @@
           </dl>
           ${a.literal ? `<p class="lit anchor-lit" id="ly-key-lit"><span class="lit-label">${esc(Zt.keyLiteral)}</span>${esc(a.literal)}</p>` : ''}
         </section>
-        ${ysKeyHTML(ys, saveError)}
+        ${ys.key}
         ${GG.diagramUI.html(GG.share.diagramOf(r))}
-        ${ys && ys.res ? `<p class="fine" id="ys-ai-note">${esc(GG.YONGSHEN.text.aiNotYet)}</p>` : ''}
+        ${ys.ai ? `<p class="fine" id="ys-ai-note">${esc(GG.YONGSHEN.text.aiNotYet)}</p>` : ''}
         <section class="ai" id="ai" aria-labelledby="ai-h"></section>`)}
       ${zoneOrig(`${riskHTML(r)}
         <p class="frame-note">${esc(GG.CONFIG.frameNote)}</p>
         <div class="anchor"><p class="lit-label">${esc(a.title)}</p><p class="orig">${esc(a.original)}</p></div>
         ${r.ruleTrace.readings.map(readingBlock).join('')}
         <p class="fine">白話為練息場自譯草稿，僅供參考。</p>
-        ${ysRuleHTML(ys)}`,
+        ${ys.rule}`,
       `${timesHTML(r)}
         <div class="pair">${fig(r.lines, '本卦・' + esc(P.name))}${C ? `<span class="arrow" aria-hidden="true">→</span>${fig(changedValues, '之卦・' + esc(C.name))}` : ''}</div>
         <p class="rule">${esc(meta.text)}${meta.status === 'verified' ? '' : `<span class="tag warn">規則${esc(STATUS[meta.status])}</span>`}</p>
-        ${najiaHTML(r, saveError, ysMarksOf(ys))}
-        ${ysTechHTML(ys)}
+        ${najiaHTML(r, saveError, ys.marks)}
+        ${ys.tech}
         <p>本卦 ${esc(P.fullName)}（第 ${P.number} 卦）${C ? `・之卦 ${esc(C.fullName)}（第 ${C.number} 卦）` : ''}・動爻 ${r.movingLines.length ? esc(r.movingLines.join('、')) : '無'}</p>
         ${yarrow ? `<p>蓍草三變剩下的策數（由初爻起）：${esc(yarrowTrail(r.yarrow))}</p><p class="fine">${esc(GG.CAST_ODDS_NOTE)}</p>`
           : Array.isArray(r.coins) ? `<p>錢面（由初爻起）：${r.coins.map(c => c.map(x => (x === 3 ? '正' : '反')).join('')).join(' / ')}</p>` : ''}

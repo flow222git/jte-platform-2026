@@ -2295,4 +2295,69 @@ T.suite('page', async () => {
       noHScroll(f, '判讀頁（手寫結果）');
     } finally { made.forEach(id => st.remove(id)); f.remove(); }
   });
+
+  await T.check('2b 判讀頁：快照沒存結果但有排盤就當場算；選擇被改壞、快照有空項目都不拖垮判讀頁', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, Y = GG.YONGSHEN, YT = Y.text;
+    const st = GG.store.create(), made = [];
+    const BAD = '這筆紀錄的格式無法辨識';
+    const mk = ys => { const r = GG.reading.create(ysBase()); Object.assign(r, ys(r)); T.ok(st.add(r).ok, '測試紀錄沒有存入'); made.push(r.id); return r; };
+    const pageOk = (label) => {
+      T.ok(q(f, '#zone-plain'), label + '：判讀頁照常顯示');
+      T.ok(W.document.body.textContent.indexOf(BAD) < 0, label + '：不該出現「格式無法辨識」');
+      T.ok(W.document.body.textContent.indexOf('undefined') < 0, label + '：不該出現 undefined');
+      T.ok(q(f, '#zone-plain').textContent.indexOf('用神') < 0 && q(f, '#zone-plain').textContent.indexOf('伏神') < 0, label + '：白話區不出現專有名詞');
+    };
+    try {
+      // (a) 補標存了選擇、result 是 null，但紀錄有排盤：當場算出來
+      const ra = mk(() => ({ yongshenBackfill: { at: '2026-12-01T05:00:00Z', choice: { who: 'party' }, result: null } }));
+      openRecord(f, ra.id);
+      pageOk('result null');
+      T.ok(q(f, '#ys-key .ys-it'), '有排盤就當場標出來');
+      T.ok(q(f, '#ys-added'), '補標的仍標「起卦後才標」');
+      // (b) 選擇被改壞、result null、有排盤：resolve 回 null，只給一句說明
+      const rb = mk(() => ({ yongshen: { choice: { who: 'other', topic: 'nonexistent' }, result: null } }));
+      openRecord(f, rb.id);
+      pageOk('選擇被改壞');
+      T.ok(q(f, '#ys-key') && q(f, '#ys-key').textContent.indexOf(YT.cantMark) >= 0, '標不出來要說明');
+      T.ok(!q(f, '#ys-key .ys-it') && !q(f, '#ys-add'), '不給半套結果、不給補標');
+      T.ok(!q(f, '#ys-rule') && !q(f, '#ys-tech') && !q(f, '#ys-ai-note'), '沒有規則區、技術行、AI 說明');
+      T.eq(W.document.querySelectorAll('#najia tr.ys-row').length, 0, '納甲表不標列');
+      // (c) 快照的 candidates／relations／secondary 有空項目：照樣顯示能顯示的
+      const rc = mk(r => {
+        const l = r.najia.lines.find(x => !x.shi), s = r.najia.lines.find(x => x.shi);
+        return { yongshen: { choice: { who: 'self', topic: 'money' }, result: { ruleSetVersion: 'yongshen-v1', choice: { who: 'self', topic: 'money' }, ruleId: 'YS-MONEY',
+          target: { kind: 'relative', relative: '妻財' }, found: 'primary',
+          candidates: [null, { where: 'primary', position: l.position, relative: l.relative, stem: l.stem, branch: l.branch, element: l.element }, 'x'],
+          picked: [l.position], pickedBy: 'only', secondary: [null, 3], shi: { position: s.position, relative: s.relative, element: s.element },
+          relations: [null, { where: 'primary', position: l.position, type: 'biHe' }], ruleTrace: [] } } };
+      });
+      openRecord(f, rc.id);
+      pageOk('快照有空項目');
+      T.eq(W.document.querySelectorAll('#ys-key .ys-it').length, 1, '能顯示的那一爻照樣顯示');
+      T.ok(q(f, '#ys-key .ys-rel'), '關係句照樣顯示');
+      T.eq(W.document.querySelectorAll('#ys-key .ys-also').length, 0, '空的一起標項目略過');
+      // 藏在不存在的爻位底下：不寫那句
+      const rd = mk(r => {
+        const s = r.najia.lines.find(x => x.shi);
+        return { yongshen: { choice: { who: 'self', topic: 'money' }, result: { ruleSetVersion: 'yongshen-v1', choice: { who: 'self', topic: 'money' }, ruleId: 'YS-MONEY',
+          target: { kind: 'relative', relative: '妻財' }, found: 'hidden',
+          candidates: [{ where: 'hidden', position: 9, relative: '妻財', stem: '甲', branch: '寅', element: '木' }],
+          picked: [9], pickedBy: 'only', secondary: [], shi: { position: s.position, relative: s.relative, element: s.element },
+          relations: [{ where: 'hidden', position: 9, type: 'biHe' }], ruleTrace: [] } } };
+      });
+      openRecord(f, rd.id);
+      pageOk('爻位超出範圍');
+      // (d) 排盤壞掉讓取爻丟錯：判讀頁照常，2b 整區不顯示
+      const re = mk(r => {
+        const nj = JSON.parse(JSON.stringify(r.najia));
+        nj.lines.forEach(x => { x.element = '鐵' + x.position; });
+        T.ok((() => { try { GG.yongshen.resolve(nj, { who: 'self', topic: 'money' }); return false; } catch (e) { return true; } })(), '前提：這個排盤會讓取爻丟錯');
+        return { najia: nj, yongshen: { choice: { who: 'self', topic: 'money' }, result: null } };
+      });
+      openRecord(f, re.id);
+      T.ok(q(f, '#zone-plain') && W.document.body.textContent.indexOf(BAD) < 0, '排盤壞掉：判讀頁照常顯示');
+      T.ok(!q(f, '#ys-key') && !q(f, '#ys-rule') && !q(f, '#ys-tech'), '排盤壞掉：2b 整區不顯示');
+    } finally { made.forEach(id => st.remove(id)); f.remove(); }
+  });
 });
