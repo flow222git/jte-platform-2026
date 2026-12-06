@@ -263,6 +263,8 @@ T.suite('ai', async () => {
     if (typeof y.added !== 'boolean') return '取用神資料格式不對。';
     const e = ggYongshenExpect(y.ruleId, n);
     const bad = '取用神資料與排盤不一致。';
+    // 爻位重複只會出在竄改過的排盤(hidden 帶同六親同爻位兩筆);照收會在區塊裡重複列同一爻,一律擋下
+    if (new Set(e.picked).size !== e.picked.length) return bad;
     if (y.found !== e.found || y.pickedBy !== e.pickedBy) return bad;
     if (!Array.isArray(y.picked) || y.picked.length !== e.picked.length
       || !y.picked.every((v, i) => Number.isInteger(v) && v === e.picked[i])) {

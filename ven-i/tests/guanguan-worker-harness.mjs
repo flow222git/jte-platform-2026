@@ -74,7 +74,8 @@ const SYN_OUT_NEW = SYN_OUT_HEADS
   + '【一句定錨】是這次合參的綜合結論，一到兩句、不超過六十字，用日常口語、不用術語。【各體系觀點】依請求中的方法順序，每種方法各寫一段，段首寫方法名稱加全形冒號（例如「六爻：」「梅花易數：」「擲筊：」「求籤：」）；冒號後的第一句用日常口語直接說這個方法對這件事怎麼看，不超過三十字，不用術語，也不重複卦名、籤號；之後再用一到兩句補充依據與經文。段與段之間空一行。'
   + '【結論與建議】一段：第一句用日常口語收束這次合參，不超過三十字；再給一到兩個可逆、低風險、做得到的建議。';
 const PR_DIFF = [];
-const prApply = (t) => { PR_DIFF.forEach(([o, n]) => { t = t.split(o).join(n); }); return t; };
+const prHits = new Set();
+const prApply = (t) => { PR_DIFF.forEach(([o, n], i) => { if (t.includes(o)) { prHits.add(i); t = t.split(o).join(n); } }); return t; };
 const toPr = (ups) => ups.map((u) => {
   const body = JSON.parse(JSON.stringify(u.body));
   if (Array.isArray(body.system)) body.system = body.system.map((x) => Object.assign({}, x, { text: prApply(x.text) }));
@@ -1160,6 +1161,8 @@ let gdOk = 0;
   ok(prompts.GG_SUGGEST_SYSTEM.includes('不預測結果，不談吉凶，不回答問題本身'), '3d suggest (3a) rule unchanged');
   // 3d 改寫後的新行仍在新提示裡
   ok(SYS_3D_LINES.every((n) => prompts.GG_SYSTEM.includes(n) || prompts.GG_SYN_SYSTEM.includes(n)), '3d SYS_3D new lines present in new prompts');
+  // 與基準比對時用的 PR_DIFF 替換，每一條都在基準裡實際命中過（不是空轉）；PR_DIFF 為空時自然通過，留給下一個 PR 用
+  ok(prHits.size === PR_DIFF.length, 'PR_DIFF replacements all matched origin/main', [...prHits]);
   // 合參守則新增的一條：只在含擲筊或籤的合參，位置在守則清單內，緊接在「也都只是材料」那條之後
   const sn = prompts.GG_SYN_SYSTEM_NEW;
   ok(sn.includes(SYN_NEW_RULE_PREV + '\n- ' + SYN_NEW_RULE) && sn.indexOf(SYN_NEW_RULE) < sn.indexOf('\n\n輸出：') && sn.split(SYN_NEW_RULE).length === 2, 'synthesis-new rule for qian new fields in 守則 list');
@@ -1354,12 +1357,12 @@ const ysCover = { found: {}, pickedBy: {}, type: {} };
   const REPL = [
     ['有時另附納甲排盤（在 <chart> 標籤內）。', '有時另附納甲排盤（在 <chart> 標籤內），以及「這一卦看哪一爻」（在 <yongshen> 標籤內）。'],
     ['但不得根據納甲排盤自行推論旺衰、用神、生剋判斷、應期或吉凶；這些要等「已查證的規則」加入後才會提供，提到納甲排盤時要說明目前只列事實、尚未判讀。',
-      '但除了 <yongshen> 標出的那一爻與它列出的生剋之外，不得根據納甲排盤自行推論旺衰、用神、生剋判斷、應期或吉凶；提到納甲排盤的其他部分時，要說明目前只列事實、尚未判讀。'],
+      '但除了轉述 <yongshen> 標出的那一爻與它列出的生剋之外，不得根據納甲排盤自行推論旺衰、用神、生剋判斷、應期或吉凶（對標出的那一爻也一樣）；提到納甲排盤的其他部分時，要說明目前只列事實、尚未判讀。'],
     ['<chart> 內的納甲排盤、高風險議題', '<chart> 內的納甲排盤、<yongshen> 內的標示、高風險議題'],
   ];
   const RULES5 = [
-    '訊息附有 <yongshen> 時：那是觀觀的規則引擎依提問者自己選的問題類型標出來的，以它為準，不另取用神，也不改看別的爻。在【當下處境】用兩三句白話說明這一卦看的是哪一爻、它代表提問者問的什麼、它和代表提問者的世爻是什麼關係；全照 <yongshen> 寫的說。輸出裡不用「用神」這個詞，直接說它代表提問者問的什麼；六親名與五行生剋各提一次並用白話解釋就好。',
-    '<yongshen> 列出的生剋只是兩爻的五行關係。這一版沒有看旺衰、旬空、月建日辰與動變，所以不得單憑這層關係斷定吉凶、成敗或應期；只能說它是其中一條線索，並說明還有哪些沒看。<yongshen> 沒有列出生剋時（這一爻是伏神，或標出的就是世爻本身），不要自己補上。',
+    '訊息附有 <yongshen> 時：那是觀觀的規則引擎依提問者自己選的問題類型標出來的，以它為準，不另取用神，也不改看別的爻。在【當下處境】用兩三句白話說明這一卦看的是哪一爻、它代表提問者問的什麼，以及它和代表提問者的世爻是什麼關係（<yongshen> 有列出時才說）；全照 <yongshen> 寫的說。輸出裡不用「用神」這個詞，直接說它代表提問者問的什麼；六親名與五行生剋各提一次並用白話解釋就好。',
+    '<yongshen> 列出的生剋只是兩爻的五行關係。這一版沒有看旺衰、旬空、月建日辰與動變，所以不得單憑這層關係斷定吉凶、成敗或應期，也不要自己替這一爻看旺衰、旬空、月建日辰或動變；只能說它是其中一條線索，並說明還有哪些沒看。<yongshen> 沒有列出生剋時（這一爻是伏神，或標出的就是世爻本身），不要自己補上。',
     '<yongshen> 標出不只一爻時，照實說有幾爻、這一版不取捨，不要自己挑一爻當主；寫找不到這一類的爻時，照實說找不到，不要改看別的爻代替。',
     '<yongshen> 的學理狀態照實轉述：標「有爭議」要說這種取法古書說法不一、觀觀採其中一種；標「觀觀延伸」要說古書沒有直接寫這類問題、是觀觀依傳統類推的；標「各書一致」不必多說。不得替這種取法補上請求裡沒有的書名、作者或引文。',
     '<yongshen> 寫明類型是起卦後才補選的，就提一句。',
@@ -1379,6 +1382,14 @@ const ysCover = { found: {}, pickedBy: {}, type: {} };
   ok(sysYs.includes('；全照 <yongshen> 寫的說。輸出裡不用「用神」這個詞，直接說它代表提問者問的什麼；六親名與五行生剋各提一次並用白話解釋就好。')
     && sysYs.includes('（這一爻是伏神，或標出的就是世爻本身）'), 'yongshen: revised rule 1 / rule 2 wording present');
   ok(!sysYs.includes('術語（用神、六親名、五行生剋）各提一次') && !sysYs.includes('或看的就是世爻本身'), 'yongshen: old rule 1 / rule 2 wording gone');
+  // 獨立審查後（I-1、M-1）再換掉的三段舊字也不得留著；新字（替換二、第 1、2 條）已由 REPL／RULES5 驗在
+  for (const old of [
+    '但除了 <yongshen> 標出的那一爻與它列出的生剋之外，不得根據納甲排盤自行推論旺衰、用神、生剋判斷、應期或吉凶；',
+    '它代表提問者問的什麼、它和代表提問者的世爻是什麼關係；全照 <yongshen> 寫的說。',
+    '所以不得單憑這層關係斷定吉凶、成敗或應期；只能說它是其中一條線索',
+  ]) ok(!sysYs.includes(old), 'yongshen: superseded wording gone: ' + old.slice(0, 24));
+  for (const w of ['（對標出的那一爻也一樣）', '（<yongshen> 有列出時才說）', '也不要自己替這一爻看旺衰、旬空、月建日辰或動變；'])
+    ok(sysYs.split(w).length === 2, 'yongshen: review wording present once: ' + w);
 
   // 挑案例逐行對：每種情況都要從掃描裡找得到
   const pick = (name, pred) => { const c = cases.find(pred); ok(!!c, 'yongshen case found: ' + name); return c; };
@@ -1541,6 +1552,21 @@ const ysCover = { found: {}, pickedBy: {}, type: {} };
     ['yongshen null without najia', (p) => { delete p.najia; p.yongshen = null; }],
     ['najia invalid (spirit) with yongshen', (p) => { p.najia.lines[0].spirit = '麒麟'; }],
   ];
+  let dupP = null;
+  // M-2：hidden 帶同六親、同爻位兩筆（najia 驗證本身不擋），yongshen 照前端 resolve 組出 picked 重複 → 仍要 400
+  {
+    const h = cases.find((c) => c.res.found === 'hidden' && c.res.picked.length === 1 && !c.synthetic);
+    ok(!!h, 'yongshen duplicate-position tamper base found');
+    if (h) {
+      const p = plain(h.p), rel = h.res.candidates[0].relative, src = p.najia.hidden.find((x) => x.relative === rel);
+      p.najia.hidden.push(Object.assign({}, src));
+      p.najia.hidden.sort((a, b) => a.position - b.position);
+      const res = plain(GG.yongshen.resolve(p.najia, CHOICES.find((ch) => GG.yongshen.ruleIdOf(ch) === h.res.ruleId)));
+      p.yongshen = factsOf(res, false);
+      ok(res.picked.length === 2 && res.picked[0] === res.picked[1], 'yongshen duplicate-position tamper: frontend resolve really gives a repeated position', res.picked);
+      dupP = p;
+    }
+  }
   const tryBlocked = async (name, p, raw) => {
     ysTamperN++;
     const env = mkEnv(); upstream = []; nextReply = () => anth('ok');
@@ -1557,6 +1583,10 @@ const ysCover = { found: {}, pickedBy: {}, type: {} };
       await tryBlocked(name, p, rawMut ? rawMut(JSON.stringify(p)) : undefined);
     }
     for (const [name, mut] of topTamper) { const p = plain(cOnly.p); mut(p); await tryBlocked(name, p); }
+    if (dupP) { // 擋下的原因要是爻位重複這一條，不是 najia 其他欄位不合法
+      const r = await tryBlocked('hidden duplicated at same position (picked repeats)', plain(dupP));
+      ok(r.body.error === '取用神資料與排盤不一致。', 'yongshen duplicate-position tamper: mismatch error text', r);
+    }
     // 錯誤訊息逐字
     const msgOf = async (mut) => { const p = plain(cOnly.p); mut(p); upstream = []; return (await call(W_NEW, mkEnv(), p)).body.error; };
     ok(await msgOf((p) => { p.yongshen.extra = 1; }) === '取用神資料格式不對。', 'yongshen error text: format');
@@ -1569,7 +1599,7 @@ const ysCover = { found: {}, pickedBy: {}, type: {} };
     upstream = []; nextReply = () => anth('ok');
     ok((await call(W_NEW, mkEnv(), plain(cOnly.p))).status === 200 && (await call(W_NEW, mkEnv(), plain(cAll.p))).status === 200, 'yongshen tamper bases are valid');
   }
-  ok(ysBlocked === ysTamperN && ysTamperN === ysTamper.length + topTamper.length, 'yongshen tampers all blocked', [ysBlocked, ysTamperN]);
+  ok(ysBlocked === ysTamperN && ysTamperN === ysTamper.length + topTamper.length + (dupP ? 1 : 0), 'yongshen tampers all blocked', [ysBlocked, ysTamperN]);
 
   // ggReplaceOnce 防呆：原文找不到或出現不只一次就 throw
   const i = workerSrc.indexOf('function ggReplaceOnce('), j = workerSrc.indexOf('\n}\n', i);
