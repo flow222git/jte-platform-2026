@@ -43,6 +43,19 @@ T.suite('store', async () => {
     T.deepEq(st.addAiReading('zz', { text: '內容' }), { ok: false, error: 'not found' });
     T.eq('aiReadings' in JSON.parse(s.getItem('k'))[0], false);
   });
+  await T.check('2b-2 addAiReading：yongshen 為 true 才存下記號；false、字串、數字或沒帶都不存這個鍵', () => {
+    const { s, st } = mk(); st.add(rd('a', '2026-12-01T01:00:00.000Z'));
+    T.ok(st.addAiReading('a', { at: '2026-12-03T00:00:00.000Z', model: 'm', text: '有參考', yongshen: true }).ok);
+    [false, 'true', 1, null, undefined].forEach((v, i) => {
+      const e = { at: '2026-12-04T00:00:00.000Z', model: 'm', text: '沒參考' + i };
+      if (v !== undefined) e.yongshen = v;
+      T.ok(st.addAiReading('a', e).ok);
+    });
+    const items = JSON.parse(s.getItem('k'))[0].aiReadings;
+    T.deepEq(items[0], { at: '2026-12-03T00:00:00.000Z', model: 'm', text: '有參考', yongshen: true });
+    T.eq(items.length, 6);
+    items.slice(1).forEach((x, i) => T.deepEq(x, { at: '2026-12-04T00:00:00.000Z', model: 'm', text: '沒參考' + i }, '第 ' + i + ' 則不該有 yongshen'));
+  });
   await T.check('addReview 只追加，其他欄位不變', () => {
     const { s, st } = mk(); st.add(rd('a', '2026-12-01T01:00:00.000Z')); st.addFollowup('a', '追記', '2026-12-02T00:00:00.000Z');
     const before = JSON.parse(s.getItem('k'))[0];

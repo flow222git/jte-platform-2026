@@ -1,7 +1,7 @@
 // 首頁 index.html 的發版檢查：本機 script 與樣式表都要帶同一個 ?v= 版本號，避免瀏覽器快取到新舊混搭的檔案。
 // 注意：這個測試檔用的是真實同源 localStorage（會建立並清掉測試資料），請在乾淨的瀏覽器設定檔（無個人資料）下執行。
 T.suite('page', async () => {
-  const VERSION = '3d20';
+  const VERSION = '3d21';
   const localRefs = async () => {
     const html = await (await fetch('../index.html', { cache: 'no-store' })).text();
     const refs = [];
@@ -2166,8 +2166,8 @@ T.suite('page', async () => {
       T.eq(key.querySelector('.ys-half').textContent, YT.halfNote, '固定的只看生剋句');
       T.ok(zp.textContent.indexOf('用神') < 0 && zp.textContent.indexOf('伏神') < 0, '白話區不出現「用神」「伏神」');
       T.ok(!q(f, '#ys-add') && !q(f, '#ys-added'), '起卦前選的不顯示補標與補標標籤');
-      const note = q(f, '#ys-ai-note');
-      T.ok(note && note.textContent === YT.aiNotYet && (note.compareDocumentPosition(q(f, '#ai')) & 4), 'AI 區上方說明 AI 還沒參考');
+      // 2b-2：旗標開（預設）時改成逐則標示，不出現整區說明；旗標關的情況在本測試最後驗
+      T.ok(!q(f, '#ys-ai-note'), '旗標開：不出現整區的 AI 說明');
       const rb = q(f, '#ys-rule');
       T.ok(rb && zo.contains(rb), '規則區在原文區');
       T.ok(rb.textContent.indexOf(YT.ruleTitle) >= 0 && rb.textContent.indexOf(rule.plain) >= 0, '規則區有標題與白話規則');
@@ -2186,6 +2186,11 @@ T.suite('page', async () => {
       noHScroll(f, '判讀頁（你和這件事）');
       tech.open = true;
       noHScroll(f, '判讀頁（你和這件事，展開技術細節）');
+      // 旗標關（aiSendYongshen 不為 true）：維持 2b 的整區說明
+      GG.CONFIG.aiSendYongshen = false;
+      openRecord(f, r.id);
+      const note = q(f, '#ys-ai-note');
+      T.ok(note && note.textContent === YT.aiNotYet && (note.compareDocumentPosition(q(f, '#ai')) & 4), '旗標關：AI 區上方說明 AI 還沒參考');
     } finally { cleanup(GG, before); f.remove(); }
   });
 
@@ -2468,6 +2473,122 @@ T.suite('page', async () => {
       openRecord(f, re.id);
       T.ok(q(f, '#zone-plain') && W.document.body.textContent.indexOf(BAD) < 0, '排盤壞掉：判讀頁照常顯示');
       T.ok(!q(f, '#ys-key') && !q(f, '#ys-rule') && !q(f, '#ys-tech'), '排盤壞掉：2b 整區不顯示');
+    } finally { made.forEach(id => st.remove(id)); f.remove(); }
+  });
+
+  // ───── 2b-2：AI 解讀送出「你和這件事」的事實，逐則標示有沒有參考 ─────
+  const AI6 = ['【一句定錨】', '重點。', '', '【當下處境】', '處境。', '', '【經文怎麼說】', '經文。', '', '【可能的走向】', '走向。', '', '【可以做的事與觀察訊號】', '可做。', '', '【這次解讀的限制】', '限制。'].join(String.fromCharCode(10));
+  // 每則 AI 解讀依 model 欄位認（測試寫入的 model 各不相同）
+  const aiItemOf = (f, model) => [...f.contentWindow.document.querySelectorAll('.ai-item')].find(x => x.querySelector('.when').textContent.indexOf(model) >= 0);
+  const waitItems = (f, n, ms = 5000) => new Promise((resolve, reject) => {
+    const t0 = Date.now();
+    (function poll() {
+      const k = f.contentWindow.document.querySelectorAll('.ai-item').length;
+      if (k >= n) { resolve(); return; }
+      if (Date.now() - t0 > ms) { reject(new Error('等不到第 ' + n + ' 則 AI 解讀')); return; }
+      setTimeout(poll, 30);
+    })();
+  });
+
+  await T.check('2b-2 判讀頁（旗標開）：有標出結果時沒有整區說明；逐則標示沒有參考的那一則，有記號的不標', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, YT = GG.YONGSHEN.text;
+    const st = GG.store.create(), made = [];
+    try {
+      T.eq(GG.CONFIG.aiSendYongshen, true, '設定檔預設開');
+      const r = GG.reading.create(Object.assign(ysBase(), { yongshenChoice: { who: 'self', topic: 'money' } }));
+      T.ok(r.yongshen && r.yongshen.result, '前提：有標出結果');
+      T.ok(st.add(r).ok, '測試紀錄沒有存入'); made.push(r.id);
+      T.ok(st.addAiReading(r.id, { text: AI6, model: 'ys-old' }).ok);
+      T.ok(st.addAiReading(r.id, { text: AI6, model: 'ys-used', yongshen: true }).ok);
+      openRecord(f, r.id);
+      await waitItems(f, 2);
+      T.ok(!q(f, '#ys-ai-note'), '旗標開：不出現整區的 aiNotYet');
+      const old = aiItemOf(f, 'ys-old'), used = aiItemOf(f, 'ys-used');
+      T.ok(old && used, '兩則都在');
+      const n = old.querySelectorAll('.ai-ys-note');
+      T.eq(n.length, 1, '沒有記號的那一則有一句說明');
+      T.ok(n[0].tagName === 'P' && n[0].classList.contains('fine') && n[0].textContent === YT.aiNotUsed, '說明取 aiNotUsed、p.fine');
+      T.eq(used.querySelectorAll('.ai-ys-note').length, 0, '有記號的那一則不標');
+      T.ok(q(f, '#zone-plain').textContent.indexOf('用神') < 0, '白話區不出現「用神」');
+      noHScroll(f, '判讀頁（AI 逐則標示）');
+      // 沒有標出結果的六爻紀錄：不標
+      const r2 = GG.reading.create(ysBase());
+      T.ok(st.add(r2).ok); made.push(r2.id);
+      T.ok(st.addAiReading(r2.id, { text: AI6, model: 'ys-none' }).ok);
+      openRecord(f, r2.id);
+      await waitItems(f, 1);
+      T.eq(W.document.querySelectorAll('.ai-ys-note').length, 0, '沒有標出結果的六爻紀錄不標');
+      T.ok(!q(f, '#ys-ai-note'), '也沒有整區說明');
+      // 梅花與求籤的 AI 區：不標
+      const now = new Date().toISOString();
+      const base = o => Object.assign({ question: '測試：2b-2 其他方法 ' + Date.now(), askedAt: now, castAt: now, timezone: 'Asia/Taipei', now }, o);
+      const others = [
+        ['梅花', GG.reading.createMeihua(base({ meihuaInput: { method: 'numbers', numbers: [12, 34] } }))],
+        ['求籤', GG.reading.createQian(base({ qian: { mode: 'temple', tradition: 'guandi100', slipId: 1, matches: true } }))]
+      ];
+      for (const [name, x] of others) {
+        T.ok(st.add(x).ok, name + ' 存檔'); made.push(x.id);
+        T.ok(st.addAiReading(x.id, { text: AI6, model: 'ys-' + name }).ok, name + ' 寫入解讀');
+        openRecord(f, x.id);
+        await waitItems(f, 1);
+        T.eq(W.document.querySelectorAll('.ai-ys-note').length, 0, name + ' 的 AI 區不標');
+      }
+    } finally { made.forEach(id => st.remove(id)); f.remove(); }
+  });
+
+  await T.check('2b-2 判讀頁：按下 AI 解讀送出 yongshen；回應帶記號的那一則不標、存進紀錄；回應沒帶的那一則標「沒有參考」', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, YT = GG.YONGSHEN.text;
+    const st = GG.store.create(), made = [];
+    try {
+      const r = GG.reading.create(Object.assign(ysBase(), { yongshenChoice: { who: 'self', topic: 'money' } }));
+      T.ok(st.add(r).ok, '測試紀錄沒有存入'); made.push(r.id);
+      openRecord(f, r.id);
+      let calls = fakeFetch(W, 200, { reading: AI6, model: 'ys-yes', yongshen: true });
+      (await waitFor(f, '#ai-go')).click();
+      await waitItems(f, 1);
+      T.eq(calls.length, 1, '送出一次');
+      const body = JSON.parse(calls[0].body);
+      T.ok(body.yongshen && body.yongshen.ruleId === 'YS-MONEY' && body.yongshen.added === false, '請求帶 yongshen 事實');
+      T.eq(aiItemOf(f, 'ys-yes').querySelectorAll('.ai-ys-note').length, 0, '回應帶記號：新的一則不標');
+      const saved = st.get(r.id).aiReadings;
+      T.eq(saved.length, 1); T.eq(saved[0].yongshen, true, '存進紀錄的項目帶 yongshen:true');
+      calls = fakeFetch(W, 200, { reading: AI6, model: 'ys-no' });
+      (await waitFor(f, '#ai-go')).click();
+      await waitItems(f, 2);
+      const no = aiItemOf(f, 'ys-no');
+      T.ok(no && no.querySelector('.ai-ys-note') && no.querySelector('.ai-ys-note').textContent === YT.aiNotUsed, '回應沒帶：新的一則標「沒有參考」');
+      T.eq(aiItemOf(f, 'ys-yes').querySelectorAll('.ai-ys-note').length, 0, '前一則仍不標');
+      const saved2 = st.get(r.id).aiReadings;
+      T.eq(saved2.length, 2); T.ok(!('yongshen' in saved2[1]), '沒帶記號的不存這個鍵');
+      // 重開紀錄：依存下的記號照樣標
+      openRecord(f, r.id);
+      await waitItems(f, 2);
+      T.eq(aiItemOf(f, 'ys-yes').querySelectorAll('.ai-ys-note').length, 0, '重開：有記號的不標');
+      T.eq(aiItemOf(f, 'ys-no').querySelectorAll('.ai-ys-note').length, 1, '重開：沒記號的標');
+    } finally { made.forEach(id => st.remove(id)); f.remove(); }
+  });
+
+  await T.check('2b-2 判讀頁（旗標關）：整區說明 aiNotYet 照舊出現，不逐則標示；按下 AI 解讀不送 yongshen', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, YT = GG.YONGSHEN.text;
+    const st = GG.store.create(), made = [];
+    try {
+      GG.CONFIG.aiSendYongshen = false;
+      const r = GG.reading.create(Object.assign(ysBase(), { yongshenChoice: { who: 'self', topic: 'money' } }));
+      T.ok(st.add(r).ok, '測試紀錄沒有存入'); made.push(r.id);
+      T.ok(st.addAiReading(r.id, { text: AI6, model: 'ys-off' }).ok);
+      openRecord(f, r.id);
+      await waitItems(f, 1);
+      const note = q(f, '#ys-ai-note');
+      T.ok(note && note.textContent === YT.aiNotYet && (note.compareDocumentPosition(q(f, '#ai')) & 4), '旗標關：AI 區上方說明 AI 還沒參考');
+      T.eq(W.document.querySelectorAll('.ai-ys-note').length, 0, '旗標關：不逐則標示');
+      const calls = fakeFetch(W, 200, { reading: AI6, model: 'ys-off2' });
+      (await waitFor(f, '#ai-go')).click();
+      await waitItems(f, 2);
+      T.ok(!('yongshen' in JSON.parse(calls[0].body)), '旗標關：請求不帶 yongshen');
+      T.eq(W.document.querySelectorAll('.ai-ys-note').length, 0, '旗標關：新的一則也不標');
     } finally { made.forEach(id => st.remove(id)); f.remove(); }
   });
 });

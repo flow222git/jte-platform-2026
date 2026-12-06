@@ -96,6 +96,8 @@
         const r = l.find(x => isRecord(x) && x.id === id);
         if (!r) return { ok: false, error: 'not found' };
         const item = { at: e.at || new Date().toISOString(), model: String(e.model || ''), text };
+        // 2b-2：Worker 回應說這則有參考「你和這件事」標出的爻，才存下記號（只認 true）
+        if (e.yongshen === true) item.yongshen = true;
         r.aiReadings = (Array.isArray(r.aiReadings) ? r.aiReadings : []).concat([item]);
         return save(l);
       },

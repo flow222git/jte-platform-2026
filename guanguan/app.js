@@ -1405,7 +1405,7 @@
         </section>
         ${ys.key}
         ${GG.diagramUI.html(GG.share.diagramOf(r))}
-        ${ys.ai ? `<p class="fine" id="ys-ai-note">${esc(GG.YONGSHEN.text.aiNotYet)}</p>` : ''}
+        ${ys.ai && GG.CONFIG.aiSendYongshen !== true ? `<p class="fine" id="ys-ai-note">${esc(GG.YONGSHEN.text.aiNotYet)}</p>` : ''}
         <section class="ai" id="ai" aria-labelledby="ai-h"></section>`)}
       ${zoneOrig(`${riskHTML(r)}
         <p class="frame-note">${esc(GG.CONFIG.frameNote)}</p>
@@ -1435,7 +1435,8 @@
       else msg.textContent = '沒有存下來：' + storeErrText(res.error) + '。';
     };
     bindYsBackfill(r);
-    aiSection(r, by('ai'), { plain: GG.ZONE_TEXT.liuyaoAi });
+    // 2b-2：這一卦有標出結果、而且會送出這份標示時，逐則標示哪一則 AI 解讀沒有參考
+    aiSection(r, by('ai'), { plain: GG.ZONE_TEXT.liuyaoAi, ysMarked: !!ys.ai && GG.CONFIG.aiSendYongshen === true });
     bindRecord(r);
   }
 
@@ -1753,12 +1754,13 @@
   }
   const CHART_DROPPED = '這次 AI 沒有讀到六爻排盤（資料未通過檢查）';
   // opts 讓籤詩頁沿用同一區（結果一樣以 addAiReading 追加在紀錄上）：canAsk 為 false 時不出現按鈕、沒有舊結果就整區拿掉。
+  // ysMarked（只有六爻判讀頁會傳）：為 true 時，沒有 yongshen 記號的那一則底下加一句 GG.YONGSHEN.text.aiNotUsed。
   function aiSection(r, box, opts) {
     if (!box) return;
     const o = Object.assign({ canAsk: true, ask: () => GG.ai.interpret(r), consent: GG.CONFIG.aiConsent, title: 'AI 解讀', first: '請 AI 解讀這一卦', redo: '再解讀一次' }, opts);
     const items = (Array.isArray(r.aiReadings) ? r.aiReadings : [])
       .filter(x => x && typeof x.text === 'string' && x.text.trim())
-      .map(x => ({ at: x.at, model: x.model, text: x.text }));
+      .map(x => ({ at: x.at, model: x.model, text: x.text, yongshen: x.yongshen === true }));
     if (!o.canAsk && !items.length) { box.remove(); return; }
     let state = 'idle', error = '', errorChartDropped = false;
     const v = view;
@@ -1772,6 +1774,8 @@
         item.appendChild(el('p', 'ai-label', GG.CONFIG.aiLabel));
         if (o.plain) aiPlainNodes(x.text, o.plain).forEach(n => item.appendChild(n));
         else aiTextNodes(x.text).forEach(n => item.appendChild(n));
+        const notUsed = GG.YONGSHEN && GG.YONGSHEN.text && GG.YONGSHEN.text.aiNotUsed;
+        if (o.ysMarked === true && x.yongshen !== true && notUsed) item.appendChild(el('p', 'fine ai-ys-note', notUsed));
         if (x.chartDropped) item.appendChild(el('p', 'fine', CHART_DROPPED));
         if (x.unsaved) item.appendChild(el('p', 'notice warn', '這則解讀沒有存進紀錄（' + x.unsaved + '）。離開這一頁就會消失，需要的話請先自行複製。'));
         box.appendChild(item);
@@ -1800,6 +1804,7 @@
       const res = await o.ask();
       if (res.ok) {
         const entry = { at: new Date().toISOString(), model: res.model, text: res.text };
+        if (res.yongshen === true) entry.yongshen = true; // 先設好，才會存進紀錄
         const saved = store.addAiReading(r.id, entry);
         if (!saved.ok) entry.unsaved = saved.error === 'not found' ? '這筆紀錄沒有存在這台裝置' : saved.error;
         if (res.chartDropped) entry.chartDropped = true; // 只在這次畫面顯示，不存進紀錄

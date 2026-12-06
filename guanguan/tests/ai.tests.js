@@ -1794,4 +1794,184 @@ T.suite('ai', async () => {
       });
     });
   });
+
+  // ══ 2b-2 前端：單卦 AI 請求附上「你和這件事」的事實（yongshen；契約見設計文件 2b §8，驗證用上方複製段）══
+  const YS_CHOICES = [
+    { who: 'self', topic: 'love', detail: 'm' }, { who: 'self', topic: 'love', detail: 'f' }, { who: 'self', topic: 'love', detail: 'x' },
+    { who: 'self', topic: 'job', detail: 'position' }, { who: 'self', topic: 'money' }, { who: 'self', topic: 'exam', detail: 'score' },
+    { who: 'self', topic: 'exam', detail: 'rank' }, { who: 'self', topic: 'health' }, { who: 'other', topic: 'elder' },
+    { who: 'other', topic: 'peer' }, { who: 'other', topic: 'friend' }, { who: 'other', topic: 'junior' }, { who: 'other', topic: 'pet' },
+    { who: 'other', topic: 'spouse', detail: 'm' }, { who: 'other', topic: 'spouse', detail: 'f' }, { who: 'other', topic: 'spouse', detail: 'x' },
+    { who: 'other', topic: 'outsider' }, { who: 'party' }
+  ];
+  const YS_KEYS = ['ruleSetVersion', 'ruleId', 'added', 'found', 'pickedBy', 'picked', 'relations'];
+  // 同步版的旗標切換（上面的 withFlag 是 async）
+  const withFlags = (flags, fn) => {
+    const prev = {};
+    Object.keys(flags).forEach(k => { prev[k] = GG.CONFIG[k]; GG.CONFIG[k] = flags[k]; });
+    try { return fn(); } finally { Object.keys(prev).forEach(k => { GG.CONFIG[k] = prev[k]; }); }
+  };
+  // 起卦前選的（r.yongshen，由 reading.create 存快照）
+  const ysRec = (lines, choice, at) => GG.reading.create({
+    question: '這段合作接下來怎麼走？', askedAt: at || NOW, castAt: at || NOW, timezone: 'Asia/Taipei', ziRule: '23',
+    castMethod: 'crypto', coins: lines.map(v => COIN[v].slice()), id: 'gg-test', yongshenChoice: choice
+  });
+  // 同一筆紀錄拿掉「你和這件事」：請求其餘部分要和它逐字相同
+  const noYs = r => { const c = JSON.parse(JSON.stringify(r)); delete c.yongshen; delete c.yongshenBackfill; return c; };
+  const reqJSON = r => JSON.stringify(GG.ai.buildRequest(r));
+
+  await T.check('2b-2 config：aiSendYongshen 預設 true；aiConsent 說明會送出問題類型（有選才送）', () => {
+    T.eq(GG.CONFIG.aiSendYongshen, true);
+    T.eq(GG.CONFIG.aiConsent, '按下後，會把你的問題、這一卦的卦象、經文與六爻排盤，以及你為這一卦選的問題類型（有選才送），送到練息場的 AI 服務（經 Cloudflare 轉給 Anthropic 的 Claude）產生解讀。紀錄本身仍只存在這台裝置。');
+    T.eq(typeof GG.ai.yongshenFacts, 'function', 'GG.ai.yongshenFacts 供測試');
+  });
+
+  await T.check('2b-2 buildRequest：一批真的排盤 × 18 條規則都通過 Worker 驗證，yongshen 恰好七個鍵、與引擎結果相同', () => {
+    const bad = [];
+    const cover = { found: {}, pickedBy: {} };
+    let n = 0;
+    withFlags({ aiSendNajia: true, aiSendYongshen: true }, () => {
+      // 每 4 種爻組取 1（1024 種，涵蓋 64 個本卦）；另取 256 種拿掉伏神的盤，才會出現 found:none／pickedBy:null
+      const variants = [];
+      T.allLineSets().forEach((l, i) => { if (i % 4 === 0) variants.push([l, false]); if (i % 16 === 1) variants.push([l, true]); });
+      variants.forEach(([lines, dropHidden]) => {
+        const r = ysRec(lines, null);
+        if (dropHidden) delete r.najia.hidden;
+        YS_CHOICES.forEach(choice => {
+          r.yongshen = { at: NOW, choice, result: GG.yongshen.resolve(r.najia, choice) };
+          const p = JSON.parse(reqJSON(r));
+          n += 1;
+          const tag = lines.join('') + (dropHidden ? '(無伏神)' : '') + ' ' + GG.yongshen.ruleIdOf(choice);
+          if (!p.yongshen) { bad.push(tag + ':缺 yongshen'); return; }
+          const ks = Object.keys(p.yongshen);
+          if (ks.length !== 7 || !YS_KEYS.every(k => ks.indexOf(k) >= 0)) { bad.push(tag + ':鍵 ' + ks.join()); return; }
+          const v = violation(p);
+          if (v) { bad.push(tag + ':' + v); return; }
+          const res = r.yongshen.result;
+          if (p.yongshen.added !== false || p.yongshen.ruleId !== res.ruleId || JSON.stringify(p.yongshen.picked) !== JSON.stringify(res.picked)) bad.push(tag + ':內容不符');
+          cover.found[p.yongshen.found] = (cover.found[p.yongshen.found] || 0) + 1;
+          cover.pickedBy[String(p.yongshen.pickedBy)] = (cover.pickedBy[String(p.yongshen.pickedBy)] || 0) + 1;
+        });
+      });
+    });
+    T.eq(n, (1024 + 256) * 18);
+    T.eq(bad.length, 0, '不合契約：' + bad.slice(0, 5).join(' '));
+    ['primary', 'changed', 'hidden', 'none'].forEach(f => T.ok(cover.found[f] > 0, '沒涵蓋 found=' + f + ' ' + JSON.stringify(cover.found)));
+    ['only', 'shi', 'moving', 'all', 'null'].forEach(b => T.ok(cover.pickedBy[b] > 0, '沒涵蓋 pickedBy=' + b + ' ' + JSON.stringify(cover.pickedBy)));
+  });
+
+  await T.check('2b-2 buildRequest：起卦前選的 added:false；只有補標的 added:true；relations 只帶 position、type', () => {
+    withFlags({ aiSendNajia: true, aiSendYongshen: true }, () => {
+      const r = ysRec([9, 7, 8, 7, 7, 7], { who: 'self', topic: 'money' });
+      T.ok(r.yongshen && r.yongshen.result, '前提：起卦前選的有快照');
+      const p = GG.ai.buildRequest(r);
+      T.eq(p.yongshen.added, false);
+      T.eq(p.yongshen.ruleSetVersion, 'yongshen-v1'); T.eq(p.yongshen.ruleId, 'YS-MONEY');
+      T.ok(p.yongshen.relations.every(x => Object.keys(x).sort().join() === 'position,type'), 'relations 不帶 where');
+      T.eq(violation(JSON.parse(JSON.stringify(p))), null);
+      const b = noYs(r);
+      b.yongshenBackfill = { at: NOW, choice: { who: 'party' }, result: GG.yongshen.resolve(b.najia, { who: 'party' }) };
+      const pb = GG.ai.buildRequest(b);
+      T.eq(pb.yongshen.added, true); T.eq(pb.yongshen.ruleId, 'YS-PARTY');
+      T.eq(violation(JSON.parse(JSON.stringify(pb))), null);
+      // 補標存的 result 是 null（當時沒有排盤）但現在有排盤：stateOf 當場算，照樣送
+      b.yongshenBackfill.result = null;
+      const pc = GG.ai.buildRequest(b);
+      T.eq(pc.yongshen && pc.yongshen.ruleId, 'YS-PARTY'); T.eq(violation(JSON.parse(JSON.stringify(pc))), null);
+    });
+  });
+
+  await T.check('2b-2 buildRequest：旗標關、沒有排盤、aiSendNajia 關、沒有選、規則集不是現行版本、stateOf 丟錯，都不送 yongshen，其餘逐字相同', () => {
+    const r = ysRec([9, 7, 8, 7, 7, 7], { who: 'self', topic: 'money' });
+    withFlags({ aiSendNajia: true, aiSendYongshen: true }, () => T.ok('yongshen' in GG.ai.buildRequest(r), '前提：旗標開會送'));
+    const same = (rec, label, flags) => withFlags(Object.assign({ aiSendNajia: true, aiSendYongshen: true }, flags), () => {
+      const p = GG.ai.buildRequest(rec);
+      T.ok(!('yongshen' in p), label + '：不該送 yongshen');
+      T.eq(JSON.stringify(p), reqJSON(noYs(rec)), label + '：其餘要與沒選時逐字相同');
+    });
+    same(r, '旗標關', { aiSendYongshen: false });
+    same(r, '旗標不是 true', { aiSendYongshen: 'true' });
+    same(r, 'aiSendNajia 關', { aiSendNajia: false });
+    const noChart = JSON.parse(JSON.stringify(r)); noChart.najia = null;
+    same(noChart, '沒有排盤（快照仍有結果）');
+    same(noYs(r), '沒有選');
+    const old = JSON.parse(JSON.stringify(r)); old.yongshen.result.ruleSetVersion = 'yongshen-v0';
+    same(old, '快照的規則集不是現行版本');
+    const badPicked = JSON.parse(JSON.stringify(r)); badPicked.yongshen.result.picked = 'x';
+    same(badPicked, '快照的 picked 不是陣列');
+    const badPos = JSON.parse(JSON.stringify(r)); badPos.yongshen.result.picked = [1.5];
+    same(badPos, '快照的 picked 不是整數');
+    const ysPrev = GG.yongshen;
+    GG.yongshen = { stateOf() { throw new Error('壞掉'); } };
+    try { same(r, 'stateOf 丟錯'); T.eq(GG.ai.yongshenFacts(r), null); } finally { GG.yongshen = ysPrev; }
+    const yPrev = GG.YONGSHEN;
+    GG.YONGSHEN = undefined;
+    try { same(r, 'GG.YONGSHEN 沒載入'); } finally { GG.YONGSHEN = yPrev; }
+    T.eq(GG.ai.yongshenFacts(noYs(r)), null, '沒有選回 null');
+    const f = GG.ai.yongshenFacts(r);
+    T.deepEq(Object.keys(f), YS_KEYS, '恰好七個鍵、依契約順序');
+  });
+
+  await T.check('2b-2 合參：六爻 facts 不帶 yongshen（即使紀錄有標），仍通過標準版合參驗證', () => {
+    withFlags({ aiSendNajia: true, aiSendYongshen: true }, () => {
+      const r = ysRec([9, 7, 8, 7, 7, 7], { who: 'self', topic: 'money' });
+      T.ok('yongshen' in GG.ai.buildRequest(r), '前提：單卦會送');
+      const p = JSON.parse(JSON.stringify(GG.ai.buildSynthesisRequest(mkSession([{ id: 'liuyao', castOption: 'coins' }]), [r])));
+      T.ok(!('yongshen' in p.methods[0].facts), '合參 facts 沒有 yongshen');
+      T.ok(!('yongshen' in GG.ai.liuyaoFacts(r)), 'liuyaoFacts 沒有 yongshen');
+      T.ok(!('yongshen' in GG.methods.aiFacts(r)), 'aiFacts 沒有 yongshen');
+      T.eq(ggValidateSynthesis(p), null);
+    });
+  });
+
+  await T.check('2b-2 interpret：回應帶 yongshen:true 結果才帶 yongshen:true；400 先拿掉 yongshen、再拿掉 najia，最多送三次', async () => {
+    const r = ysRec([9, 7, 8, 7, 7, 7], { who: 'self', topic: 'money' });
+    const prevN = GG.CONFIG.aiSendNajia, prevY = GG.CONFIG.aiSendYongshen;
+    GG.CONFIG.aiSendNajia = true; GG.CONFIG.aiSendYongshen = true;
+    try {
+      // (a) 回應的 yongshen 記號
+      let bodies = [];
+      const rec = reply => (url, init) => { bodies.push(JSON.parse(init.body)); return reply(bodies[bodies.length - 1], bodies.length); };
+      let res = await GG.ai.interpret(r, rec(() => resp(200, { reading: '有參考', model: 'm', yongshen: true })));
+      T.deepEq(res, { ok: true, text: '有參考', model: 'm', yongshen: true });
+      T.ok(bodies[0].yongshen && bodies[0].najia, '送出的請求帶 yongshen 與 najia'); T.eq(violation(bodies[0]), null);
+      for (const v of [undefined, 'true', 1, false]) {
+        res = await GG.ai.interpret(r, () => resp(200, Object.assign({ reading: '沒參考', model: 'm' }, v === undefined ? {} : { yongshen: v })));
+        T.deepEq(res, { ok: true, text: '沒參考', model: 'm' }, '回應 yongshen=' + v + ' 不帶記號');
+      }
+      // (b) 第一次 400 → 第二次不帶 yongshen、仍帶 najia
+      bodies = [];
+      res = await GG.ai.interpret(r, rec((b, i) => (i === 1 ? resp(400, { error: 'x' }) : resp(200, { reading: '重送', model: 'm' }))));
+      T.eq(bodies.length, 2); T.ok(bodies[0].yongshen, '第一次帶 yongshen');
+      T.ok(!('yongshen' in bodies[1]) && bodies[1].najia, '第二次不帶 yongshen、仍帶 najia');
+      T.eq(violation(bodies[1]), null);
+      T.deepEq(res, { ok: true, text: '重送', model: 'm', yongshenDropped: true });
+      // (c) 連兩次 400 → 第三次也不帶 najia；最多三次
+      bodies = [];
+      res = await GG.ai.interpret(r, rec((b, i) => (i < 3 ? resp(400, { error: 'x' }) : resp(200, { reading: '第三次', model: 'm' }))));
+      T.eq(bodies.length, 3); T.ok(!('najia' in bodies[2]) && !('yongshen' in bodies[2]), '第三次沒有 najia、yongshen');
+      T.eq(violation(bodies[2]), null);
+      T.deepEq(res, { ok: true, text: '第三次', model: 'm', yongshenDropped: true, chartDropped: true });
+      bodies = [];
+      res = await GG.ai.interpret(r, rec(() => resp(400, { error: 'x' })));
+      T.eq(bodies.length, 3, '一直 400 也只送三次');
+      T.deepEq(res, { ok: false, status: 400, error: '資料格式不符', yongshenDropped: true, chartDropped: true });
+      // 拿掉 yongshen 後不是 400：不再重送，仍標 yongshenDropped
+      bodies = [];
+      res = await GG.ai.interpret(r, rec((b, i) => (i === 1 ? resp(400, { error: 'x' }) : resp(429, { error: 'x' }))));
+      T.eq(bodies.length, 2);
+      T.deepEq(res, { ok: false, status: 429, error: '今天的解讀次數已用完', yongshenDropped: true });
+      // (d) 非 400 不重送
+      for (const s of [403, 429, 500, 502]) {
+        bodies = [];
+        res = await GG.ai.interpret(r, rec(() => resp(s, { error: 'x' })));
+        T.eq(bodies.length, 1, s + ' 不重送'); T.ok(!('yongshenDropped' in res) && !('chartDropped' in res), s + ' 不標記');
+      }
+      // (e) 沒帶 yongshen 的請求：400 照舊只拿掉 najia 一次，不標 yongshenDropped
+      bodies = [];
+      res = await GG.ai.interpret(noYs(r), rec(() => resp(400, { error: 'x' })));
+      T.eq(bodies.length, 2); T.ok(!('yongshen' in bodies[0]));
+      T.deepEq(res, { ok: false, status: 400, error: '資料格式不符', chartDropped: true });
+    } finally { GG.CONFIG.aiSendNajia = prevN; GG.CONFIG.aiSendYongshen = prevY; }
+  });
 });

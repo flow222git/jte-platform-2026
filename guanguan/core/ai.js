@@ -104,6 +104,34 @@
     return out;
   }
 
+  // 「你和這件事」的事實（設計文件 2b §8）：只照抄 GG.yongshen.stateOf 的結果，不重算、不判讀；恰好七個鍵。
+  // 沒載入、沒選、規則集不是現行版本（舊快照）、欄位型別不對或 stateOf 丟錯，一律回 null（不送）。
+  // Worker 會依排盤自己重算比對，所以只在單卦請求、而且有 najia 時才附上（見 buildRequest）。
+  function yongshenFacts(r) {
+    try {
+      if (!r || !GG.yongshen || !GG.YONGSHEN) return null;
+      const res = GG.yongshen.stateOf(r).res;
+      if (!res || typeof res !== 'object') return null;
+      if (res.ruleSetVersion !== GG.YONGSHEN.version) return null;
+      if (typeof res.ruleId !== 'string' || typeof res.found !== 'string') return null;
+      if (res.pickedBy != null && typeof res.pickedBy !== 'string') return null;
+      if (!Array.isArray(res.picked) || !res.picked.every(v => Number.isInteger(v))) return null;
+      if (!Array.isArray(res.relations)
+        || !res.relations.every(x => !!x && typeof x === 'object' && Number.isInteger(x.position) && typeof x.type === 'string')) return null;
+      return {
+        ruleSetVersion: res.ruleSetVersion,
+        ruleId: res.ruleId,
+        added: !r.yongshen && !!r.yongshenBackfill,
+        found: res.found,
+        pickedBy: res.pickedBy == null ? null : res.pickedBy,
+        picked: res.picked.slice(),
+        relations: res.relations.map(x => ({ position: x.position, type: x.type }))
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
   function buildRequest(r) {
     const question = clip(String(r.question || '').trim(), LIMIT.question);
     const f = liuyaoFacts(r);
@@ -115,12 +143,21 @@
       riskFlags: GG.risk.flags(r.question).slice(0, LIMIT.flags).map(x => clip(x, LIMIT.flag))
     };
     if (f.najia) req.najia = f.najia;
+    // 「你和這件事」只放在單卦請求，不放進 liuyaoFacts（合參與方法註冊表共用它，Worker 的合參不收這個鍵）。
+    // 要有 najia 才送（Worker 依排盤重算比對）；CONFIG.aiSendYongshen 為 true 才送。
+    if (GG.CONFIG && GG.CONFIG.aiSendYongshen === true && req.najia) {
+      const ys = yongshenFacts(r);
+      if (ys) req.yongshen = ys;
+    }
     return req;
   }
 
-  // → Promise<{ok:true, text, model, chartDropped?} | {ok:false, error, status?, chartDropped?}>；不丟錯。
-  // 帶了 najia 卻被 Worker 以 400 擋下時，拿掉 najia 重送一次（以重送結果為準），避免壞掉的排盤快照擋住解讀；
-  // 這時結果帶 chartDropped: true，畫面據此說明 AI 這次沒有讀到排盤。
+  // → Promise<{ok:true, text, model, yongshen?, yongshenDropped?, chartDropped?} | {ok:false, error, status?, yongshenDropped?, chartDropped?}>；不丟錯。
+  // yongshen: true 表示 Worker 回應說這則解讀有參考「你和這件事」標出的爻（回應的 yongshen === true 才帶）。
+  // 被 Worker 以 400 擋下時分兩段重送，每段最多一次（以最後一次的結果為準）：
+  //   1. 請求帶 yongshen：拿掉 yongshen 重送；之後的結果一律帶 yongshenDropped: true。
+  //   2. 仍是 400 且請求帶 najia：拿掉 najia 重送，結果帶 chartDropped: true，畫面據此說明 AI 這次沒有讀到排盤。
+  // 沒帶 yongshen 的請求只會走第 2 段，行為與回傳值和 2b-2 之前相同。
   async function interpret(r, fetchImpl, opts) {
     const f = fetchImpl || (typeof fetch === 'function' ? fetch.bind(window) : null);
     const o = Object.assign({ timeoutMs: TIMEOUT_MS, endpoint: GG.CONFIG.aiEndpoint }, opts);
@@ -128,10 +165,19 @@
     try { req = buildRequest(r); body = JSON.stringify(req); }
     catch (e) { return { ok: false, error: MSG[400] }; }
     if (!f) return { ok: false, error: MSG.network };
-    const first = await send(f, o, body);
-    if (first.ok || first.status !== 400 || !req.najia) return first;
-    delete req.najia;
-    return Object.assign(await send(f, o, JSON.stringify(req)), { chartDropped: true });
+    const marks = {};
+    let res = await send(f, o, body);
+    if (!res.ok && res.status === 400 && req.yongshen) {
+      delete req.yongshen;
+      marks.yongshenDropped = true;
+      res = await send(f, o, JSON.stringify(req));
+    }
+    if (!res.ok && res.status === 400 && req.najia) {
+      delete req.najia;
+      marks.chartDropped = true;
+      res = await send(f, o, JSON.stringify(req));
+    }
+    return Object.assign(res, marks);
   }
 
   // ── 3a 新模式（Worker 契約見 guanguan/tests/ai.tests.js 的標準驗證版）──
@@ -339,7 +385,8 @@
     return res;
   }
 
-  // pick(data)：把 200 的回應轉成成功結果，回 null 表示內容不可用；省略時為單卦解讀的 {reading, model}。
+  // pick(data)：把 200 的回應轉成成功結果，回 null 表示內容不可用；省略時為單卦解讀的 {reading, model}
+  // （回應的 yongshen === true 時，成功結果多帶 yongshen: true；其他值一律不帶這個鍵）。
   async function send(f, o, body, pick) {
     const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
     let timedOut = false, timer;
@@ -362,14 +409,16 @@
       }
       const text = data && typeof data.reading === 'string' ? data.reading.trim() : '';
       if (!text) return { ok: false, status: 200, error: MSG.empty };
-      return { ok: true, text, model: data && typeof data.model === 'string' ? data.model : '' };
+      const out = { ok: true, text, model: data && typeof data.model === 'string' ? data.model : '' };
+      if (data.yongshen === true) out.yongshen = true;
+      return out;
     } catch (e) {
       return timedOut ? { ok: false, error: MSG.timeout } : { ok: false, error: MSG.network, [NETWORK]: true };
     } finally {
       clearTimeout(timer);
     }
   }
-  GG.ai = { buildRequest, interpret, clip, LIMIT, MSG, liuyaoFacts, readingFact,
+  GG.ai = { buildRequest, interpret, clip, LIMIT, MSG, liuyaoFacts, readingFact, yongshenFacts,
     aiMethodIds, buildSuggestRequest, buildSynthesisRequest, suggest, synthesize, buildQianRequest, interpretQian, buildMeihuaRequest, interpretMeihua,
     buildSlipPhotoRequest, recognizeSlip };
 })();
