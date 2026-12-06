@@ -100,6 +100,7 @@ T.suite('yongshen', async () => {
     T.eq(tx.blockTitle, '你和這件事'); T.eq(tx.addedTag, '起卦後才標'); T.eq(tx.ruleTitle, '這次怎麼決定看哪一爻');
     T.eq(tx.othersTitle, '其他說法'); T.deepEq(tx.standing, { consensus: '各書一致', disputed: '有爭議', extension: '觀觀延伸' });
     T.eq(tx.aiNotYet, 'AI 解讀還沒有參考上面標出的爻。');
+    T.eq(tx.aiNotUsed, '這則 AI 解讀沒有參考上面標出的爻。');
     T.deepEq(tx.relations, {
       yongShengShi: '這件事在幫你：力量朝你這邊來。', yongKeShi: '這件事在壓你：它對你有壓力，也可能是它主動找上你。',
       shiShengYong: '你在為這件事付出。', shiKeYong: '你壓得住這件事，但要花力氣。',
@@ -121,7 +122,7 @@ T.suite('yongshen', async () => {
     T.eq(tx.diagram.head('你問的收入', tx.diagram.yingPos('初爻'), '妻財'), '你問的收入 初爻・應爻（妻財）');
     const plain = [tx.askTitle, tx.askHint, tx.none, tx.selfAskNote, tx.healthNote, tx.blockTitle, tx.you,
       tx.where.changed, tx.where.hidden('二爻'), tx.where.none, tx.shengNote, tx.halfNote, tx.multiNote,
-      tx.hiddenNote, tx.noChart, tx.addEntry, tx.addHint, tx.addSave, tx.addedTag, tx.aiNotYet, tx.addFormLabel, tx.alsoAbsent('對方（輔看）'),
+      tx.hiddenNote, tx.noChart, tx.addEntry, tx.addHint, tx.addSave, tx.addedTag, tx.aiNotYet, tx.aiNotUsed, tx.addFormLabel, tx.alsoAbsent('對方（輔看）'),
       tx.diagram.headMulti('你問的收入', ['二爻', '五爻'], '妻財'), tx.diagram.head('對方', tx.diagram.yingPos('初爻'), '兄弟'), tx.pick, tx.addPick, tx.addErr.exists, tx.addErr.invalid, tx.addErr.unresolved, tx.cantMark, tx.alsoLabel, tx.subjectFallback, tx.incomplete]
       .concat(Object.keys(tx.q).map(k => tx.q[k])).concat(Object.keys(tx.relations).map(k => tx.relations[k]));
     Y.rules.forEach(r => {

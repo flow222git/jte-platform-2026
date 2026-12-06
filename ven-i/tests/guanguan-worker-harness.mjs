@@ -9,6 +9,7 @@
 // PR_DIFF 目前是空的；下一個要改既有提示的 PR 再把差異列進去（先對基準套用 PR_DIFF 替換再比，其餘仍須逐字相同）。
 // 本 PR（2b-2）只新增單卦請求選填的 yongshen 事實：驗證、<yongshen> 區塊、帶 yongshen 時改用 GG_SYSTEM_YS、
 // 回應多一個 yongshen:true；沒帶 yongshen 時上游請求與回應一字不變。
+// 第 16 節最後一段用真的前端 GG.ai.buildRequest（CONFIG.aiSendYongshen 開啟）組帶 yongshen 的請求送進新 Worker，另驗旗標關時不送。
 //
 // 不會呼叫真的 Anthropic:globalThis.fetch 被換成假的，對 api.anthropic.com 的請求都在記憶體內回應。
 //
@@ -1610,6 +1611,47 @@ const ysCover = { found: {}, pickedBy: {}, type: {} };
     for (const [name, base, pairs] of [['missing', '甲乙', [['丙', 'x']]], ['twice', '甲乙甲', [['甲', 'x']]], ['empty', '甲', [['', 'x']]]]) {
       let threw = null; try { ggReplaceOnce(base, pairs); } catch (e) { threw = e; }
       ok(!!threw && threw.name === 'Error', 'ggReplaceOnce throws when original ' + name, String(threw));
+    }
+  }
+  // 2b-2 前端：CONFIG.aiSendYongshen 開啟時，真的 GG.ai.buildRequest(r)（r 帶「你和這件事」的選擇與排盤）組出的請求送進新 Worker
+  {
+    const prevY = GG.CONFIG.aiSendYongshen, prevN = GG.CONFIG.aiSendNajia;
+    GG.CONFIG.aiSendYongshen = true; GG.CONFIG.aiSendNajia = true;
+    try {
+      const mkYs = (lines, choice) => GG.reading.create({ question: '這段合作接下來怎麼走？', askedAt: NOW, castAt: NOW, timezone: 'Asia/Taipei', ziRule: '23',
+        castMethod: 'crypto', coins: lines.map((v) => COIN[v].slice()), id: 'gg-test', yongshenChoice: choice });
+      const FRONT_CASES = [
+        [[9, 7, 8, 7, 7, 7], { who: 'self', topic: 'money' }, false],
+        [[8, 7, 7, 9, 7, 7], { who: 'party' }, false],
+        [[7, 7, 7, 7, 7, 7], { who: 'self', topic: 'health' }, false],
+        [[6, 6, 6, 9, 9, 9], { who: 'other', topic: 'elder' }, false],
+        [[9, 6, 7, 8, 8, 7], { who: 'self', topic: 'love', detail: 'f' }, true], // 起卦後補標：added:true
+      ];
+      const frontRules = new Set();
+      for (const [lines, choice, backfill] of FRONT_CASES) {
+        let rec = mkYs(lines, backfill ? null : choice);
+        if (backfill) rec.yongshenBackfill = { at: NOW, choice, result: GG.yongshen.resolve(rec.najia, choice) };
+        const p = plain(GG.ai.buildRequest(rec));
+        const name = GG.yongshen.ruleIdOf(choice) + ' ' + lines.join('');
+        upstream = []; nextReply = () => anth('ok');
+        const r = await call(W_NEW, envNoLimit, p);
+        const msg = upstream[0] && upstream[0].body.messages[0].content;
+        const good = !!p.yongshen && p.yongshen.added === backfill && r.status === 200 && r.body.yongshen === true
+          && !!msg && msg.includes('<yongshen>') && msg.includes('</yongshen>') && (!backfill || msg.includes('這個類型是起卦後才補選的。'));
+        ok(good, 'frontend buildRequest (aiSendYongshen) with yongshen → worker 200, yongshen:true, <yongshen> in user message: ' + name, [r, p.yongshen]);
+        if (good) frontRules.add(p.yongshen.ruleId);
+      }
+      ok(frontRules.size >= 3, 'frontend buildRequest yongshen cases cover at least three rules', [...frontRules]);
+      // 旗標關：同一筆紀錄不送 yongshen，Worker 回應也沒有 yongshen 記號
+      GG.CONFIG.aiSendYongshen = false;
+      {
+        const p = plain(GG.ai.buildRequest(mkYs([9, 7, 8, 7, 7, 7], { who: 'self', topic: 'money' })));
+        upstream = []; nextReply = () => anth('ok');
+        const r = await call(W_NEW, envNoLimit, p);
+        ok(!('yongshen' in p) && r.status === 200 && !('yongshen' in r.body) && !upstream[0].body.messages[0].content.includes('<yongshen>'), 'frontend buildRequest with aiSendYongshen off: no yongshen sent or echoed', r);
+      }
+    } finally {
+      GG.CONFIG.aiSendYongshen = prevY; GG.CONFIG.aiSendNajia = prevN;
     }
   }
 }

@@ -21,7 +21,10 @@
     aiEndpoint: 'https://calm-sunset-97f8.simon-ec6.workers.dev/guanguan',
     // 是否在 AI 請求附上納甲排盤事實（najia 欄位，設計文件 2a 第 6 節）。需 Worker 已部署 najia 驗證（PR #168）。
     aiSendNajia: true,
-    aiConsent: '按下後，會把你的問題、這一卦的卦象、經文與六爻排盤送到練息場的 AI 服務（經 Cloudflare 轉給 Anthropic 的 Claude）產生解讀。紀錄本身仍只存在這台裝置。',
+    // 是否在六爻 AI 請求附上「你和這件事」的事實（yongshen 欄位，設計文件 2b §8）。需 Worker 已部署 yongshen 驗證；
+    // Worker 沒部署時舊版會忽略這個欄位、照常解讀，只是回應不帶 yongshen 記號，畫面會標「沒有參考」。
+    aiSendYongshen: true,
+    aiConsent: '按下後，會把你的問題、這一卦的卦象、經文與六爻排盤，以及你為這一卦選的問題類型（有選才送），送到練息場的 AI 服務（經 Cloudflare 轉給 Anthropic 的 Claude）產生解讀。紀錄本身仍只存在這台裝置。',
     // 多法合參的 AI 功能（3a）：Worker 新增 suggest／synthesis 模式並部署前一律不送。
     aiSuggest: true,
     aiSynthesis: true,
@@ -44,7 +47,7 @@
   // 裝飾圖案（使用者提供，webp，360px 內）：檔名與原始像素尺寸。顯示大小由 guanguan.css 的 class 控制。
   // v 與 index.html 的 ?v= 發版號一致（page.tests.js 核對）。
   GG.ICONS = {
-    v: '3d20',
+    v: '3d21',
     eye: { file: 'eye.webp', w: 359, h: 360 },
     logo: { file: 'logo.webp', w: 640, h: 637 },
     mountainPath: { file: 'mountain-path.webp', w: 360, h: 338 },
