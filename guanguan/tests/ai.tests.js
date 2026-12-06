@@ -1974,6 +1974,20 @@ T.suite('ai', async () => {
       res = await GG.ai.interpret(noYs(r), rec(() => resp(400, { error: 'x' })));
       T.eq(bodies.length, 2); T.ok(!('yongshen' in bodies[0]));
       T.deepEq(res, { ok: false, status: 400, error: '資料格式不符', chartDropped: true });
+      // (M1) 最後一次送出的請求沒帶 yongshen 時，不採信回應的 yongshen 記號
+      bodies = [];
+      res = await GG.ai.interpret(r, rec((b, i) => (i === 1 ? resp(400, { error: 'x' }) : resp(200, { reading: '重送', model: 'm', yongshen: true }))));
+      T.eq(bodies.length, 2); T.ok(!('yongshen' in bodies[1]), '重送不帶 yongshen');
+      T.deepEq(res, { ok: true, text: '重送', model: 'm', yongshenDropped: true }, '拿掉 yongshen 後回應帶記號也不採信');
+      bodies = [];
+      res = await GG.ai.interpret(noYs(r), rec(() => resp(200, { reading: '沒送', model: 'm', yongshen: true })));
+      T.eq(bodies.length, 1); T.ok(!('yongshen' in bodies[0]));
+      T.deepEq(res, { ok: true, text: '沒送', model: 'm' }, '沒帶 yongshen 的請求不採信回應的記號');
+      // (M6) 拿掉 yongshen 重送時網路錯誤：不再重送，ok:false、帶 yongshenDropped、沒有 chartDropped
+      bodies = [];
+      res = await GG.ai.interpret(r, rec((b, i) => (i === 1 ? resp(400, { error: 'x' }) : Promise.reject(new TypeError('Failed to fetch')))));
+      T.eq(bodies.length, 2, '網路錯誤不再重送');
+      T.deepEq(res, { ok: false, error: '連不上解讀服務', yongshenDropped: true });
     } finally { GG.CONFIG.aiSendNajia = prevN; GG.CONFIG.aiSendYongshen = prevY; }
   });
 });

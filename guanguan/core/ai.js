@@ -153,7 +153,7 @@
   }
 
   // → Promise<{ok:true, text, model, yongshen?, yongshenDropped?, chartDropped?} | {ok:false, error, status?, yongshenDropped?, chartDropped?}>；不丟錯。
-  // yongshen: true 表示 Worker 回應說這則解讀有參考「你和這件事」標出的爻（回應的 yongshen === true 才帶）。
+  // yongshen: true 表示 Worker 回應說這則解讀有參考「你和這件事」標出的爻（回應的 yongshen === true、而且最後一次送出的請求確實帶了 yongshen 才帶）。
   // 被 Worker 以 400 擋下時分兩段重送，每段最多一次（以最後一次的結果為準）：
   //   1. 請求帶 yongshen：拿掉 yongshen 重送；之後的結果一律帶 yongshenDropped: true。
   //   2. 仍是 400 且請求帶 najia：拿掉 najia 重送，結果帶 chartDropped: true，畫面據此說明 AI 這次沒有讀到排盤。
@@ -177,6 +177,8 @@
       marks.chartDropped = true;
       res = await send(f, o, JSON.stringify(req));
     }
+    // 最後一次送出的請求沒帶 yongshen（一開始就沒帶，或被拿掉重送）時，不採信回應的 yongshen 記號
+    if (res.yongshen && !req.yongshen) delete res.yongshen;
     return Object.assign(res, marks);
   }
 
