@@ -202,7 +202,7 @@ T.suite('ai', async () => {
     const lines = n.lines;
     const shiLine = lines.find((l) => l.shi);
     const fromLine = (l) => ({ where: 'primary', position: l.position, relative: l.relative, stem: l.stem, branch: l.branch,
-      element: l.element, moving: l.moving, shi: l.shi });
+      element: l.element, moving: l.moving, shi: l.shi, ying: l.ying });
     const fromChanged = (l) => ({ where: 'changed', position: l.position, relative: l.changed.relative, stem: l.changed.stem,
       branch: l.changed.branch, element: l.changed.element, moving: false, shi: false });
     const fromHidden = (h) => ({ where: 'hidden', position: h.position, relative: h.relative, stem: h.stem, branch: h.branch,

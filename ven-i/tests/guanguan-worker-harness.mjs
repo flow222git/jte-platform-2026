@@ -1258,7 +1258,7 @@ const ysCover = { found: {}, pickedBy: {}, type: {} };
   const REL = {
     yongShengShi: (c, s) => '它(' + c + ')生世爻(' + s + ')', shiShengYong: (c, s) => '世爻(' + s + ')生它(' + c + ')',
     yongKeShi: (c, s) => '它(' + c + ')剋世爻(' + s + ')', shiKeYong: (c, s) => '世爻(' + s + ')剋它(' + c + ')',
-    biHe: (c) => '和世爻同屬' + c + '(比和)', chiShi: () => '這一爻就是世爻(持世)',
+    biHe: (c) => '和世爻同屬' + c + '(比和)',
   };
   const expectBlock = (res, nj, added) => {
     const rule = Y.rules.find((r) => r.id === res.ruleId), kind = rule.target.kind, rel = rule.target.relative;
@@ -1276,7 +1276,13 @@ const ysCover = { found: {}, pickedBy: {}, type: {} };
       if (res.pickedBy === 'shi') L.push('本卦有 ' + N + ' 爻都是' + rel + ',取持世的那一爻');
       if (res.pickedBy === 'moving') L.push('本卦有 ' + N + ' 爻都是' + rel + ',取唯一發動的那一爻');
       if (res.pickedBy === 'all') L.push('本卦有 ' + N + ' 爻都是' + rel + ',這一版不取捨,全部列出');
-      res.picked.forEach((p) => L.push('標出的爻:' + POS[p - 1] + '爻 ' + gz(cand(p)) + (kind === 'ying' ? ' 應' : '') + ';和世爻的五行關係:' + relS(p)));
+      // 本卦的爻照前端候選的 shi／ying 旗標加註世應；持世（chiShi）那一爻不列生剋
+      res.picked.forEach((p) => {
+        const c = cand(p), tags = (c.shi ? '世' : '') + (c.ying ? '應' : '');
+        const head = '標出的爻:' + POS[p - 1] + '爻 ' + gz(c) + (tags ? ' ' + tags : '');
+        const type = res.relations.find((x) => x.position === p).type;
+        L.push(type === 'chiShi' ? head + ';這一爻就是世爻(持世),不另列生剋' : head + ';和世爻的五行關係:' + relS(p));
+      });
     } else if (res.found === 'changed') {
       L.push('本卦沒有' + rel + '爻,在動爻變出來的爻上');
       if (N > 1) L.push('變出來的有 ' + N + ' 爻,這一版不取捨,全部列出');
@@ -1352,8 +1358,8 @@ const ysCover = { found: {}, pickedBy: {}, type: {} };
     ['<chart> 內的納甲排盤、高風險議題', '<chart> 內的納甲排盤、<yongshen> 內的標示、高風險議題'],
   ];
   const RULES5 = [
-    '訊息附有 <yongshen> 時：那是觀觀的規則引擎依提問者自己選的問題類型標出來的，以它為準，不另取用神，也不改看別的爻。在【當下處境】用兩三句白話說明這一卦看的是哪一爻、它代表提問者問的什麼、它和代表提問者的世爻是什麼關係；全照 <yongshen> 寫的說，術語（用神、六親名、五行生剋）各提一次並用白話解釋就好。',
-    '<yongshen> 列出的生剋只是兩爻的五行關係。這一版沒有看旺衰、旬空、月建日辰與動變，所以不得單憑這層關係斷定吉凶、成敗或應期；只能說它是其中一條線索，並說明還有哪些沒看。<yongshen> 沒有列出生剋時（這一爻是伏神，或看的就是世爻本身），不要自己補上。',
+    '訊息附有 <yongshen> 時：那是觀觀的規則引擎依提問者自己選的問題類型標出來的，以它為準，不另取用神，也不改看別的爻。在【當下處境】用兩三句白話說明這一卦看的是哪一爻、它代表提問者問的什麼、它和代表提問者的世爻是什麼關係；全照 <yongshen> 寫的說。輸出裡不用「用神」這個詞，直接說它代表提問者問的什麼；六親名與五行生剋各提一次並用白話解釋就好。',
+    '<yongshen> 列出的生剋只是兩爻的五行關係。這一版沒有看旺衰、旬空、月建日辰與動變，所以不得單憑這層關係斷定吉凶、成敗或應期；只能說它是其中一條線索，並說明還有哪些沒看。<yongshen> 沒有列出生剋時（這一爻是伏神，或標出的就是世爻本身），不要自己補上。',
     '<yongshen> 標出不只一爻時，照實說有幾爻、這一版不取捨，不要自己挑一爻當主；寫找不到這一類的爻時，照實說找不到，不要改看別的爻代替。',
     '<yongshen> 的學理狀態照實轉述：標「有爭議」要說這種取法古書說法不一、觀觀採其中一種；標「觀觀延伸」要說古書沒有直接寫這類問題、是觀觀依傳統類推的；標「各書一致」不必多說。不得替這種取法補上請求裡沒有的書名、作者或引文。',
     '<yongshen> 寫明類型是起卦後才補選的，就提一句。',
@@ -1369,6 +1375,10 @@ const ysCover = { found: {}, pickedBy: {}, type: {} };
   ok(sysYs === built, 'yongshen: GG_SYSTEM_YS is exactly GG_SYSTEM + 3 replacements + 5 rules');
   ok(sysYs.slice(outAt) === sysPlain.slice(sysPlain.indexOf('\n\n輸出：')) && ['【一句定錨】', '【當下處境】', '【經文怎麼說】', '【可能的走向】', '【可以做的事與觀察訊號】', '【這次解讀的限制】'].every((h) => sysYs.split('\n').includes(h)), 'yongshen: six headings unchanged');
   ok(sysSeen.size === 1 && sysSeen.has(sysYs), 'yongshen: every request with yongshen uses the same GG_SYSTEM_YS', sysSeen.size);
+  // 審查後改字：第 1 條不再要 AI 提「用神」、第 2 條括號改「標出的就是世爻本身」；舊字不得留著
+  ok(sysYs.includes('；全照 <yongshen> 寫的說。輸出裡不用「用神」這個詞，直接說它代表提問者問的什麼；六親名與五行生剋各提一次並用白話解釋就好。')
+    && sysYs.includes('（這一爻是伏神，或標出的就是世爻本身）'), 'yongshen: revised rule 1 / rule 2 wording present');
+  ok(!sysYs.includes('術語（用神、六親名、五行生剋）各提一次') && !sysYs.includes('或看的就是世爻本身'), 'yongshen: old rule 1 / rule 2 wording gone');
 
   // 挑案例逐行對：每種情況都要從掃描裡找得到
   const pick = (name, pred) => { const c = cases.find(pred); ok(!!c, 'yongshen case found: ' + name); return c; };
@@ -1395,6 +1405,8 @@ const ysCover = { found: {}, pickedBy: {}, type: {} };
   const named = [
     ['only with relation', (c) => relRule(c) && c.res.found === 'primary' && c.res.pickedBy === 'only' && c.res.relations[0].type !== 'chiShi'],
     ['pickedBy shi', (c) => c.res.pickedBy === 'shi'],
+    ['only, relative line is shi (chiShi)', (c) => relRule(c) && c.res.pickedBy === 'only' && c.res.relations[0].type === 'chiShi'],
+    ['relative line on ying, not shi', (c) => relRule(c) && c.res.found === 'primary' && c.res.picked.some((p) => { const x = c.res.candidates.find((k) => k.position === p); return x.ying && !x.shi; })],
     ['pickedBy moving', (c) => c.res.pickedBy === 'moving'],
     ['pickedBy all (primary)', (c) => c.res.found === 'primary' && c.res.pickedBy === 'all'],
     ['changed', (c) => c.res.found === 'changed'],
@@ -1422,14 +1434,24 @@ const ysCover = { found: {}, pickedBy: {}, type: {} };
   if (sample['none']) { const c = sample['none']; const rel = Y.rules.find((r) => r.id === c.res.ruleId).target.relative; ok(blockOf(c.msg).includes('\n本卦、變爻、伏神都找不到' + rel + '爻,這一卦標不出來\n') && !blockOf(c.msg).includes('標出的爻') && c.p.yongshen.pickedBy === null && c.p.yongshen.picked.length === 0, 'yongshen none: 找不到 line, nothing marked'); }
   if (sample['added true']) ok(blockOf(sample['added true'].msg).includes('\n這個類型是起卦後才補選的。\n'), 'yongshen added: 補選 line');
   ok(cases.filter((c) => !c.added).slice(0, 200).every((c) => !c.msg.includes('補選')), 'yongshen added false: no 補選 line');
-  if (sample['pickedBy shi']) ok(/\n本卦有 \d 爻都是(兄弟|父母|子孫|官鬼|妻財),取持世的那一爻\n標出的爻:[^\n]*;和世爻的五行關係:這一爻就是世爻\(持世\)\n<\/yongshen>$/.test(blockOf(sample['pickedBy shi'].msg)), 'yongshen shi pick: 取持世 + 持世 relation');
+  // 持世那一行：有「 世」、寫「不另列生剋」、沒有「五行關係」
+  const CHI = /^標出的爻:[初二三四五上]爻 (兄弟|父母|子孫|官鬼|妻財) [甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥][木火土金水] 世應?;這一爻就是世爻\(持世\),不另列生剋$/;
+  if (sample['pickedBy shi']) { const b = blockOf(sample['pickedBy shi'].msg), ls = lineOf(sample['pickedBy shi'], '標出的爻:'); ok(/\n本卦有 \d 爻都是(兄弟|父母|子孫|官鬼|妻財),取持世的那一爻\n標出的爻:[^\n]*\n<\/yongshen>$/.test(b) && ls.length === 1 && CHI.test(ls[0]) && !ls[0].includes('五行關係'), 'yongshen shi pick: 取持世, line marked 世, 不另列生剋, no 五行關係', b); }
+  if (sample['only, relative line is shi (chiShi)']) { const ls = lineOf(sample['only, relative line is shi (chiShi)'], '標出的爻:'); ok(ls.length === 1 && CHI.test(ls[0]) && !ls[0].includes('五行關係'), 'yongshen chiShi (only): 世, 不另列生剋, no 五行關係', ls); }
+  if (sample['relative line on ying, not shi']) {
+    const c = sample['relative line on ying, not shi'], yp = c.res.picked.find((p) => { const x = c.res.candidates.find((k) => k.position === p); return x.ying && !x.shi; });
+    const l = lineOf(c, '標出的爻:' + POS[yp - 1] + '爻 ')[0] || '';
+    ok(/ 應;和世爻的五行關係:/.test(l) && !/ 世/.test(l), 'yongshen relative on ying line: 「 應;和世爻的五行關係:」', l);
+  }
+  ok(cases.every((c) => !c.msg.includes('五行關係:這一爻就是世爻')), 'yongshen: no 持世 line says 五行關係 anywhere in sampled cases');
+  ok(cases.every((c) => lineOf(c, '標出的爻:').every((l) => !/變出|伏在/.test(l) || !/ [世應]+;/.test(l))), 'yongshen: changed / hidden lines carry no 世應 tags');
   if (sample['pickedBy moving']) ok(/\n本卦有 \d 爻都是(兄弟|父母|子孫|官鬼|妻財),取唯一發動的那一爻\n標出的爻:[^\n]*;和世爻的五行關係:[^\n]+\n<\/yongshen>$/.test(blockOf(sample['pickedBy moving'].msg)), 'yongshen moving pick line');
   if (sample['pickedBy all (primary)']) { const c = sample['pickedBy all (primary)']; ok(lineOf(c, '標出的爻:').length === c.res.picked.length && c.res.picked.length > 1 && blockOf(c.msg).includes(',這一版不取捨,全部列出'), 'yongshen all: one line per marked line'); }
   if (sample['changed']) ok(/\n本卦沒有(兄弟|父母|子孫|官鬼|妻財)爻,在動爻變出來的爻上\n/.test(blockOf(sample['changed'].msg)) && lineOf(sample['changed'], '標出的爻:').every((l) => /^標出的爻:[初二三四五上]爻變出 /.test(l) && l.includes(';和世爻的五行關係:')), 'yongshen changed: 變出 lines');
   if (sample['changed multiple']) ok(/\n變出來的有 \d 爻,這一版不取捨,全部列出\n/.test(blockOf(sample['changed multiple'].msg)), 'yongshen changed multiple line');
   if (sample['hidden multiple (synthetic chart)']) { const b = blockOf(sample['hidden multiple (synthetic chart)'].msg); ok(/\n伏神有 2 個,這一版不取捨,全部列出\n標出的爻:[^\n]*之下\n標出的爻:[^\n]*之下\n<\/yongshen>$/.test(b) && !b.includes('五行關係'), 'yongshen hidden multiple line', b); }
   // 六種關係句都在掃描裡出現過（逐字）
-  for (const [t, re] of [['chiShi', /;和世爻的五行關係:這一爻就是世爻\(持世\)/], ['biHe', /;和世爻的五行關係:和世爻同屬[木火土金水]\(比和\)/],
+  for (const [t, re] of [['chiShi', / 世應?;這一爻就是世爻\(持世\),不另列生剋\n/], ['biHe', /;和世爻的五行關係:和世爻同屬[木火土金水]\(比和\)/],
     ['yongShengShi', /;和世爻的五行關係:它\([木火土金水]\)生世爻\([木火土金水]\)/], ['shiShengYong', /;和世爻的五行關係:世爻\([木火土金水]\)生它\([木火土金水]\)/],
     ['yongKeShi', /;和世爻的五行關係:它\([木火土金水]\)剋世爻\([木火土金水]\)/], ['shiKeYong', /;和世爻的五行關係:世爻\([木火土金水]\)剋它\([木火土金水]\)/]]) {
     ok(cases.some((c) => c.res.relations.some((x) => x.type === t) && re.test(c.msg)), 'yongshen relation sentence: ' + t);

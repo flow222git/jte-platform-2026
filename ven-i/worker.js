@@ -994,7 +994,7 @@ function ggYongshenExpect(ruleId, n) {
   const lines = n.lines;
   const shiLine = lines.find((l) => l.shi);
   const fromLine = (l) => ({ where: 'primary', position: l.position, relative: l.relative, stem: l.stem, branch: l.branch,
-    element: l.element, moving: l.moving, shi: l.shi });
+    element: l.element, moving: l.moving, shi: l.shi, ying: l.ying });
   const fromChanged = (l) => ({ where: 'changed', position: l.position, relative: l.changed.relative, stem: l.changed.stem,
     branch: l.changed.branch, element: l.changed.element, moving: false, shi: false });
   const fromHidden = (h) => ({ where: 'hidden', position: h.position, relative: h.relative, stem: h.stem, branch: h.branch,
@@ -1078,14 +1078,14 @@ function ggYongshenLines(y, n) {
   const r = e.rule;
   const shiEl = ggClean(e.shi.element);
   const gz = (c) => ggClean(c.relative) + ' ' + ggClean(c.stem + c.branch) + ggClean(c.element);
+  // 五種生剋的關係句;持世(chiShi)不列生剋,由下面 primary 的行另寫,不會走到這裡
   const relText = (type, c) => {
     const el = ggClean(c.element);
     if (type === 'yongShengShi') return '它(' + el + ')生世爻(' + shiEl + ')';
     if (type === 'shiShengYong') return '世爻(' + shiEl + ')生它(' + el + ')';
     if (type === 'yongKeShi') return '它(' + el + ')剋世爻(' + shiEl + ')';
-    if (type === 'shiKeYong') return '世爻(' + shiEl + ')剋它(' + el + ')';
     if (type === 'biHe') return '和世爻同屬' + el + '(比和)';
-    return '這一爻就是世爻(持世)';
+    return '世爻(' + shiEl + ')剋它(' + el + ')';
   };
   const rel = r.kind === 'relative' ? ggClean(r.relative) : '';
   const out = [];
@@ -1102,9 +1102,14 @@ function ggYongshenLines(y, n) {
     if (e.pickedBy === 'shi') out.push('本卦有 ' + e.count + ' 爻都是' + rel + ',取持世的那一爻');
     if (e.pickedBy === 'moving') out.push('本卦有 ' + e.count + ' 爻都是' + rel + ',取唯一發動的那一爻');
     if (e.pickedBy === 'all') out.push('本卦有 ' + e.count + ' 爻都是' + rel + ',這一版不取捨,全部列出');
+    // 本卦的爻照實際旗標加註世應(寫法比照 ggChartLines);持世那一爻不列生剋
     e.cands.forEach((c, i) => {
-      out.push('標出的爻:' + posName[c.position - 1] + '爻 ' + gz(c) + (r.kind === 'ying' ? ' 應' : '')
-        + ';和世爻的五行關係:' + relText(e.relations[i].type, c));
+      const tags = [];
+      if (c.shi) tags.push('世');
+      if (c.ying) tags.push('應');
+      const head = '標出的爻:' + posName[c.position - 1] + '爻 ' + gz(c) + (tags.length ? ' ' + tags.join('') : '');
+      out.push(e.relations[i].type === 'chiShi' ? head + ';這一爻就是世爻(持世),不另列生剋'
+        : head + ';和世爻的五行關係:' + relText(e.relations[i].type, c));
     });
   } else if (e.found === 'changed') {
     out.push('本卦沒有' + rel + '爻,在動爻變出來的爻上');
@@ -1143,8 +1148,8 @@ const GG_SYSTEM_YS = ggWithRules(ggReplaceOnce(GG_SYSTEM, [
     '但除了 <yongshen> 標出的那一爻與它列出的生剋之外，不得根據納甲排盤自行推論旺衰、用神、生剋判斷、應期或吉凶；提到納甲排盤的其他部分時，要說明目前只列事實、尚未判讀。'],
   ['<chart> 內的納甲排盤、高風險議題', '<chart> 內的納甲排盤、<yongshen> 內的標示、高風險議題'],
 ]), [
-  '訊息附有 <yongshen> 時：那是觀觀的規則引擎依提問者自己選的問題類型標出來的，以它為準，不另取用神，也不改看別的爻。在【當下處境】用兩三句白話說明這一卦看的是哪一爻、它代表提問者問的什麼、它和代表提問者的世爻是什麼關係；全照 <yongshen> 寫的說，術語（用神、六親名、五行生剋）各提一次並用白話解釋就好。',
-  '<yongshen> 列出的生剋只是兩爻的五行關係。這一版沒有看旺衰、旬空、月建日辰與動變，所以不得單憑這層關係斷定吉凶、成敗或應期；只能說它是其中一條線索，並說明還有哪些沒看。<yongshen> 沒有列出生剋時（這一爻是伏神，或看的就是世爻本身），不要自己補上。',
+  '訊息附有 <yongshen> 時：那是觀觀的規則引擎依提問者自己選的問題類型標出來的，以它為準，不另取用神，也不改看別的爻。在【當下處境】用兩三句白話說明這一卦看的是哪一爻、它代表提問者問的什麼、它和代表提問者的世爻是什麼關係；全照 <yongshen> 寫的說。輸出裡不用「用神」這個詞，直接說它代表提問者問的什麼；六親名與五行生剋各提一次並用白話解釋就好。',
+  '<yongshen> 列出的生剋只是兩爻的五行關係。這一版沒有看旺衰、旬空、月建日辰與動變，所以不得單憑這層關係斷定吉凶、成敗或應期；只能說它是其中一條線索，並說明還有哪些沒看。<yongshen> 沒有列出生剋時（這一爻是伏神，或標出的就是世爻本身），不要自己補上。',
   '<yongshen> 標出不只一爻時，照實說有幾爻、這一版不取捨，不要自己挑一爻當主；寫找不到這一類的爻時，照實說找不到，不要改看別的爻代替。',
   '<yongshen> 的學理狀態照實轉述：標「有爭議」要說這種取法古書說法不一、觀觀採其中一種；標「觀觀延伸」要說古書沒有直接寫這類問題、是觀觀依傳統類推的；標「各書一致」不必多說。不得替這種取法補上請求裡沒有的書名、作者或引文。',
   '<yongshen> 寫明類型是起卦後才補選的，就提一句。',
