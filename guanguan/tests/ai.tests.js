@@ -60,6 +60,12 @@ T.suite('ai', async () => {
       const nj = ggValidateNajia(p.najia, c.movingLines);
       if (nj) return nj;
     }
+    // 選填:取用神事實(2b-2);須附排盤,且要和 Worker 自己依排盤算出的結果逐項相同
+    if (p.yongshen !== undefined) {
+      if (p.najia === undefined) return '取用神資料須附排盤。';
+      const ys = ggValidateYongshen(p.yongshen, p.najia);
+      if (ys) return ys;
+    }
     return null;
   }
   // ── Worker 副本結束 ──
@@ -157,6 +163,118 @@ T.suite('ai', async () => {
           return '伏神資料不對。';
         }
       }
+    }
+    return null;
+  }
+  // ── 以下 GG_YS_RULES、GG_YS_GENERATES、GG_YS_OVERCOMES、GG_YS_STANDING、ggYongshenExpect、ggValidateYongshen 逐字複製自 ven-i/worker.js（2b-2），兩邊要一起改 ──
+  // 18 條主題規則(不含通則 YS-ABSENT、YS-MULTI):ruleId → 問的是什麼、看哪一爻、學理狀態。
+  // 複製自 guanguan/data/yongshen.js(canonical)的 RULES,兩邊要一起改;harness 第 16 節逐條比對。
+  const GG_YS_RULES = {
+    'YS-LOVE-M': { subject: '你問的那個人', kind: 'relative', relative: '妻財', standing: 'consensus' },
+    'YS-LOVE-F': { subject: '你問的那個人', kind: 'relative', relative: '官鬼', standing: 'consensus' },
+    'YS-LOVE-X': { subject: '你問的那個人', kind: 'ying', relative: null, standing: 'extension' },
+    'YS-JOB': { subject: '你問的職位', kind: 'relative', relative: '官鬼', standing: 'extension' },
+    'YS-MONEY': { subject: '你問的收入', kind: 'relative', relative: '妻財', standing: 'consensus' },
+    'YS-EXAM-SCORE': { subject: '你問的考試成績', kind: 'relative', relative: '父母', standing: 'disputed' },
+    'YS-EXAM-RANK': { subject: '你問的錄取結果', kind: 'relative', relative: '官鬼', standing: 'disputed' },
+    'YS-HEALTH': { subject: '你自己的身體', kind: 'shi', relative: null, standing: 'consensus' },
+    'YS-KIN-ELDER': { subject: '你問的那位長輩', kind: 'relative', relative: '父母', standing: 'consensus' },
+    'YS-KIN-PEER': { subject: '你問的那位手足或同輩', kind: 'relative', relative: '兄弟', standing: 'consensus' },
+    'YS-KIN-FRIEND': { subject: '你問的那位朋友', kind: 'relative', relative: '兄弟', standing: 'disputed' },
+    'YS-KIN-JUNIOR': { subject: '你問的那個孩子或晚輩', kind: 'relative', relative: '子孫', standing: 'consensus' },
+    'YS-KIN-PET': { subject: '你問的那隻寵物', kind: 'relative', relative: '子孫', standing: 'consensus' },
+    'YS-KIN-SPOUSE-M': { subject: '你的伴侶', kind: 'relative', relative: '妻財', standing: 'consensus' },
+    'YS-KIN-SPOUSE-F': { subject: '你的伴侶', kind: 'relative', relative: '官鬼', standing: 'consensus' },
+    'YS-KIN-SPOUSE-X': { subject: '你的伴侶', kind: 'ying', relative: null, standing: 'extension' },
+    'YS-OUTSIDER': { subject: '你問的那個人', kind: 'ying', relative: null, standing: 'consensus' },
+    'YS-PARTY': { subject: '對方', kind: 'ying', relative: null, standing: 'consensus' },
+  };
+  // 五行相生、相剋(同 guanguan/data/najia-tables.js 的 elementGenerates、elementOvercomes)與學理狀態字樣
+  const GG_YS_GENERATES = { 木: '火', 火: '土', 土: '金', 金: '水', 水: '木' };
+  const GG_YS_OVERCOMES = { 木: '土', 土: '水', 水: '火', 火: '金', 金: '木' };
+  const GG_YS_STANDING = { consensus: '各書一致', disputed: '有爭議', extension: '觀觀延伸' };
+
+  // 依驗證過的排盤 n 算出這條規則應標的爻;逐步照 guanguan/core/yongshen.js 的 resolve 移植,行為須一模一樣。
+  // 回傳 { rule, shi(世爻那一爻), found, pickedBy, picked, relations, cands(picked 的候選,同順序), count(同類爻總數) }。
+  // 前端 guanguan/tests/ai.tests.js 有一份逐字相同的副本,兩邊要一起改。
+  function ggYongshenExpect(ruleId, n) {
+    const rule = GG_YS_RULES[ruleId];
+    const lines = n.lines;
+    const shiLine = lines.find((l) => l.shi);
+    const fromLine = (l) => ({ where: 'primary', position: l.position, relative: l.relative, stem: l.stem, branch: l.branch,
+      element: l.element, moving: l.moving, shi: l.shi });
+    const fromChanged = (l) => ({ where: 'changed', position: l.position, relative: l.changed.relative, stem: l.changed.stem,
+      branch: l.changed.branch, element: l.changed.element, moving: false, shi: false });
+    const fromHidden = (h) => ({ where: 'hidden', position: h.position, relative: h.relative, stem: h.stem, branch: h.branch,
+      element: h.element, flyingRelative: h.flyingRelative, moving: false, shi: false });
+    // 找爻:本卦 → 動爻變出來的爻 → 伏神
+    let found = 'none';
+    let cands = [];
+    if (rule.kind === 'shi') {
+      found = 'primary';
+      cands = [fromLine(shiLine)];
+    } else if (rule.kind === 'ying') {
+      const y = lines.find((l) => l.ying);
+      if (y) { found = 'primary'; cands = [fromLine(y)]; }
+    } else {
+      const prim = lines.filter((l) => l.relative === rule.relative);
+      const chg = lines.filter((l) => l.moving && l.changed && l.changed.relative === rule.relative);
+      const hid = (Array.isArray(n.hidden) ? n.hidden : []).filter((h) => h.relative === rule.relative);
+      if (prim.length) { found = 'primary'; cands = prim.map(fromLine); }
+      else if (chg.length) { found = 'changed'; cands = chg.map(fromChanged); }
+      else if (hid.length) { found = 'hidden'; cands = hid.map(fromHidden); }
+    }
+    cands.sort((a, b) => a.position - b.position);
+    // 兩現以上取捨:只在本卦上用持世、唯一動爻兩條;其餘全部列出
+    let pickedBy = null;
+    let picked = [];
+    if (cands.length === 1) { pickedBy = 'only'; picked = [cands[0].position]; }
+    else if (cands.length > 1) {
+      const shiOnes = found === 'primary' ? cands.filter((x) => x.shi) : [];
+      const movingOnes = found === 'primary' ? cands.filter((x) => x.moving) : [];
+      if (shiOnes.length === 1) { pickedBy = 'shi'; picked = [shiOnes[0].position]; }
+      else if (movingOnes.length === 1) { pickedBy = 'moving'; picked = [movingOnes[0].position]; }
+      else { pickedBy = 'all'; picked = cands.map((x) => x.position); }
+    }
+    // 世爻五行對候選五行;候選就是本卦的世爻那一爻時記 chiShi
+    const relationOf = (c) => {
+      if (c.where === 'primary' && c.position === shiLine.position) return 'chiShi';
+      if (c.element === shiLine.element) return 'biHe';
+      if (GG_YS_GENERATES[c.element] === shiLine.element) return 'yongShengShi';
+      if (GG_YS_GENERATES[shiLine.element] === c.element) return 'shiShengYong';
+      if (GG_YS_OVERCOMES[c.element] === shiLine.element) return 'yongKeShi';
+      if (GG_YS_OVERCOMES[shiLine.element] === c.element) return 'shiKeYong';
+      return null;
+    };
+    const pickedCands = picked.map((p) => cands.find((x) => x.position === p));
+    const relations = pickedCands.map((c) => ({ position: c.position, type: relationOf(c) }));
+    return { rule, shi: shiLine, found, pickedBy, picked, relations, cands: pickedCands, count: cands.length };
+  }
+
+  // 驗證選填的 yongshen(須在 najia 驗證通過之後呼叫);回傳錯誤字串,合法時回傳 null。
+  // 前端 guanguan/tests/ai.tests.js 有一份逐字相同的副本,兩邊要一起改。
+  function ggValidateYongshen(y, n) {
+    const KEYS = ['ruleSetVersion', 'ruleId', 'added', 'found', 'pickedBy', 'picked', 'relations'];
+    if (!y || typeof y !== 'object' || Array.isArray(y)) return '取用神資料格式不對。';
+    const ks = Object.keys(y);
+    if (ks.length !== KEYS.length || !KEYS.every((k) => ks.includes(k))) return '取用神資料格式不對。';
+    if (y.ruleSetVersion !== 'yongshen-v1') return '取用神規則版本不對。';
+    if (typeof y.ruleId !== 'string' || !Object.prototype.hasOwnProperty.call(GG_YS_RULES, y.ruleId)) return '取用神規則編號不對。';
+    if (typeof y.added !== 'boolean') return '取用神資料格式不對。';
+    const e = ggYongshenExpect(y.ruleId, n);
+    const bad = '取用神資料與排盤不一致。';
+    if (y.found !== e.found || y.pickedBy !== e.pickedBy) return bad;
+    if (!Array.isArray(y.picked) || y.picked.length !== e.picked.length
+      || !y.picked.every((v, i) => Number.isInteger(v) && v === e.picked[i])) {
+      return bad;
+    }
+    if (!Array.isArray(y.relations) || y.relations.length !== e.relations.length) return bad;
+    for (let i = 0; i < e.relations.length; i += 1) {
+      const r = y.relations[i];
+      if (!r || typeof r !== 'object' || Array.isArray(r)) return bad;
+      const rk = Object.keys(r);
+      if (rk.length !== 2 || !rk.includes('position') || !rk.includes('type')) return bad;
+      if (r.position !== e.relations[i].position || r.type !== e.relations[i].type) return bad;
     }
     return null;
   }
