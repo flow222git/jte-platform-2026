@@ -117,6 +117,10 @@
     templeTitle: '記下你抽到的籤',
     templeHint: '選籤系、輸入籤號，再對照本工具的版本；求籤時間可以補錄。',
     traditionLegend: '籤系',
+    // 問事頁籤系單選下方的說明：籤系一律由提問者自己選
+    traditionChoose: '請自行選擇要用哪一套籤。',
+    // 有「請 AI 建議」按鈕時接在後面：AI 只挑方法
+    traditionChooseAi: '「請 AI 建議」只挑方法，不會替你選籤。',
     otherTradition: '其他或不確定',
     // 籤號範圍隨籤系首數（六十甲子籤 60、關帝一百籤 100）。
     numberLabel: n => '籤號（1–' + n + '）',
