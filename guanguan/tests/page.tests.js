@@ -1,7 +1,7 @@
 // 首頁 index.html 的發版檢查：本機 script 與樣式表都要帶同一個 ?v= 版本號，避免瀏覽器快取到新舊混搭的檔案。
 // 注意：這個測試檔用的是真實同源 localStorage（會建立並清掉測試資料），請在乾淨的瀏覽器設定檔（無個人資料）下執行。
 T.suite('page', async () => {
-  const VERSION = '3d21';
+  const VERSION = '3d22';
   const localRefs = async () => {
     const html = await (await fetch('../index.html', { cache: 'no-store' })).text();
     const refs = [];
@@ -1576,6 +1576,19 @@ T.suite('page', async () => {
       T.eq(row.querySelector('.hs-name').textContent, '求籤');
       T.ok(/六十甲子籤/.test(row.textContent) && /關帝一百籤/.test(row.querySelector('.hs-good').textContent), '說明提兩套籤系');
       T.ok(!q(f, '.hs-method[data-m="jiaobei"] input[name="qtrad"]'), '其他方法沒有籤系');
+      // 籤系一律由提問者自己選：說明在籤系單選下方；有「請 AI 建議」時補一句 AI 只挑方法
+      const QT = GG.QIAN_TEXT;
+      const notes = row.querySelectorAll('.hs-trad-note');
+      T.eq(notes.length, 1, '求籤列有一行籤系說明');
+      T.eq(notes[0].textContent, QT.traditionChoose + QT.traditionChooseAi, '預設有 AI 建議：說明含 AI 不替你選籤');
+      T.ok(!q(f, '.hs-method:not([data-m="qian"]) .hs-trad-note'), '其他方法沒有籤系說明');
+      const aiWas = GG.CONFIG.aiSuggest;
+      try {
+        GG.CONFIG.aiSuggest = false; // 只改 iframe 內的記憶體，檢查關閉 AI 建議時的說明
+        q(f, '#logo').click();
+        q(f, '#enter').click();
+        T.eq(q(f, '.hs-method[data-m="qian"] .hs-trad-note').textContent, QT.traditionChoose, '無 AI 建議：只說請自行選擇');
+      } finally { GG.CONFIG.aiSuggest = aiWas; }
       noHScroll(f, '問事頁');
     } finally { f.remove(); }
   });

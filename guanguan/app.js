@@ -149,8 +149,10 @@
     // 求籤的籤系（3d）：與起卦方式並列，預設清單第一套（六十甲子籤）；返回修改時帶回上次的選擇。
     const trads = GG.qian.traditions();
     const qtrad = trads.some(t => t.id === p.qtrad) ? p.qtrad : trads[0].id;
+    // 籤系一律由提問者自己選；「請 AI 建議」出現時（條件同 aiHTML）補一句 AI 只挑方法。
+    const tradNote = !GG.QIAN_TEXT.traditionChoose ? '' : `<p class="fine hs-trad-note">${esc(GG.QIAN_TEXT.traditionChoose)}${GG.CONFIG.aiSuggest === true && GG.ai && GG.ai.suggest ? esc(GG.QIAN_TEXT.traditionChooseAi || '') : ''}</p>`;
     const tradHTML = id => (id !== 'qian' ? '' : `<fieldset class="method hs-trad"><legend>${esc(GG.QIAN_TEXT.traditionLegend)}</legend>
-          ${trads.map(t => `<label><input type="radio" name="qtrad" value="${esc(t.id)}" ${qtrad === t.id ? 'checked' : ''}> ${esc(t.name)}</label>`).join('')}</fieldset>`);
+          ${trads.map(t => `<label><input type="radio" name="qtrad" value="${esc(t.id)}" ${qtrad === t.id ? 'checked' : ''}> ${esc(t.name)}</label>`).join('')}${tradNote}</fieldset>`);
     const nums = Array.isArray(p.nums) ? p.nums : [];
     let suggestion = p.suggestion || null;
     // 2b「你和這件事」：只在只勾六爻時的單卦選項裡出現；模組沒載入就不顯示，照常起卦。
