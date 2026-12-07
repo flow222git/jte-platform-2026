@@ -48,6 +48,8 @@ h2.q{font-family:var(--serif);font-weight:500;font-size:22px;line-height:1.5;let
 
 /* 首頁（設計文件 §7）：標語靠左 → 山徑（--card 色塊）→ 說明靠左 → 入口 → 紀錄 */
 .intro-motto{font-family:var(--serif);font-size:26px;font-weight:400;letter-spacing:.2em;line-height:1.7;text-align:left;color:var(--ink);margin:6px 0 2px}
+/* 標語依全形逗號切段：窄螢幕在逗號後換行，寬螢幕仍是一行 */
+.motto-seg{display:inline-block}
 .intro-block{text-align:left}
 .intro-block p{font-size:15.5px;line-height:2.05;color:var(--ink-soft);margin:0}
 .intro-block b{color:var(--ink);font-weight:500}
@@ -67,6 +69,8 @@ h2.q{font-family:var(--serif);font-weight:500;font-size:22px;line-height:1.5;let
 .field.inline{flex-direction:row;align-items:center;gap:12px}
 textarea,input,select{font:inherit;font-size:16px;color:var(--ink);background:transparent;
   border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;max-width:100%}
+/* select 給紙色底：Windows Chrome 的下拉面板會沿用 select 的底色，透明會看不清 */
+select{background-color:var(--paper)}
 textarea#q{width:100%;min-height:120px;border-radius:var(--radius);padding:15px 16px;line-height:1.6;resize:vertical}
 textarea::placeholder{color:var(--ink-faint)}
 input[type="checkbox"],input[type="radio"]{accent-color:var(--ink)}
@@ -202,6 +206,8 @@ details.najia[open] .nj-title::after{content:"收起"}
   .nj-table tbody th{min-width:2.6em}
   .nj-table td:empty{display:none}
   .nj-table td::before{content:attr(data-l);margin-right:4px;font-size:12px;color:var(--ink-faint)}
+  /* 動爻列底色是 --warn-soft，--ink-faint 對比不足 4.5，欄名改用 --ink-soft */
+  .nj-table tr.moving td::before{color:var(--ink-soft)}
   .nj-table td[data-l="動變"]{flex-basis:100%}
   .nj-table td[data-l="動變"]::before{content:none}
 }
@@ -283,7 +289,7 @@ details.rules p{margin-top:6px}
 .ty dt{color:var(--ink-faint);flex:none}
 .ty dd{margin:0;overflow-wrap:anywhere}
 .ty b{font-family:var(--serif);font-weight:500;color:var(--accent)}
-.quote{margin:10px 0 0;padding:6px 0 0 14px;border-left:2px solid var(--accent)}
+.quote{margin:10px 0 0;padding:6px 0 0 14px;border-left:1px solid var(--accent)}
 .quote .fine{margin-top:4px}
 .mh-calc,.mh-rules{margin:6px 0;padding-left:1.2em;font-size:14px;display:flex;flex-direction:column;gap:4px}
 .mh-rules .tag{margin-left:6px}
@@ -379,7 +385,7 @@ details.rules p{margin-top:6px}
 .qian-paper .fine{margin:6px 0 0}
 /* 各來源等第：手機寬度時一個來源一行 */
 @media (max-width:520px){#qian-grades .qg-item{display:block}}
-.qt-version{border-left:2px solid var(--line);padding-left:12px}
+.qt-version{border-left:1px solid var(--line);padding-left:12px}
 .qt-version .qian-line{font-size:16px}
 .times dt{flex:none;white-space:nowrap}
 
@@ -389,8 +395,8 @@ details.rules p{margin-top:6px}
 .ic-moon{width:84px;margin:0 auto -6px}
 /* 畫面標頭（擲筊、分蓍、籤詩、合參、紀錄）：置中 56px */
 .ic-head{width:56px;margin:0 auto -6px}
-/* 方法清單每列名稱前 */
-.ic-row{display:inline-block;width:1.5em;margin:0 4px 0 0;vertical-align:middle}
+/* 方法清單每列名稱前（只用在問事頁方法清單；木版圖太小看不清，固定 30px） */
+.ic-row{display:inline-block;width:30px;margin:0 4px 0 0;vertical-align:middle}
 /* 按鈕文字前（AI 按鈕、紀錄入口） */
 .ic-btn{display:inline-block;width:1.25em;margin:0 6px 0 0;vertical-align:-.3em}
 /* 擲筊結果文字旁（橫長圖，以高度控制） */
@@ -421,7 +427,7 @@ details.rules p{margin-top:6px}
 .qp-kind{margin:0;font-size:14px;color:var(--ink)}
 .qp-notes{margin:0;padding-left:18px;font-size:14px;color:var(--ink-soft)}
 .qp-notes li{overflow-wrap:anywhere}
-.qp-side{border-left:2px solid var(--line);padding-left:12px;display:flex;flex-direction:column;gap:6px}
+.qp-side{border-left:1px solid var(--line);padding-left:12px;display:flex;flex-direction:column;gap:6px}
 .qp-side h3{font-family:var(--sans);font-size:13px;font-weight:400;color:var(--ink-soft);letter-spacing:.06em;margin:0}
 .qp-cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .qp-cols>div{min-width:0}

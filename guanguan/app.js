@@ -111,7 +111,10 @@
     // 開場文案在資料檔 ENTRY_TEXT（motto、intro：每段一個陣列、一行一個字串）。
     const intro = (E.intro || []).map(b => `<div class="intro-block"><p>${b.map(esc).join('<br>')}</p></div>`).join('');
     // 2026-12-07 改版：品牌列（暫用標誌）在首頁也顯示，不再放置中大標誌；標語 → 山徑 → 說明，上下排列。
-    render(`<p class="intro-motto">${esc(E.motto || '')}</p>
+    // 標語依全形逗號切段（逗號留在前一段結尾），每段 inline-block：窄螢幕在逗號後換行、寬螢幕仍一行。
+    const mottoHTML = (E.motto || '').split('，').map((s, i, a) => i < a.length - 1 ? s + '，' : s)
+      .filter(s => s).map(s => `<span class="motto-seg">${esc(s)}</span>`).join('');
+    render(`<p class="intro-motto">${mottoHTML}</p>
       <div class="intro">${iconHTML('mountainPath', 'ic-mountain')}<div class="intro-text">
         ${intro}
       </div></div>

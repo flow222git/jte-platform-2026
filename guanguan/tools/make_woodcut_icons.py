@@ -16,8 +16,8 @@ _n = [0]
 
 def svg(name, w, h, title, body):
     _n[0] = 0
-    s = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" role="img"><title>%s</title><defs>%s</defs>%s</svg>\n'
-         % (w, h, title, GRAIN, body))
+    s = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" role="img"><title>%s</title><defs>%s</defs>%s</svg>\n'
+         % (w, h, w, h, title, GRAIN, body))
     io.open(os.path.join(OUT, name + '.svg'), 'w', encoding='utf-8', newline='\n').write(s)
 
 

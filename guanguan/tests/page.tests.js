@@ -126,7 +126,7 @@ T.suite('page', async () => {
       const mark = q(f, '.brand .brand-mark');
       T.ok(mark, '品牌列缺暫用標誌 .brand-mark');
       if (mark) {
-        T.ok(/^assets\/icons\/mark\.svg\?v=/.test(mark.getAttribute('src') || ''), '標誌 src 要帶 ?v= 版本號：' + mark.getAttribute('src'));
+        T.eq(mark.getAttribute('src'), 'assets/icons/mark.svg?v=' + VERSION, '標誌 src 要帶 ?v= 發版號');
         T.eq(mark.getAttribute('alt'), '', '標誌 alt 要是空字串');
         T.eq(mark.getAttribute('aria-hidden'), 'true', '標誌要 aria-hidden');
         T.ok(W.document.getElementById('logo').contains(mark), '標誌在首頁按鈕裡');
@@ -135,6 +135,14 @@ T.suite('page', async () => {
       T.ok(!q(f, '#app .ic-logo'), '首頁不該再有置中大標誌 .ic-logo');
       const motto = q(f, '#app .intro-motto'), mtn = q(f, '#app .ic-mountain'), blk = q(f, '#app .intro-block');
       T.ok(motto && mtn && blk, '首頁缺標語、山徑或說明');
+      if (motto) {
+        // 標語依全形逗號切段（每段 inline-block），窄螢幕在逗號後換行；文字仍是資料檔原文。
+        T.eq(motto.textContent, E.motto, '標語文字要等於 ENTRY_TEXT.motto');
+        T.eq(motto.querySelectorAll('.motto-seg').length, E.motto.split('，').filter(s => s).length, '標語依「，」切段，每段一個 .motto-seg');
+      }
+      const icoLinks = Array.from(W.document.querySelectorAll('link[rel*="icon"]'));
+      T.eq(icoLinks.length, 2, 'index.html 要有兩個 favicon link');
+      icoLinks.forEach(l => T.ok((l.getAttribute('href') || '').endsWith('?v=' + VERSION), 'favicon href 要以 ?v=' + VERSION + ' 結尾：' + l.getAttribute('href')));
       if (motto && mtn && blk) {
         T.ok(motto.compareDocumentPosition(mtn) & 4, '山徑要在標語之後');
         T.ok(mtn.compareDocumentPosition(blk) & 4, '說明要在山徑之後');
@@ -2196,7 +2204,8 @@ T.suite('page', async () => {
       T.eq(key.querySelectorAll('.ys-it').length, res.found === 'none' ? 1 : res.picked.length, '每個取出的爻一行');
       T.ok(key.querySelector('.ys-it').textContent.indexOf(rule.subject) >= 0, '稱呼用 subject');
       if (res.relations.length && key.querySelector('.ys-rel')) T.ok(key.querySelector('.ys-rel').textContent.indexOf(YT.relations[res.relations[0].type]) === 0, '關係句取 relations 文案');
-      T.eq(key.querySelectorAll('.ys-also').length, res.secondary.length, '一起標的爻各一行');
+      const shownSec = res.secondary.filter(s => res.picked.indexOf(s.position) < 0);
+      T.eq(key.querySelectorAll('.ys-also').length, shownSec.length, '一起標的爻各一行（和標出的爻同一爻的不重列）');
       T.eq(key.querySelector('.ys-half').textContent, YT.halfNote, '固定的只看生剋句');
       T.ok(zp.textContent.indexOf('用神') < 0 && zp.textContent.indexOf('伏神') < 0, '白話區不出現「用神」「伏神」');
       T.ok(!q(f, '#ys-add') && !q(f, '#ys-added'), '起卦前選的不顯示補標與補標標籤');
@@ -2646,6 +2655,11 @@ T.suite('page', async () => {
         T.ok(t.toLowerCase().indexOf(bad.toLowerCase()) < 0, k + ' 不得含 ' + bad));
       const vb = t.match(/viewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"/);
       T.ok(vb && +vb[1] === +it.w && +vb[2] === +it.h, k + ' 的 w／h 要等於 viewBox：' + (vb ? vb[1] + '×' + vb[2] : '無'));
+      // 固有尺寸：沒有 width／height 的 SVG 畫進 Canvas（分享圖卡）可能畫不出來或尺寸不對。
+      const root = new DOMParser().parseFromString(t, 'image/svg+xml').documentElement;
+      T.ok(root.hasAttribute('width') && root.hasAttribute('height'), k + ' 的根元素要有 width、height');
+      T.ok(+root.getAttribute('width') === +it.w && +root.getAttribute('height') === +it.h,
+        k + ' 的 width／height 要等於 GG.ICONS 的 w／h：' + root.getAttribute('width') + '×' + root.getAttribute('height'));
     }
   });
   await T.check('文字色對紙與區塊底的對比 ≥ 4.5；主按鈕紙色字對墨底 ≥ 4.5', async () => {
@@ -2661,6 +2675,11 @@ T.suite('page', async () => {
       const lum = rgb => { const c = rgb.map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
       const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
       ['--ink', '--ink-soft', '--ink-faint', '--accent', '--warn'].forEach(fg => ['--paper', '--card'].forEach(bg => {
+        const r = ratio(hex(fg), hex(bg));
+        T.ok(r >= 4.5, fg + ' 對 ' + bg + ' 對比 ' + r.toFixed(2) + ' 低於 4.5');
+      }));
+      // 標籤、動爻列等以 --accent-soft／--warn-soft 為底的文字（--ink-faint 不放在這兩種底上）
+      ['--ink', '--ink-soft', '--accent', '--warn'].forEach(fg => ['--accent-soft', '--warn-soft'].forEach(bg => {
         const r = ratio(hex(fg), hex(bg));
         T.ok(r >= 4.5, fg + ' 對 ' + bg + ' 對比 ' + r.toFixed(2) + ' 低於 4.5');
       }));
