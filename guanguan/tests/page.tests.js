@@ -1,7 +1,7 @@
 // 首頁 index.html 的發版檢查：本機 script 與樣式表都要帶同一個 ?v= 版本號，避免瀏覽器快取到新舊混搭的檔案。
 // 注意：這個測試檔用的是真實同源 localStorage（會建立並清掉測試資料），請在乾淨的瀏覽器設定檔（無個人資料）下執行。
 T.suite('page', async () => {
-  const VERSION = '3d22';
+  const VERSION = '3e1';
   const localRefs = async () => {
     const html = await (await fetch('../index.html', { cache: 'no-store' })).text();
     const refs = [];
@@ -95,7 +95,7 @@ T.suite('page', async () => {
   const icons = (f, names, where) => {
     const imgs = [...f.contentWindow.document.querySelectorAll('#app img')];
     names.forEach(n => {
-      const img = imgs.find(x => x.getAttribute('src') === 'assets/icons/' + n + '.webp?v=' + VERSION);
+      const img = imgs.find(x => x.getAttribute('src') === 'assets/icons/' + n + '.svg?v=' + VERSION);
       T.ok(img, where + ' 缺圖案 ' + n + '：' + imgs.map(x => x.getAttribute('src')).join('|'));
       if (!img) return;
       T.eq(img.getAttribute('alt'), '', n + ' 的 alt 要是空字串');
@@ -118,13 +118,34 @@ T.suite('page', async () => {
       T.ok(!q(f, '#enter-multi') && !E.single && !E.multi, '舊的單一／多法入口與文案應移除');
       T.ok(!/單一卜卦|多法合參/.test(q(f, '#app').textContent), '首頁不該再出現兩種入口的名稱');
       T.ok(q(f, '#hist'), '要有「我的問事紀錄」');
-      icons(f, ['logo', 'mountain-path', 'qian-coins', 'journal'], '首頁');
+      icons(f, ['mountain-path', 'qian-coins', 'journal'], '首頁');
+      T.ok(q(f, '#enter-jieqian img[src="assets/icons/phone-scan.svg?v=' + VERSION + '"]'), '線上解籤入口要有 phone-scan 圖');
+      // 2026-12-07 改版：首頁也顯示品牌列（暫用標誌＋觀觀），不再放置中的大標誌。
       const brand = W.document.querySelector('.brand');
-      T.eq(W.getComputedStyle(brand).display, 'none', '首頁有大 logo，品牌列要藏起來');
+      T.ok(W.getComputedStyle(brand).display !== 'none', '首頁也看得到品牌列');
+      const mark = q(f, '.brand .brand-mark');
+      T.ok(mark, '品牌列缺暫用標誌 .brand-mark');
+      if (mark) {
+        T.ok(/^assets\/icons\/mark\.svg\?v=/.test(mark.getAttribute('src') || ''), '標誌 src 要帶 ?v= 版本號：' + mark.getAttribute('src'));
+        T.eq(mark.getAttribute('alt'), '', '標誌 alt 要是空字串');
+        T.eq(mark.getAttribute('aria-hidden'), 'true', '標誌要 aria-hidden');
+        T.ok(W.document.getElementById('logo').contains(mark), '標誌在首頁按鈕裡');
+      }
+      T.eq(W.document.getElementById('logo').getAttribute('aria-label'), '觀觀首頁', '首頁按鈕 aria-label 不變');
+      T.ok(!q(f, '#app .ic-logo'), '首頁不該再有置中大標誌 .ic-logo');
+      const motto = q(f, '#app .intro-motto'), mtn = q(f, '#app .ic-mountain'), blk = q(f, '#app .intro-block');
+      T.ok(motto && mtn && blk, '首頁缺標語、山徑或說明');
+      if (motto && mtn && blk) {
+        T.ok(motto.compareDocumentPosition(mtn) & 4, '山徑要在標語之後');
+        T.ok(mtn.compareDocumentPosition(blk) & 4, '說明要在山徑之後');
+        T.ok(blk.compareDocumentPosition(q(f, '#enter')) & 4, '入口要在說明之後');
+        T.ok(q(f, '#enter').compareDocumentPosition(q(f, '#hist')) & 4, '紀錄連結要在入口之後');
+        T.ok(mtn.getBoundingClientRect().bottom <= blk.getBoundingClientRect().top + 1, '山徑不和說明並排（在說明上方）');
+      }
       q(f, '#enter').click();
       T.ok(W.getComputedStyle(brand).display !== 'none', '其他畫面要看得到品牌列');
       W.document.getElementById('logo').click();
-      T.eq(W.getComputedStyle(brand).display, 'none', '回首頁品牌列再藏起來');
+      T.ok(W.getComputedStyle(brand).display !== 'none', '回首頁品牌列照樣顯示');
       const GGi = W.GG;
       GGi.METHODS.forEach(m => T.ok(GGi.ICONS[m.icon], '方法 ' + m.id + ' 的圖示鍵不在 GG.ICONS：' + m.icon));
       GGi.JIAOBEI.results.forEach(x => T.ok(GGi.ICONS[x.icon], '擲筊結果 ' + x.id + ' 的圖示鍵不在 GG.ICONS：' + x.icon));
@@ -2603,5 +2624,56 @@ T.suite('page', async () => {
       T.ok(!('yongshen' in JSON.parse(calls[0].body)), '旗標關：請求不帶 yongshen');
       T.eq(W.document.querySelectorAll('.ai-ys-note').length, 0, '旗標關：新的一則也不標');
     } finally { made.forEach(id => st.remove(id)); f.remove(); }
+  });
+
+  // 2026-12-07 視覺改版：圖檔都在、SVG 安全；文字色對紙與區塊底的對比 ≥ 4.5。
+  await T.check('GG.ICONS 每一項的 SVG 都拿得到，且不含 script、外連、內嵌圖片、use、樣式表、foreignObject', async () => {
+    const I = window.GG.ICONS;
+    T.ok(I && I.v, '缺 GG.ICONS');
+    T.eq(I.v, VERSION, 'GG.ICONS.v 要等於發版號');
+    const keys = Object.keys(I).filter(k => k !== 'v');
+    T.ok(keys.length >= 17, '圖示太少：' + keys.length);
+    T.ok(!('logo' in I) && !('eye' in I) && I.mark && I.mark.file === 'mark.svg', 'logo 鍵改名 mark、eye 已刪');
+    for (const k of keys) {
+      const it = I[k];
+      T.ok(/\.svg$/.test(it.file), k + ' 要是 .svg：' + it.file);
+      T.ok(+it.w > 0 && +it.h > 0, k + ' 要有 w／h');
+      const res = await fetch('../assets/icons/' + it.file, { cache: 'no-store' });
+      T.eq(res.status, 200, k + ' 檔案拿不到：' + it.file);
+      const t = (await res.text()).trim();
+      T.ok(/^<svg[\s>]/.test(t), k + ' 內容要以 <svg 開頭');
+      ['<script', 'href=', '<image', '<use', '<style', '<foreignObject'].forEach(bad =>
+        T.ok(t.toLowerCase().indexOf(bad.toLowerCase()) < 0, k + ' 不得含 ' + bad));
+      const vb = t.match(/viewBox="0 0 (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)"/);
+      T.ok(vb && +vb[1] === +it.w && +vb[2] === +it.h, k + ' 的 w／h 要等於 viewBox：' + (vb ? vb[1] + '×' + vb[2] : '無'));
+    }
+  });
+  await T.check('文字色對紙與區塊底的對比 ≥ 4.5；主按鈕紙色字對墨底 ≥ 4.5', async () => {
+    const f = await openApp();
+    try {
+      const W = f.contentWindow, cs = W.getComputedStyle(W.document.documentElement);
+      const hex = name => {
+        const v = cs.getPropertyValue(name).trim();
+        const m = v.match(/^#([0-9a-f]{6})$/i);
+        T.ok(m, name + ' 要是六位色碼：' + v);
+        return m ? [0, 2, 4].map(i => parseInt(m[1].substr(i, 2), 16)) : [0, 0, 0];
+      };
+      const lum = rgb => { const c = rgb.map(x => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+      const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      ['--ink', '--ink-soft', '--ink-faint', '--accent', '--warn'].forEach(fg => ['--paper', '--card'].forEach(bg => {
+        const r = ratio(hex(fg), hex(bg));
+        T.ok(r >= 4.5, fg + ' 對 ' + bg + ' 對比 ' + r.toFixed(2) + ' 低於 4.5');
+      }));
+      const r = ratio(hex('--paper'), hex('--ink'));
+      T.ok(r >= 4.5, '主按鈕紙色字對墨底對比 ' + r.toFixed(2) + ' 低於 4.5');
+      T.eq(hex('--paper').join(','), '242,238,228', '--paper 為 #F2EEE4');
+      q(f, '#enter').click();
+      const btn = q(f, '#bar .btn-primary');
+      T.ok(btn, '問事頁要有主按鈕');
+      if (btn) {
+        const b = W.getComputedStyle(btn);
+        T.eq(b.backgroundColor, 'rgb(53, 54, 49)', '主按鈕墨色實心');
+      }
+    } finally { f.remove(); }
   });
 });

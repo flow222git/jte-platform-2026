@@ -72,7 +72,7 @@
   // 換畫面：內文進 #app，主按鈕進固定在底部的 #bar（沒有就收起）。
   function render(html, barHTML) {
     view++;
-    // 首頁有大 logo，品牌列只在其他畫面出現（showHome 會再加回 is-home）。
+    // is-home 標記首頁（showHome 會再加回）；品牌列各畫面都顯示。
     document.body.classList.remove('is-home');
     // 拍照辨識的預覽網址與照片只活在實體籤畫面；換畫面就收掉。
     if (GG.uiPhoto) GG.uiPhoto.release();
@@ -110,7 +110,8 @@
     const E = GG.ENTRY_TEXT || { title: '開始問事', sub: '', desc: '' };
     // 開場文案在資料檔 ENTRY_TEXT（motto、intro：每段一個陣列、一行一個字串）。
     const intro = (E.intro || []).map(b => `<div class="intro-block"><p>${b.map(esc).join('<br>')}</p></div>`).join('');
-    render(`${iconHTML('logo', 'ic-logo')}<p class="intro-motto">${esc(E.motto || '')}</p>
+    // 2026-12-07 改版：品牌列（暫用標誌）在首頁也顯示，不再放置中大標誌；標語 → 山徑 → 說明，上下排列。
+    render(`<p class="intro-motto">${esc(E.motto || '')}</p>
       <div class="intro">${iconHTML('mountainPath', 'ic-mountain')}<div class="intro-text">
         ${intro}
       </div></div>

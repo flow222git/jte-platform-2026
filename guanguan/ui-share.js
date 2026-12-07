@@ -1,10 +1,11 @@
 // 分享圖卡的繪圖與預覽面板。內容由 GG.share（core/share.js）整理，這裡只負責畫：
-// Canvas 2D 畫 1080×1350（4:5）圖卡，宣紙底、墨字、松綠細線，不用 emoji、不載外部 script。
+// Canvas 2D 畫 1080×1350（4:5）圖卡，和紙底、墨字、細線，不用 emoji、不載外部 script。
 // 圖完全在本機產生，不呼叫網路；PNG 由 Canvas 輸出，不含 EXIF 或位置。
 (() => {
   const GG = window.GG = window.GG || {};
   const W = 1080, H = 1350, M = 96;
-  const C = { paper: '#f6f3ec', card: '#fffdf8', ink: '#23211c', soft: '#5c574c', faint: '#938c7e', line: '#e4ddcf', accent: '#3a5a52', warn: '#9a6a4a' };
+  // 色票同 guanguan.css 的 :root 代幣（2026-12-07 和紙、墨改版）；line 為 rgba(53,54,49,.2) 疊在 paper 上的實色。
+  const C = { paper: '#F2EEE4', card: '#EDE7DA', ink: '#353631', soft: '#5C5950', faint: '#6C675D', line: '#CCC9C0', accent: '#56604A', warn: '#74503C' };
   const SERIF = '"Noto Serif TC","Songti TC","PMingLiU",serif';
   const SANS = '"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif';
   const NO_START = '，。、；：！？）」』》〉…,.;:!?)';
@@ -346,7 +347,7 @@
     ctx.restore();
   }
 
-  // 畫圖卡；logo 為已載入的 Image（可為 null，頁尾只畫文字）。回傳實際用的限制（測試用）。
+  // 畫圖卡；logo 為已載入的暫用標誌 Image（可為 null，頁尾只畫文字）。回傳實際用的限制（測試用）。
   function draw(canvas, d, logo) {
     canvas.width = W; canvas.height = H;
     const ctx = canvas.getContext('2d');
@@ -383,7 +384,7 @@
   }
 
   const loadLogo = () => new Promise(res => {
-    const I = GG.ICONS && GG.ICONS.logo;
+    const I = GG.ICONS && GG.ICONS.mark;
     if (!I) { res(null); return; }
     const img = new Image();
     img.onload = () => res(img); img.onerror = () => res(null);
