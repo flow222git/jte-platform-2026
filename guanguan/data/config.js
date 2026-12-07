@@ -44,33 +44,33 @@
     aiSlipPhotoConsent: '按下『送出辨識』後，這張照片會經 Cloudflare 送到 Anthropic 的 Claude 辨識籤紙上的字。照片在送出前已縮小並移除拍攝資訊（含位置），本工具不保存照片；照片中若有人臉或其他個人資料，請先避開再拍。',
     aiLabel: 'AI 詮釋，非經文；依傳統框架解讀。'
   };
-  // 裝飾圖案（使用者提供，webp，360px 內）：檔名與原始像素尺寸。顯示大小由 guanguan.css 的 class 控制。
+  // 裝飾圖案（2026-12-07 改版：木版風 SVG）：檔名與 viewBox 尺寸。顯示大小由 guanguan.css 的 class 控制。
+  // 圖由 guanguan/tools/make_woodcut_icons.py 產生，清單與用途見 assets/icons/woodcut-manifest.json；改圖改產生器再重跑，不手改 SVG。
+  // mark 是品牌列的暫用標誌（觀卦），正式標誌未定案；favicon 仍用舊圖（index.html）。
   // v 與 index.html 的 ?v= 發版號一致（page.tests.js 核對）。
   GG.ICONS = {
-    v: '3d22',
-    eye: { file: 'eye.webp', w: 359, h: 360 },
-    logo: { file: 'logo.webp', w: 640, h: 637 },
-    mountainPath: { file: 'mountain-path.webp', w: 360, h: 338 },
-    qianCoins: { file: 'qian-coins.webp', w: 360, h: 355 },
-    moon: { file: 'moon.webp', w: 350, h: 360 },
-    guaCard: { file: 'gua-card.webp', w: 342, h: 360 },
+    v: '3e1',
+    mark: { file: 'mark.svg', w: 300, h: 300 },
+    mountainPath: { file: 'mountain-path.svg', w: 600, h: 400 },
+    qianCoins: { file: 'qian-coins.svg', w: 360, h: 360 },
+    moon: { file: 'moon.svg', w: 360, h: 360 },
+    guaCard: { file: 'gua-card.svg', w: 360, h: 360 },
     // 方法圖示（鍵名寫在 GG.METHODS[].icon）與各畫面標頭。
-    jiaobei: { file: 'jiaobei.webp', w: 360, h: 357 },
-    plum: { file: 'plum.webp', w: 356, h: 360 },
-    yarrow: { file: 'yarrow.webp', w: 357, h: 360 },
-    qianSlip: { file: 'qian-slip.webp', w: 359, h: 360 },
+    jiaobei: { file: 'jiaobei.svg', w: 360, h: 360 },
+    plum: { file: 'plum.svg', w: 360, h: 360 },
+    yarrow: { file: 'yarrow.svg', w: 360, h: 360 },
+    qianSlip: { file: 'qian-slip.svg', w: 360, h: 360 },
     // 擲筊三種結果（鍵名寫在 GG.JIAOBEI.results[].icon），放在結果文字旁。
-    jiaobeiSheng: { file: 'jiaobei-sheng.webp', w: 240, h: 81 },
-    jiaobeiYin: { file: 'jiaobei-yin.webp', w: 240, h: 76 },
-    jiaobeiXiao: { file: 'jiaobei-xiao.webp', w: 240, h: 72 },
-    journal: { file: 'journal.webp', w: 359, h: 360 },
-    heshen: { file: 'heshen.webp', w: 346, h: 360 },
+    jiaobeiSheng: { file: 'jiaobei-sheng.svg', w: 240, h: 80 },
+    jiaobeiYin: { file: 'jiaobei-yin.svg', w: 240, h: 80 },
+    jiaobeiXiao: { file: 'jiaobei-xiao.svg', w: 240, h: 80 },
+    journal: { file: 'journal.svg', w: 360, h: 360 },
+    heshen: { file: 'heshen.svg', w: 360, h: 360 },
     // AI 解讀／解籤／合參／建議按鈕裡的小圖。
-    aiCompanion: { file: 'ai-companion.webp', w: 354, h: 360 },
+    aiCompanion: { file: 'ai-companion.svg', w: 360, h: 360 },
     // 錯誤、讀不到字、AI 失敗等狀態訊息旁的小圖。
-    cloudSun: { file: 'cloud-sun.webp', w: 359, h: 360 },
-    // 拍照辨識按鈕的圖示（app.js 用 iconHTML('camera', 'ic-camera')）。
-    camera: { file: 'phone-scan.webp', w: 360, h: 360 }
-    // eye-simple.webp 為備用圖檔，目前沒有使用。
+    cloudSun: { file: 'cloud-sun.svg', w: 360, h: 360 },
+    // 拍照辨識按鈕與線上解籤入口的圖示（app.js 用 iconHTML('camera', …)）。
+    camera: { file: 'phone-scan.svg', w: 360, h: 360 }
   };
 })();

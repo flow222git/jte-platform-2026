@@ -9,6 +9,7 @@
 - 子專案三 3b 設計（擲筊與六十甲子籤）：`docs/superpowers/specs/2026-12-02-guanguan-qian-3b-design.md`
 - 子專案三 3c 設計（拍照辨籤）：`docs/superpowers/specs/2026-12-02-guanguan-photo-3c-design.md`
 - 子專案三 3d 設計（多籤系與吉凶）：`docs/superpowers/specs/2026-12-02-guanguan-multi-3d-design.md`
+- 視覺改版（和紙、墨與木版插圖）：`docs/superpowers/specs/2026-12-07-guanguan-woodcut-restyle-design.md`
 - 原典查證：`guanguan/docs/`（`text-verification.md`、`zhuxi-v1-verification.md`、`jieqi-verification.md`、`najia-verification.md`、`lunar-verification.md`、`meihua-verification.md`、`qian-verification.md`）
 - 需求檢查清單與審查結果：`guanguan/docs/requirements-checklist.md`
 
