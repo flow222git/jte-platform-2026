@@ -1,0 +1,27 @@
+{
+  "note": "觀觀的木版風插圖。全部由 guanguan/tools/make_woodcut_icons.py 畫出，改圖請改程式再重跑。",
+  "author": "Claude Code（依使用者看過並同意的樣張，2026-12-07）",
+  "source": "觀觀專案原創",
+  "aiGenerated": true,
+  "reference": "畫法參考參參的木版畫（稜角色塊、刀痕紋理）；沒有使用參參的任何圖檔。",
+  "assets": [
+    { "file": "mark.svg", "usage": "品牌列的暫用標誌（觀卦）；正式標誌未定案" },
+    { "file": "mountain-path.svg", "usage": "首頁主圖：兩山之間的關口" },
+    { "file": "qian-coins.svg", "usage": "首頁「開始問事」入口" },
+    { "file": "phone-scan.svg", "usage": "線上解籤入口、拍照按鈕" },
+    { "file": "journal.svg", "usage": "問事紀錄" },
+    { "file": "gua-card.svg", "usage": "問事頁方法清單標頭" },
+    { "file": "yarrow.svg", "usage": "六爻" },
+    { "file": "plum.svg", "usage": "梅花易數" },
+    { "file": "jiaobei.svg", "usage": "擲筊" },
+    { "file": "qian-slip.svg", "usage": "求籤" },
+    { "file": "moon.svg", "usage": "靜心" },
+    { "file": "heshen.svg", "usage": "多法合參" },
+    { "file": "ai-companion.svg", "usage": "AI 按鈕" },
+    { "file": "cloud-sun.svg", "usage": "讀不到、出錯時的訊息" },
+    { "file": "jiaobei-sheng.svg", "usage": "聖筊" },
+    { "file": "jiaobei-yin.svg", "usage": "陰筊" },
+    { "file": "jiaobei-xiao.svg", "usage": "笑筊" }
+  ],
+  "legacy": "同資料夾的 .webp 是改版前使用者提供的彩色圖；favicon-32.png、favicon-180.png 仍在使用，其餘改版後不再被引用，暫時保留。"
+}
