@@ -37,7 +37,7 @@
   const PAUSE_MS = 700; // 每爻擲完停一下再長出（ven-i 同值）
   let draft = null; // 進行中的這一卦：問題、設定、已擲錢面或已分蓍的爻；第六爻完成存檔後帶 saved
   let view = 0;     // 每次換畫面加一，讓延遲重繪不會蓋掉使用者已切走的畫面
-  // 解盤後對談（試玩版）：只在記憶體。同一筆紀錄的判讀頁重繪（追記、回顧後）保留；換到別的畫面就清空（見 render）。
+  // 解盤後對談（試玩版）：只在記憶體。同一個對象（單筆紀錄或一席）的頁面重繪保留；換到別的畫面就清空（見 render）。
   let talkMem = null;
   // 網址 ?trial=talk／?trial=off 切換這台裝置的對談本機開關（只動 CONFIG.aiTalkTrialKey 這個鍵）。
   if (GG.ai && GG.ai.applyTrialParam) GG.ai.applyTrialParam(window.location.search);
@@ -74,7 +74,8 @@
   const startsOf = (s, id) => (Array.isArray(s.castStarts) ? s.castStarts : []).filter(x => x && x.methodId === id).length;
 
   // 換畫面：內文進 #app，主按鈕進固定在底部的 #bar（沒有就收起）。
-  // talkId：判讀頁傳入紀錄 id；與記憶體中的對談同一筆才保留，其餘一律清空（還沒回來的請求結果因此丟掉）。
+  // talkId：判讀頁傳入紀錄 id、合參總結頁傳入 'session:' + 席 id（對談對象的 key）；與記憶體中的對談同一個對象才保留，
+  // 其餘一律清空（還沒回來的請求結果因此丟掉）。
   function render(html, barHTML, talkId) {
     view++;
     if (talkMem && (talkId == null || talkMem.id !== talkId)) talkMem = null;
@@ -1419,7 +1420,7 @@
         ${GG.diagramUI.html(GG.share.diagramOf(r))}
         ${ys.ai && GG.CONFIG.aiSendYongshen !== true ? `<p class="fine" id="ys-ai-note">${esc(GG.YONGSHEN.text.aiNotYet)}</p>` : ''}
         <section class="ai" id="ai" aria-labelledby="ai-h"></section>
-        ${talkSlot(r)}`)}
+        ${talkSlot(recordTalk(r))}`)}
       ${zoneOrig(`${riskHTML(r)}
         <p class="frame-note">${esc(GG.CONFIG.frameNote)}</p>
         <div class="anchor"><p class="lit-label">${esc(a.title)}</p><p class="orig">${esc(a.original)}</p></div>
@@ -1450,7 +1451,7 @@
     bindYsBackfill(r);
     // 2b-2：這一卦有標出結果、而且會送出這份標示時，逐則標示哪一則 AI 解讀沒有參考
     aiSection(r, by('ai'), { plain: GG.ZONE_TEXT.liuyaoAi, ysMarked: !!ys.ai && GG.CONFIG.aiSendYongshen === true });
-    talkSection(r, by('talk'));
+    talkSection(recordTalk(r), by('talk'));
     bindRecord(r);
   }
 
@@ -1515,7 +1516,7 @@
         </section>
         ${GG.diagramUI.html(GG.share.diagramOf(r))}
         <section class="ai" id="ai" aria-labelledby="ai-h"></section>
-        ${talkSlot(r)}`)}
+        ${talkSlot(recordTalk(r))}`)}
       ${zoneOrig(`${riskHTML(r)}
         <p class="frame-note">${esc(N.frame)}</p>
         <div class="anchor mh-quote">
@@ -1548,7 +1549,7 @@
       canAsk: GG.CONFIG.aiMeihua === true, ask: () => GG.ai.interpretMeihua(r),
       consent: GG.CONFIG.aiMeihuaConsent, title: N.ai.title, first: N.ai.button, redo: N.ai.redo, plain: N.ai.plain
     });
-    talkSection(r, by('talk'));
+    talkSection(recordTalk(r), by('talk'));
     bindRecord(r);
   }
 
@@ -1675,7 +1676,7 @@
         ${paperHTML(slip)}
         ${seatTotal}
         <section class="ai" id="ai" aria-labelledby="ai-h"></section>
-        ${talkSlot(r)}`)}
+        ${talkSlot(recordTalk(r))}`)}
       ${zoneOrig(`${riskHTML(r)}
         <p class="frame-note">${esc(slip.textSource === 'user' ? QT.userFrame : QT.of(trad, 'frame'))}</p>
         ${origBody}
@@ -1692,7 +1693,7 @@
       ask: () => GG.ai.interpretQian(r),
       consent: GG.CONFIG.aiQianConsent, title: QT.aiTitle, first: QT.aiButton, redo: QT.aiRedo, plain: QT.plain
     });
-    talkSection(r, by('talk'));
+    talkSection(recordTalk(r), by('talk'));
     bindRecord(r);
   }
 
@@ -1837,27 +1838,49 @@
   }
 
   // ───── 解盤後對談（試玩版，mode:'talk'）─────
-  // 只在開關開啟（CONFIG.aiTalk 或本機開關）且這筆紀錄組得出原本的 AI 請求時，白話區最下面才有這一區；否則 DOM 裡沒有。
-  // 對談只放在記憶體（talkMem）：不寫 localStorage、不寫進紀錄、不進分享圖卡。按「開始」不送任何請求，按「送出」才送。
+  // 對象（subject）是單筆紀錄（判讀頁，recordTalk）或一席（合參總結頁，sessionTalk），兩者共用同一套畫面、文案與行為：
+  // { key: 記憶體鍵, base(): 原本的 AI 請求或 null, latestText(): 可帶入的最新 AI 文字, consent, includeLabel, call(turns, reading) }。
+  // 只在開關開啟（CONFIG.aiTalk 或本機開關）且對象組得出原本的 AI 請求時，才有這一區；否則 DOM 裡沒有。
+  // 對談只放在記憶體（talkMem）：不寫 localStorage、不寫進紀錄或席、不進分享圖卡。按「開始」不送任何請求，按「送出」才送。
   // 對談者的回覆一律用 textContent 顯示（保留換行）。
-  const talkOn = r => !!(GG.ai && GG.ai.talkEnabled && GG.TALK_TEXT && GG.ai.talkEnabled() && GG.ai.talkBase(r));
-  const talkSlot = r => (talkOn(r) ? '<section class="talk" id="talk"></section>' : '');
+  const talkOn = t => !!(GG.ai && GG.ai.talkEnabled && GG.TALK_TEXT && GG.ai.talkEnabled() && t.base());
+  const talkSlot = t => (talkOn(t) ? '<section class="talk" id="talk"></section>' : '');
   const TALK_TURNS_MAX = 16; // 一段對談含回覆最多 16 則
+  const lastText = list => {
+    const ok = (Array.isArray(list) ? list : []).filter(a => a && typeof a.text === 'string' && a.text.trim());
+    return ok.length ? ok[ok.length - 1].text : '';
+  };
   // 最新一則 AI 解讀文字（讀存檔，含這次在 AI 區剛取得的；存不了時退回畫面上這筆）。
-  function latestAiText(r) {
-    const x = store.get(r.id) || r;
-    const list = (Array.isArray(x.aiReadings) ? x.aiReadings : []).filter(a => a && typeof a.text === 'string' && a.text.trim());
-    return list.length ? list[list.length - 1].text : '';
-  }
-  // started：按過「開始」；reading：開始時決定要帶入的 AI 解讀文字（沒勾或沒有就是空字串）；seq：用來丟掉結束或離開後才回來的結果。
+  const latestAiText = r => lastText((store.get(r.id) || r).aiReadings);
+  // 單筆紀錄（六爻／梅花／籤判讀頁）。key 沿用紀錄 id。
+  const recordTalk = r => ({
+    key: r.id,
+    base: () => GG.ai.talkBase(r),
+    latestText: () => latestAiText(r),
+    consent: () => GG.CONFIG.aiTalkConsent,
+    includeLabel: () => GG.TALK_TEXT.includeReading,
+    call: (turns, reading) => GG.ai.talk(r, turns, reading)
+  });
+  // 一席（合參總結頁）：席已占完、各方法紀錄齊全、組得出合參請求才有。可帶入的是這一席最新一則 AI 合參文字（讀存檔，含剛取得的）。
+  const sessionTalkKey = id => 'session:' + id;
+  const sessionTalk = (s, recs) => ({
+    key: sessionTalkKey(s.id),
+    base: () => (GG.ai.talkBaseSession && s.status === 'complete' && recs.length === s.plannedMethods.length && recs.every(Boolean)
+      ? GG.ai.talkBaseSession(s, recs) : null),
+    latestText: () => lastText((sessions.get(s.id) || s).synthesis),
+    consent: () => GG.CONFIG.aiTalkConsentSession,
+    includeLabel: () => GG.TALK_TEXT.includeSynthesis,
+    call: (turns, reading) => GG.ai.talkSession(s, recs, turns, reading)
+  });
+  // started：按過「開始」；reading：開始時決定要帶入的 AI 文字（沒勾或沒有就是空字串）；seq：用來丟掉結束或離開後才回來的結果。
   const newTalk = id => ({ id, mode: 'closed', started: false, withReading: true, reading: '', turns: [], pending: false, error: '', draft: '', seq: 0, redraw: null });
-  function talkSection(r, box) {
+  function talkSection(t, box) {
     if (!box) return;
-    if (!talkOn(r)) { box.remove(); return; }
+    if (!talkOn(t)) { box.remove(); return; }
     const TT = GG.TALK_TEXT;
-    if (!talkMem || talkMem.id !== r.id) talkMem = newTalk(r.id);
+    if (!talkMem || talkMem.id !== t.key) talkMem = newTalk(t.key);
     const mem = talkMem;
-    // 同一筆紀錄的判讀頁重繪時換成新的 box；還在跑的請求回來後用最新的 draw 畫。
+    // 同一個對象的頁面重繪時換成新的 box；還在跑的請求回來後用最新的 draw 畫。
     mem.redraw = draw;
     function draw(focusId) {
       if (!box.isConnected) return;
@@ -1872,14 +1895,14 @@
         box.appendChild(actions);
         if (mem.started) box.appendChild(el('p', 'fine', TT.resumeNote));
       } else if (mem.mode === 'consent') {
-        box.appendChild(el('p', 'fine', GG.CONFIG.aiTalkConsent));
-        if (latestAiText(r)) {
+        box.appendChild(el('p', 'fine', t.consent()));
+        if (t.latestText()) {
           const lab = el('label', 'field inline talk-with');
           const c = el('input');
           c.type = 'checkbox'; c.id = 'talk-with'; c.checked = mem.withReading;
           c.onchange = () => { mem.withReading = c.checked; };
           lab.appendChild(c);
-          lab.appendChild(document.createTextNode(TT.includeReading));
+          lab.appendChild(document.createTextNode(t.includeLabel()));
           box.appendChild(lab);
         }
         const actions = el('div', 'actions');
@@ -1887,7 +1910,7 @@
         go.type = 'button'; go.id = 'talk-start';
         go.onclick = () => {
           // 只決定要不要帶入解讀文字，不送任何請求。
-          const txt = latestAiText(r);
+          const txt = t.latestText();
           mem.reading = txt && mem.withReading ? txt : '';
           mem.started = true; mem.mode = 'open';
           draw('talk-input');
@@ -1943,8 +1966,8 @@
         end.type = 'button'; end.id = 'talk-end';
         // 結束：清空這段對談、回到只剩入口；不確認、不追問、不總結。還沒回來的請求結果丟掉。
         end.onclick = () => {
-          talkMem = newTalk(r.id);
-          talkSection(r, box);
+          talkMem = newTalk(t.key);
+          talkSection(t, box);
           refocus(by('talk-open'));
         };
         actions.appendChild(end);
@@ -1968,7 +1991,7 @@
       mem.pending = true; mem.error = '';
       const seq = ++mem.seq;
       mem.redraw();
-      const res = await GG.ai.talk(r, mem.turns.map(t => ({ role: t.role, text: t.text })), mem.reading);
+      const res = await t.call(mem.turns.map(x => ({ role: x.role, text: x.text })), mem.reading);
       if (talkMem !== mem || seq !== mem.seq) return; // 已離開這一頁或按了結束：結果丟掉
       mem.pending = false;
       if (res.ok) mem.turns.push({ role: 'assistant', text: res.reply });
@@ -2139,6 +2162,7 @@
         <div class="actions"><button type="button" data-open="${esc(rid)}">看這一占的完整判讀</button></div></article>`;
     }).join('');
     const nx = GG.session.next(s);
+    const talk = sessionTalk(s, recs); // 解盤後對談（試玩版）：對象是這一席
     render(`${backLink()}${iconHTML('heshen', 'ic-head')}${head('多法合參 · 總結', complete ? '這一席的合參' : '這一席還沒占完', '')}
       <div class="buyi-q">你問：${esc(s.question)}</div>
       <p class="fine">開席 ${esc(fmt(s.createdAt))}・${s.plannedMethods.length} 種方法・已占 ${rids.length}</p>
@@ -2146,9 +2170,10 @@
       <div class="hs-cards">${cards}</div>
       ${riskHTML({ question: s.question })}
       <section class="ai" id="syn" aria-labelledby="syn-h"></section>
+      ${talkSlot(talk)}
       <div class="actions"><button type="button" id="sshare">${esc(GG.SHARE_TEXT.button)}</button><button type="button" id="hist">看紀錄</button><button type="button" class="danger" id="sdel">刪除這一席</button></div>
       <div id="share-box"></div>`,
-    nx ? `<button type="button" class="btn btn-primary" id="cont">繼續占：${esc(methodName(nx.id))}</button>` : '');
+    nx ? `<button type="button" class="btn btn-primary" id="cont">繼續占：${esc(methodName(nx.id))}</button>` : '', talk.key);
     by('back').onclick = showHome;
     by('hist').onclick = showHistory;
     if (by('cont')) by('cont').onclick = () => showTurn(s.id);
@@ -2157,6 +2182,7 @@
     by('sshare').onclick = () => GG.shareUI.open(by('share-box'),
       show => GG.share.sessionCards((sessions.get(s.id) || s), rids.map(rid => store.get(rid)), { showQuestion: show }), (i, n) => GG.share.fileName(s.createdAt, i, n));
     synthesisSection(s, recs, by('syn'));
+    talkSection(talk, by('talk'));
   }
 
   // AI 合參區：設定未開啟時不出現按鈕（已有的合參紀錄照樣顯示）；只在按下時送出，結果以 addSynthesis 追加。
@@ -2216,6 +2242,8 @@
         if (res.chartDropped) entry.chartDropped = true; // 只在這次畫面顯示，不存進紀錄
         items.push(entry);
         state = 'idle';
+        // 對談告知畫面開著時重畫，讓「帶入合參文字」勾選框跟著出現（只重畫對談區，不清掉對談）。
+        if (v === view && talkMem && talkMem.id === sessionTalkKey(s.id) && talkMem.mode === 'consent' && talkMem.redraw) talkMem.redraw();
       } else {
         state = 'error'; error = res.error; errorChartDropped = !!res.chartDropped;
       }

@@ -1,7 +1,7 @@
 // 首頁 index.html 的發版檢查：本機 script 與樣式表都要帶同一個 ?v= 版本號，避免瀏覽器快取到新舊混搭的檔案。
 // 注意：這個測試檔用的是真實同源 localStorage（會建立並清掉測試資料），請在乾淨的瀏覽器設定檔（無個人資料）下執行。
 T.suite('page', async () => {
-  const VERSION = '3e2';
+  const VERSION = '3e3';
   const localRefs = async () => {
     const html = await (await fetch('../index.html', { cache: 'no-store' })).text();
     const refs = [];
@@ -2907,6 +2907,135 @@ T.suite('page', async () => {
       T.eq(talkCount(f, '.talk-msg'), 2, '同一筆紀錄重繪後對談保留');
       T.ok(text(f).indexOf('測試追記') >= 0, '追記已存');
     } finally { made.forEach(id => st.remove(id)); f.remove(); }
+  });
+
+  // ───── 解盤後對談：合參總結頁（對象是一席，2026-12-08）─────
+  // 建一席六爻＋梅花；attach 為 false 時只占了第一種（席未完成）。測試資料在各自的 finally 刪除。
+  const talkSeat = (GG, rs, ss, made, sids, attach) => {
+    const b0 = ysBase();
+    const s = GG.session.create({ question: b0.question, timezone: 'Asia/Taipei', plannedMethods: [{ id: 'liuyao', castOption: 'coins' }, { id: 'meihua', castOption: 'numbers' }] });
+    const a = GG.reading.create(Object.assign({ sessionId: s.id }, b0));
+    const m = GG.reading.createMeihua({ question: b0.question, castAt: b0.castAt, timezone: 'Asia/Taipei', meihuaInput: { method: 'numbers', numbers: [12, 34] }, sessionId: s.id });
+    T.ok(ss.add(s).ok && rs.add(a).ok && rs.add(m).ok, '測試席沒有存入'); made.push(a.id, m.id); sids.push(s.id);
+    T.ok(ss.attachReading(s.id, a.id, 'liuyao').ok);
+    if (attach !== false) T.ok(ss.attachReading(s.id, m.id, 'meihua').ok);
+    return { id: s.id, recs: [a, m] };
+  };
+  const openSeat = (f, sid) => { q(f, '#logo').click(); q(f, '#hist').click(); q(f, `[data-sid="${sid}"]`).click(); };
+
+  await T.check('對談（合參總結頁）：旗標關、沒有本機開關時 DOM 沒有對談區；開關開但席未完成、aiSynthesis 關也沒有；占完才出現在 AI 合參區之後', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, rs = GG.store.create(), ss = GG.sessionStore.create(), made = [], sids = [];
+    const key = GG.CONFIG.aiTalkTrialKey, prev = W.localStorage.getItem(key);
+    try {
+      W.localStorage.removeItem(key);
+      T.eq(GG.CONFIG.aiTalk, false, '設定檔 aiTalk 預設關閉');
+      const done = talkSeat(GG, rs, ss, made, sids);
+      const open = talkSeat(GG, rs, ss, made, sids, false);
+      openSeat(f, done.id);
+      await waitFor(f, '.hs-card');
+      T.ok(!q(f, '#talk') && !q(f, '.talk') && !q(f, '#talk-open'), '旗標關：合參頁 DOM 裡不該有對談區');
+      T.ok(text(f).indexOf(GG.TALK_TEXT.entry) < 0, '旗標關：畫面不該有入口文字');
+      GG.CONFIG.aiTalk = true; // 只改 iframe 內的記憶體
+      openSeat(f, open.id);
+      await waitFor(f, '.hs-card');
+      T.ok(!q(f, '#talk'), '席未完成：沒有對談區');
+      GG.CONFIG.aiSynthesis = false;
+      openSeat(f, done.id);
+      await waitFor(f, '.hs-card');
+      T.ok(!q(f, '#talk'), 'aiSynthesis 關：沒有對談區');
+      GG.CONFIG.aiSynthesis = true;
+      openSeat(f, done.id);
+      await waitFor(f, '#talk-open');
+      T.ok(q(f, '#syn').compareDocumentPosition(q(f, '#talk')) & 4, '對談區在 AI 合參區之後');
+      T.eq(q(f, '#talk .tag').textContent, GG.TALK_TEXT.trialTag, '旁邊標「試驗中」');
+      noHScroll(f, '合參頁對談入口');
+    } finally {
+      made.forEach(id => rs.remove(id)); sids.forEach(id => ss.remove(id));
+      if (prev === null) W.localStorage.removeItem(key); else W.localStorage.setItem(key, prev);
+      f.remove();
+    }
+  });
+
+  await T.check('對談（合參總結頁）：告知用合參版；勾選框帶最新合參文字；base＝合參請求；請 AI 合參後對談保留且新合參可帶入；看完整判讀後回來已清空；不寫 localStorage', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, TT = GG.TALK_TEXT, rs = GG.store.create(), ss = GG.sessionStore.create(), made = [], sids = [];
+    try {
+      GG.CONFIG.aiTalk = true;
+      const seat = talkSeat(GG, rs, ss, made, sids);
+      // 沒有合參文字：沒有勾選框、不帶 reading
+      openSeat(f, seat.id);
+      let calls = talkFetch(W, { status: 200, body: { reply: '好', model: 'x' } });
+      (await waitFor(f, '#talk-open')).click();
+      T.ok(q(f, '#talk').textContent.indexOf(GG.CONFIG.aiTalkConsentSession) >= 0, '合參頁用合參版告知');
+      T.ok(q(f, '#talk').textContent.indexOf(GG.CONFIG.aiTalkConsent) < 0, '合參頁不用單筆版告知');
+      T.ok(!q(f, '#talk-with'), '沒有合參文字時沒有勾選框');
+      q(f, '#talk-start').click();
+      T.eq(calls.length, 0, '按開始不送');
+      await talkSend(f, '沒有合參也想問', 1);
+      T.eq(calls.length, 1);
+      T.ok(!('reading' in calls[0]), '不帶 reading');
+      T.eq(calls[0].base.mode, 'synthesis', 'base 是合參請求');
+      const recsNow = () => seat.recs.map(r => rs.get(r.id));
+      T.deepEq(calls[0].base, jsonOf(GG.ai.talkBaseSession(ss.get(seat.id), recsNow())), 'base＝talkBaseSession');
+      T.deepEq(calls[0].base, jsonOf(GG.ai.buildSynthesisRequest(ss.get(seat.id), recsNow())), 'base＝buildSynthesisRequest');
+      q(f, '#talk-end').click();
+      // 有合參文字：勾選框預設勾、文字是合參版、帶最新一則
+      T.ok(ss.addSynthesis(seat.id, { text: '舊的合參', model: 'm1' }).ok);
+      T.ok(ss.addSynthesis(seat.id, { text: '最新的合參', model: 'm2' }).ok);
+      openSeat(f, seat.id);
+      const before = lsDump(W);
+      calls = talkFetch(W, { status: 200, body: { reply: '回一句', model: 'x' } });
+      (await waitFor(f, '#talk-open')).click();
+      const cb = q(f, '#talk-with');
+      T.ok(cb && cb.checked, '有合參文字時出現勾選框且預設勾');
+      T.ok(cb && cb.closest('label').textContent.indexOf(TT.includeSynthesis) >= 0, '勾選框用合參版文字');
+      T.ok(cb && cb.closest('label').textContent.indexOf(TT.includeReading) < 0, '不用單筆版文字');
+      q(f, '#talk-start').click();
+      await talkSend(f, '想再問', 1);
+      T.eq(calls[0].reading, '最新的合參', '帶最新一則合參文字');
+      T.eq(lsDump(W), before, 'localStorage（含席與紀錄）在對談前後逐字相同');
+      T.ok(JSON.stringify(ss.get(seat.id)).indexOf('回一句') < 0, '對談不寫進席');
+      noHScroll(f, '合參頁對談區');
+      // 請 AI 合參：只重畫合參區，進行中的對談保留
+      W.fetch = (url, init) => {
+        const b = JSON.parse(init.body);
+        const body = b.mode === 'synthesis' ? { reading: '剛取得的合參', model: 'syn' } : { reply: '第二句回覆', model: 'x' };
+        calls.push(b);
+        return W.Promise.resolve({ status: 200, json: () => W.Promise.resolve(body) });
+      };
+      q(f, '#syn-go').click();
+      await until(() => text(f).indexOf('剛取得的合參') >= 0);
+      T.eq(talkCount(f, '.talk-msg'), 2, '請 AI 合參後對談仍在');
+      T.ok(q(f, '#talk-input'), '輸入框仍在');
+      // 結束後重開：帶的是剛取得的合參
+      q(f, '#talk-end').click();
+      q(f, '#talk-open').click();
+      q(f, '#talk-start').click();
+      await talkSend(f, '再問一句', 1);
+      T.eq(calls[calls.length - 1].mode, 'talk');
+      T.eq(calls[calls.length - 1].reading, '剛取得的合參', '新取得的合參文字可帶入');
+      // 告知畫面開著時取得合參：勾選框跟著出現（用沒有合參的新席）
+      const seat2 = talkSeat(GG, rs, ss, made, sids);
+      openSeat(f, seat2.id);
+      (await waitFor(f, '#talk-open')).click();
+      T.ok(!q(f, '#talk-with'), '新席沒有勾選框');
+      q(f, '#syn-go').click();
+      await until(() => q(f, '#talk-with'));
+      T.ok(q(f, '#talk-with').checked && q(f, '#talk-start'), '取得合參後告知畫面出現勾選框');
+      // 看這一占的完整判讀 → 回來：已清空
+      q(f, '#talk-start').click();
+      await talkSend(f, '離開前一句', 1);
+      T.eq(talkCount(f, '.talk-msg'), 2);
+      q(f, '[data-open]').click();
+      await waitFor(f, '#zone-plain');
+      openSeat(f, seat2.id);
+      await waitFor(f, '#talk-open');
+      T.ok(!q(f, '.talk-msg') && q(f, '#talk').textContent.indexOf(TT.resumeNote) < 0, '看完整判讀後回到合參頁，對談已清空');
+    } finally {
+      made.forEach(id => rs.remove(id)); sids.forEach(id => ss.remove(id));
+      f.remove();
+    }
   });
 
   // 2026-12-07 視覺改版：圖檔都在、SVG 安全；文字色對紙與區塊底的對比 ≥ 4.5。

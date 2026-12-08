@@ -427,9 +427,22 @@
       return null;
     }
   }
-  // turns 依角色截斷；readingText 為空或沒給時不帶 reading 鍵。base 組不出來就丟錯。
-  function buildTalkRequest(r, turns, readingText) {
-    const base = talkBase(r);
+  // 一席（多法合參）原本會送的 AI 請求：就是合參請求 buildSynthesisRequest 的回傳物件，原樣當 base。
+  // aiSynthesis 沒開、席未完成、紀錄缺漏或與計畫不符（buildSynthesisRequest 丟錯）、席中有 aiMethodIds() 不支援的方法，一律回 null。
+  function talkBaseSession(session, records) {
+    try {
+      if (!GG.CONFIG || GG.CONFIG.aiSynthesis !== true) return null;
+      if (!session || session.status !== 'complete' || !Array.isArray(records) || !records.every(Boolean)) return null;
+      const req = buildSynthesisRequest(session, records);
+      const allowed = aiMethodIds();
+      if (!req.question || req.methods.some(m => allowed.indexOf(m.id) < 0)) return null;
+      return req;
+    } catch (e) {
+      return null;
+    }
+  }
+  // turns 依角色截斷；readingText 為空或沒給時不帶 reading 鍵。base 是 null 就丟錯。
+  function talkRequestOf(base, turns, readingText) {
     if (!base) throw new Error(NEW_MODE_MSG.disabled);
     const req = {
       mode: 'talk',
@@ -443,6 +456,12 @@
     if (rt.trim()) req.reading = clip(rt, TALK_CLIP.reading);
     return req;
   }
+  // 單筆紀錄的對談請求（base＝talkBase(r)）。組不出來就丟錯。
+  function buildTalkRequest(r, turns, readingText) { return talkRequestOf(talkBase(r), turns, readingText); }
+  // 一席的對談請求（base＝talkBaseSession(session, records)）。組不出來就丟錯。
+  function buildTalkSessionRequest(session, records, turns, readingText) {
+    return talkRequestOf(talkBaseSession(session, records), turns, readingText);
+  }
   // turns 是否送得出去：1–15 則、從 user 開始嚴格交替、最後一則是 user、文字非空。
   function talkTurnsOk(turns) {
     if (!Array.isArray(turns) || turns.length < 1 || turns.length > TALK_MAX_SENT || turns.length % 2 !== 1) return false;
@@ -450,13 +469,21 @@
   }
   // → Promise<{ok:true, reply, model, promptVersion} | {ok:false, error}>；不丟錯。開關沒開、base 是 null、turns 不合格都不送。
   // 429 用對談自己的訊息（TALK_TEXT.errors.quota），其他狀態沿用 MSG；回應缺 reply 或不是字串視為失敗。
-  async function talk(r, turns, readingText, fetchImpl, opts) {
+  function talk(r, turns, readingText, fetchImpl, opts) {
+    return talkWith(() => buildTalkRequest(r, turns, readingText), turns, fetchImpl, opts);
+  }
+  // 同 talk，對象是一席（多法合參總結頁）：base 是合參請求本身。
+  function talkSession(session, records, turns, readingText, fetchImpl, opts) {
+    return talkWith(() => buildTalkSessionRequest(session, records, turns, readingText), turns, fetchImpl, opts);
+  }
+  // 共用：build() 組出整個 talk 請求（組不出來丟錯）。
+  async function talkWith(build, turns, fetchImpl, opts) {
     const o0 = opts || {};
     if (!talkEnabled(o0.storage)) return { ok: false, error: NEW_MODE_MSG.disabled };
     const E = (GG.TALK_TEXT && GG.TALK_TEXT.errors) || {};
     if (!talkTurnsOk(turns)) return { ok: false, error: MSG[400] };
     let body;
-    try { body = JSON.stringify(buildTalkRequest(r, turns, readingText)); }
+    try { body = JSON.stringify(build()); }
     catch (e) { return { ok: false, error: NEW_MODE_MSG.disabled }; }
     const f = resolveFetch(fetchImpl);
     if (!f) return { ok: false, error: MSG.network };
@@ -507,5 +534,6 @@
   }
   GG.ai = { buildRequest, interpret, clip, LIMIT, MSG, liuyaoFacts, readingFact, yongshenFacts,
     aiMethodIds, buildSuggestRequest, buildSynthesisRequest, suggest, synthesize, buildQianRequest, interpretQian, buildMeihuaRequest, interpretMeihua,
-    buildSlipPhotoRequest, recognizeSlip, talkEnabled, applyTrialParam, talkBase, buildTalkRequest, talk };
+    buildSlipPhotoRequest, recognizeSlip, talkEnabled, applyTrialParam, talkBase, buildTalkRequest, talk,
+    talkBaseSession, buildTalkSessionRequest, talkSession };
 })();

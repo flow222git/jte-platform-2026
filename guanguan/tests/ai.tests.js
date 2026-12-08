@@ -2136,4 +2136,78 @@ T.suite('ai', async () => {
     const t = await GG.ai.talk(r, talkTurns(1), '', () => new Promise(() => {}), { timeoutMs: 20 });
     T.deepEq(t, { ok: false, error: GG.ai.MSG.timeout });
   }));
+
+  // ── 解盤後對談：對象是一席（合參總結頁，2026-12-08）──
+  const synPair = () => [mkSession([{ id: 'liuyao', castOption: 'coins' }, { id: 'meihua', castOption: 'time' }]), [liuyaoRec([9, 7, 8, 7, 7, 6]), mkMeihua({ method: 'time' })]];
+  const synFour = () => [mkSession([{ id: 'liuyao', castOption: 'coins' }, { id: 'meihua', castOption: 'time' }, { id: 'jiaobei', castOption: 'online' }, { id: 'qian', castOption: 'online' }]),
+    [liuyaoRec([9, 7, 7, 7, 7, 7]), mkMeihua({ method: 'time' }), jbRec(), qOnline()]];
+
+  await T.check('talk config（合參）：合參版告知說明送出與不送出的內容、不保存、對方是 AI；勾選框文案在 TALK_TEXT.includeSynthesis', () => {
+    const c = GG.CONFIG.aiTalkConsentSession;
+    T.ok(typeof c === 'string' && c !== GG.CONFIG.aiTalkConsent);
+    ['這一席的問題', '各方法', '起卦時間', '你剛打的字', '勾選', 'AI 合參文字', '其他紀錄', '追記', '不保存', '離開這一頁就消失', '不是老師', '能預言的人', 'Cloudflare', 'Anthropic 的 Claude']
+      .forEach(k => T.ok(c.indexOf(k) >= 0, '合參版告知缺「' + k + '」'));
+    T.ok(!/[,;:?!]/.test(c), '全形標點');
+    T.eq(GG.TALK_TEXT.includeSynthesis, '帶入這一席的 AI 合參文字');
+  });
+
+  await T.check('talkBaseSession：回傳與 buildSynthesisRequest 相同（兩種、四種方法），且通過 ggValidateSynthesis', () => {
+    for (const [s, recs] of [synPair(), synFour()]) {
+      const b = GG.ai.talkBaseSession(s, recs);
+      T.deepEq(b, GG.ai.buildSynthesisRequest(s, recs), recs.length + ' 種方法');
+      T.eq(b.mode, 'synthesis');
+      T.eq(ggValidateSynthesis(clone(b)), null);
+    }
+  });
+
+  await T.check('talkBaseSession 回 null：席未完成、紀錄不齊或缺一筆、與計畫不符、空問題、aiSynthesis 關、席內有 aiMethodIds 不支援的方法', async () => {
+    const [s, recs] = synPair();
+    T.eq(GG.ai.talkBaseSession(null, recs), null, '沒有席');
+    T.eq(GG.ai.talkBaseSession(Object.assign({}, s, { status: 'open' }), recs), null, '席未完成');
+    T.eq(GG.ai.talkBaseSession(s, recs.slice(0, 1)), null, '紀錄少一筆');
+    T.eq(GG.ai.talkBaseSession(s, [recs[0], null]), null, '紀錄缺一筆（null）');
+    T.eq(GG.ai.talkBaseSession(s, null), null, '紀錄不是陣列');
+    T.eq(GG.ai.talkBaseSession(s, recs.slice().reverse()), null, '順序與計畫不符');
+    T.eq(GG.ai.talkBaseSession(Object.assign({}, s, { question: '  ' }), recs), null, '空問題');
+    await withFlag('aiSynthesis', false, () => T.eq(GG.ai.talkBaseSession(s, recs), null, 'aiSynthesis 關'));
+    const [s4, r4] = synFour();
+    await withFlag('aiNewMethods', false, () => {
+      T.eq(GG.ai.talkBaseSession(s4, r4), null, 'aiNewMethods 關時含擲筊與籤的席');
+      T.deepEq(GG.ai.talkBaseSession(s, recs), GG.ai.buildSynthesisRequest(s, recs), 'aiNewMethods 關時六爻＋梅花仍可');
+    });
+  });
+
+  await T.check('buildTalkSessionRequest：base 是合參請求本身；turns 截斷與 reading 規則同單筆；組不出來丟錯', () => {
+    const [s, recs] = synPair();
+    const a = GG.ai.buildTalkSessionRequest(s, recs, talkTurns(3));
+    T.deepEq(Object.keys(a), ['mode', 'base', 'turns']);
+    T.eq(a.mode, 'talk'); T.deepEq(a.base, GG.ai.buildSynthesisRequest(s, recs)); T.deepEq(a.turns, talkTurns(3));
+    T.eq(GG.ai.buildTalkSessionRequest(s, recs, talkTurns(1), '合參全文').reading, '合參全文');
+    T.eq(GG.ai.buildTalkSessionRequest(s, recs, talkTurns(1), '讀'.repeat(9000)).reading.length, 8000);
+    T.ok(!('reading' in GG.ai.buildTalkSessionRequest(s, recs, talkTurns(1), '  ')));
+    let threw = false;
+    try { GG.ai.buildTalkSessionRequest(Object.assign({}, s, { status: 'open' }), recs, talkTurns(1)); } catch (e) { threw = true; }
+    T.ok(threw, '席未完成時丟錯');
+  });
+
+  await T.check('talkSession：送出 {mode:talk, base:合參請求, turns, reading?}；開關沒開、席未完成、turns 不合格都不送', async () => {
+    const [s, recs] = synPair();
+    const bodies = [];
+    const f = (url, init) => { bodies.push(JSON.parse(init.body)); return resp(200, { reply: '回覆', model: 'm', promptVersion: 'p' }); };
+    await withFlag('aiTalk', false, async () => {
+      const off = await GG.ai.talkSession(s, recs, talkTurns(1), '', f, { storage: memStorage() });
+      T.deepEq(Object.keys(off), ['ok', 'error']); T.eq(off.ok, false);
+      T.eq(bodies.length, 0, '開關沒開不送');
+    });
+    await withFlag('aiTalk', true, async () => {
+      T.eq((await GG.ai.talkSession(Object.assign({}, s, { status: 'open' }), recs, talkTurns(1), '', f)).ok, false, '席未完成');
+      T.eq((await GG.ai.talkSession(s, recs, talkTurns(2), '', f)).ok, false, 'turns 偶數則');
+      T.eq(bodies.length, 0, '都沒有送出');
+      const res = await GG.ai.talkSession(s, recs, talkTurns(3), '這一席的合參', f);
+      T.deepEq(res, { ok: true, reply: '回覆', model: 'm', promptVersion: 'p' });
+      T.deepEq(bodies[0], clone({ mode: 'talk', base: GG.ai.buildSynthesisRequest(s, recs), turns: talkTurns(3), reading: '這一席的合參' }), '請求形狀');
+      T.eq(bodies[0].base.mode, 'synthesis', 'base 是合參請求');
+      T.deepEq(await GG.ai.talkSession(s, recs, talkTurns(1), '', () => resp(429, {})), { ok: false, error: GG.TALK_TEXT.errors.quota });
+    });
+  });
 });
