@@ -37,6 +37,10 @@
   const PAUSE_MS = 700; // 每爻擲完停一下再長出（ven-i 同值）
   let draft = null; // 進行中的這一卦：問題、設定、已擲錢面或已分蓍的爻；第六爻完成存檔後帶 saved
   let view = 0;     // 每次換畫面加一，讓延遲重繪不會蓋掉使用者已切走的畫面
+  // 解盤後對談（試玩版）：只在記憶體。同一筆紀錄的判讀頁重繪（追記、回顧後）保留；換到別的畫面就清空（見 render）。
+  let talkMem = null;
+  // 網址 ?trial=talk／?trial=off 切換這台裝置的對談本機開關（只動 CONFIG.aiTalkTrialKey 這個鍵）。
+  if (GG.ai && GG.ai.applyTrialParam) GG.ai.applyTrialParam(window.location.search);
   // 最近一次操作是滑鼠／觸控還是鍵盤：重繪後把焦點移到新按鈕時，只有鍵盤操作才顯示焦點框。
   let pointerUsed = false;
   document.addEventListener('pointerdown', () => { pointerUsed = true; document.documentElement.classList.add('pointer'); }, true);
@@ -70,8 +74,10 @@
   const startsOf = (s, id) => (Array.isArray(s.castStarts) ? s.castStarts : []).filter(x => x && x.methodId === id).length;
 
   // 換畫面：內文進 #app，主按鈕進固定在底部的 #bar（沒有就收起）。
-  function render(html, barHTML) {
+  // talkId：判讀頁傳入紀錄 id；與記憶體中的對談同一筆才保留，其餘一律清空（還沒回來的請求結果因此丟掉）。
+  function render(html, barHTML, talkId) {
     view++;
+    if (talkMem && (talkId == null || talkMem.id !== talkId)) talkMem = null;
     // is-home 標記首頁（showHome 會再加回）；品牌列各畫面都顯示。
     document.body.classList.remove('is-home');
     // 拍照辨識的預覽網址與照片只活在實體籤畫面；換畫面就收掉。
@@ -1412,7 +1418,8 @@
         ${ys.key}
         ${GG.diagramUI.html(GG.share.diagramOf(r))}
         ${ys.ai && GG.CONFIG.aiSendYongshen !== true ? `<p class="fine" id="ys-ai-note">${esc(GG.YONGSHEN.text.aiNotYet)}</p>` : ''}
-        <section class="ai" id="ai" aria-labelledby="ai-h"></section>`)}
+        <section class="ai" id="ai" aria-labelledby="ai-h"></section>
+        ${talkSlot(r)}`)}
       ${zoneOrig(`${riskHTML(r)}
         <p class="frame-note">${esc(GG.CONFIG.frameNote)}</p>
         <div class="anchor"><p class="lit-label">${esc(a.title)}</p><p class="orig">${esc(a.original)}</p></div>
@@ -1431,7 +1438,7 @@
         <p>經文原文：本卦 ${esc(originalStatus(P))}${C ? `・之卦 ${esc(originalStatus(C))}` : ''}・白話：${esc(STATUS[P.provenance.literal.status])}・資料版本 ${esc(r.dataVersion)}</p>`)}
       ${saveError ? watchHTML(r) : reviewHTML(r)}
       ${saveError ? '' : followupHTML(r)}
-      ${ACTIONS_HTML}`, st.bar);
+      ${ACTIONS_HTML}`, st.bar, r.id);
     if (by('nj-fill')) by('nj-fill').onclick = () => {
       const msg = by('nj-msg');
       const out = najiaBackfillFor(r);
@@ -1443,6 +1450,7 @@
     bindYsBackfill(r);
     // 2b-2：這一卦有標出結果、而且會送出這份標示時，逐則標示哪一則 AI 解讀沒有參考
     aiSection(r, by('ai'), { plain: GG.ZONE_TEXT.liuyaoAi, ysMarked: !!ys.ai && GG.CONFIG.aiSendYongshen === true });
+    talkSection(r, by('talk'));
     bindRecord(r);
   }
 
@@ -1506,7 +1514,8 @@
           ${N.plain.relations[c.relation] ? `<p class="mh-rel" id="mh-rel">${esc(N.plain.relations[c.relation])}</p>` : ''}
         </section>
         ${GG.diagramUI.html(GG.share.diagramOf(r))}
-        <section class="ai" id="ai" aria-labelledby="ai-h"></section>`)}
+        <section class="ai" id="ai" aria-labelledby="ai-h"></section>
+        ${talkSlot(r)}`)}
       ${zoneOrig(`${riskHTML(r)}
         <p class="frame-note">${esc(N.frame)}</p>
         <div class="anchor mh-quote">
@@ -1534,11 +1543,12 @@
         <p class="fine">${esc(N.scope)}</p>`)}
       ${saveError ? watchHTML(r) : reviewHTML(r)}
       ${saveError ? '' : followupHTML(r)}
-      ${ACTIONS_HTML}`, st.bar);
+      ${ACTIONS_HTML}`, st.bar, r.id);
     aiSection(r, by('ai'), {
       canAsk: GG.CONFIG.aiMeihua === true, ask: () => GG.ai.interpretMeihua(r),
       consent: GG.CONFIG.aiMeihuaConsent, title: N.ai.title, first: N.ai.button, redo: N.ai.redo, plain: N.ai.plain
     });
+    talkSection(r, by('talk'));
     bindRecord(r);
   }
 
@@ -1664,7 +1674,8 @@
       ${zonePlain(`${body}
         ${paperHTML(slip)}
         ${seatTotal}
-        <section class="ai" id="ai" aria-labelledby="ai-h"></section>`)}
+        <section class="ai" id="ai" aria-labelledby="ai-h"></section>
+        ${talkSlot(r)}`)}
       ${zoneOrig(`${riskHTML(r)}
         <p class="frame-note">${esc(slip.textSource === 'user' ? QT.userFrame : QT.of(trad, 'frame'))}</p>
         ${origBody}
@@ -1675,12 +1686,13 @@
       ${saveError ? watchHTML(r) : reviewHTML(r)}
       ${drawList ? `<details class="more"><summary>${esc(QT.drawsTitle)}</summary><ol class="qn-past">${drawList}</ol></details>` : ''}
       ${saveError ? '' : followupHTML(r)}
-      ${ACTIONS_HTML}`, st.bar);
+      ${ACTIONS_HTML}`, st.bar, r.id);
     aiSection(r, by('ai'), {
       canAsk: GG.CONFIG.aiQian === true && GG.CONFIG.aiNewMethods === true,
       ask: () => GG.ai.interpretQian(r),
       consent: GG.CONFIG.aiQianConsent, title: QT.aiTitle, first: QT.aiButton, redo: QT.aiRedo, plain: QT.plain
     });
+    talkSection(r, by('talk'));
     bindRecord(r);
   }
 
@@ -1820,6 +1832,148 @@
         state = 'error'; error = res.error; errorChartDropped = !!res.chartDropped;
       }
       if (v === view) draw(); // 使用者已切到別的畫面就不重繪（成功的解讀仍已存檔）
+    }
+    draw();
+  }
+
+  // ───── 解盤後對談（試玩版，mode:'talk'）─────
+  // 只在開關開啟（CONFIG.aiTalk 或本機開關）且這筆紀錄組得出原本的 AI 請求時，白話區最下面才有這一區；否則 DOM 裡沒有。
+  // 對談只放在記憶體（talkMem）：不寫 localStorage、不寫進紀錄、不進分享圖卡。按「開始」不送任何請求，按「送出」才送。
+  // 對談者的回覆一律用 textContent 顯示（保留換行）。
+  const talkOn = r => !!(GG.ai && GG.ai.talkEnabled && GG.TALK_TEXT && GG.ai.talkEnabled() && GG.ai.talkBase(r));
+  const talkSlot = r => (talkOn(r) ? '<section class="talk" id="talk"></section>' : '');
+  const TALK_TURNS_MAX = 16; // 一段對談含回覆最多 16 則
+  // 最新一則 AI 解讀文字（讀存檔，含這次在 AI 區剛取得的；存不了時退回畫面上這筆）。
+  function latestAiText(r) {
+    const x = store.get(r.id) || r;
+    const list = (Array.isArray(x.aiReadings) ? x.aiReadings : []).filter(a => a && typeof a.text === 'string' && a.text.trim());
+    return list.length ? list[list.length - 1].text : '';
+  }
+  // started：按過「開始」；reading：開始時決定要帶入的 AI 解讀文字（沒勾或沒有就是空字串）；seq：用來丟掉結束或離開後才回來的結果。
+  const newTalk = id => ({ id, mode: 'closed', started: false, withReading: true, reading: '', turns: [], pending: false, error: '', draft: '', seq: 0, redraw: null });
+  function talkSection(r, box) {
+    if (!box) return;
+    if (!talkOn(r)) { box.remove(); return; }
+    const TT = GG.TALK_TEXT;
+    if (!talkMem || talkMem.id !== r.id) talkMem = newTalk(r.id);
+    const mem = talkMem;
+    // 同一筆紀錄的判讀頁重繪時換成新的 box；還在跑的請求回來後用最新的 draw 畫。
+    mem.redraw = draw;
+    function draw(focusId) {
+      if (!box.isConnected) return;
+      box.textContent = '';
+      if (mem.mode === 'closed') {
+        const actions = el('div', 'actions talk-entry');
+        const b = el('button', null, TT.entry);
+        b.type = 'button'; b.id = 'talk-open';
+        b.onclick = () => { mem.mode = mem.turns.length || mem.started ? 'open' : 'consent'; draw(mem.mode === 'open' ? 'talk-input' : 'talk-start'); };
+        actions.appendChild(b);
+        actions.appendChild(el('span', 'tag', TT.trialTag));
+        box.appendChild(actions);
+        if (mem.started) box.appendChild(el('p', 'fine', TT.resumeNote));
+      } else if (mem.mode === 'consent') {
+        box.appendChild(el('p', 'fine', GG.CONFIG.aiTalkConsent));
+        if (latestAiText(r)) {
+          const lab = el('label', 'field inline talk-with');
+          const c = el('input');
+          c.type = 'checkbox'; c.id = 'talk-with'; c.checked = mem.withReading;
+          c.onchange = () => { mem.withReading = c.checked; };
+          lab.appendChild(c);
+          lab.appendChild(document.createTextNode(TT.includeReading));
+          box.appendChild(lab);
+        }
+        const actions = el('div', 'actions');
+        const go = el('button', 'primary', TT.start);
+        go.type = 'button'; go.id = 'talk-start';
+        go.onclick = () => {
+          // 只決定要不要帶入解讀文字，不送任何請求。
+          const txt = latestAiText(r);
+          mem.reading = txt && mem.withReading ? txt : '';
+          mem.started = true; mem.mode = 'open';
+          draw('talk-input');
+        };
+        actions.appendChild(go);
+        actions.appendChild(backBtn());
+        box.appendChild(actions);
+      } else {
+        const log = el('div', 'talk-log');
+        mem.turns.forEach(t => {
+          const item = el('div', 'talk-msg ' + (t.role === 'user' ? 'talk-user' : 'talk-ai'));
+          item.appendChild(t.role === 'user' ? el('p', 'talk-who', TT.you) : el('p', 'fine talk-label', TT.replyLabel));
+          item.appendChild(el('p', 'talk-text', t.text));
+          log.appendChild(item);
+        });
+        if (mem.pending) log.appendChild(el('p', 'fine talk-wait', TT.waiting));
+        if (log.childNodes.length) box.appendChild(log);
+        if (mem.error) {
+          box.appendChild(withIcon(el('div', 'notice warn', TT.errorPrefix + mem.error), 'cloudSun', 'ic-note'));
+          const ra = el('div', 'actions');
+          const rb = el('button', 'primary', TT.retry);
+          rb.type = 'button'; rb.id = 'talk-retry';
+          rb.onclick = () => send();
+          ra.appendChild(rb);
+          box.appendChild(ra);
+        } else if (mem.turns.length >= TALK_TURNS_MAX) {
+          box.appendChild(el('p', 'fine', TT.limit)).id = 'talk-limit';
+        } else {
+          const lab = el('label', 'sr-only', TT.inputLabel);
+          lab.htmlFor = 'talk-input';
+          box.appendChild(lab);
+          const ta = el('textarea', 'talk-input');
+          ta.id = 'talk-input'; ta.rows = 3; ta.maxLength = 1000; ta.value = mem.draft;
+          ta.oninput = () => { mem.draft = ta.value; };
+          box.appendChild(ta);
+          const sa = el('div', 'actions');
+          const sb = el('button', 'primary', mem.pending ? TT.waiting : TT.send);
+          sb.type = 'button'; sb.id = 'talk-send';
+          if (mem.pending) { sb.disabled = true; sb.setAttribute('aria-busy', 'true'); }
+          sb.onclick = () => {
+            const text = ta.value.trim();
+            if (mem.pending || !text) { refocus(ta); return; }
+            mem.turns.push({ role: 'user', text });
+            mem.draft = '';
+            send();
+          };
+          sa.appendChild(sb);
+          box.appendChild(sa);
+        }
+        const actions = el('div', 'actions');
+        actions.appendChild(backBtn());
+        const end = el('button', null, TT.end);
+        end.type = 'button'; end.id = 'talk-end';
+        // 結束：清空這段對談、回到只剩入口；不確認、不追問、不總結。還沒回來的請求結果丟掉。
+        end.onclick = () => {
+          talkMem = newTalk(r.id);
+          talkSection(r, box);
+          refocus(by('talk-open'));
+        };
+        actions.appendChild(end);
+        box.appendChild(actions);
+      }
+      const live = el('p', 'sr-only', mem.pending ? TT.srWaiting : mem.error ? TT.srError : '');
+      live.setAttribute('role', 'status');
+      box.appendChild(live);
+      if (focusId) refocus(by(focusId));
+    }
+    // 回到解讀：收起，對談留在記憶體（請求還在跑也照收）。
+    function backBtn() {
+      const b = el('button', null, TT.back);
+      b.type = 'button'; b.id = 'talk-back';
+      b.onclick = () => { mem.mode = 'closed'; draw('talk-open'); };
+      return b;
+    }
+    // 送出目前的 turns（最後一則是使用者的話）；失敗時留著那一則，重試送同一份，不重複加入。
+    async function send() {
+      if (mem.pending) return;
+      mem.pending = true; mem.error = '';
+      const seq = ++mem.seq;
+      mem.redraw();
+      const res = await GG.ai.talk(r, mem.turns.map(t => ({ role: t.role, text: t.text })), mem.reading);
+      if (talkMem !== mem || seq !== mem.seq) return; // 已離開這一頁或按了結束：結果丟掉
+      mem.pending = false;
+      if (res.ok) mem.turns.push({ role: 'assistant', text: res.reply });
+      else mem.error = res.error;
+      mem.redraw(mem.mode === 'open' ? (res.ok ? 'talk-input' : 'talk-retry') : null);
     }
     draw();
   }

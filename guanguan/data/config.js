@@ -42,14 +42,41 @@
     // 拍照辨籤（3c，mode:'slipPhoto'）。Worker 部署、真模型驗收通過後才改 true；關閉時不出現「拍照辨識」按鈕。
     aiSlipPhoto: true,
     aiSlipPhotoConsent: '按下『送出辨識』後，這張照片會經 Cloudflare 送到 Anthropic 的 Claude 辨識籤紙上的字。照片在送出前已縮小並移除拍攝資訊（含位置），本工具不保存照片；照片中若有人臉或其他個人資料，請先避開再拍。',
-    aiLabel: 'AI 詮釋，非經文；依傳統框架解讀。'
+    aiLabel: 'AI 詮釋，非經文；依傳統框架解讀。',
+    // 解盤後對談（試玩版，mode:'talk'）。預設關閉：關閉時判讀頁完全沒有入口。
+    // 另有本機開關：這台裝置的 localStorage 鍵 aiTalkTrialKey 值為 '1' 時也開啟；網址帶 ?trial=talk 寫入、?trial=off 移除（見 GG.ai.talkEnabled）。
+    // 本機開關擋的是介面，不是 API。對談只在記憶體，不存進紀錄、不進分享圖卡。
+    aiTalk: false,
+    aiTalkTrialKey: 'guanguan_talk_trial',
+    aiTalkConsent: '開始對談後，每次按「送出」，會把這次的問題、這一卦的排盤或這支籤的資料、這段對談前面說過的話，以及你剛打的字，送到練息場的 AI 服務（經 Cloudflare 轉給 Anthropic 的 Claude）。勾選下面那一項，才會一併送出剛才的 AI 解讀文字。不會送出你的其他紀錄，也不會送出你的追記。對談不保存，離開這一頁就消失。和你對談的是 AI，不是老師，也不是能預言的人。'
+  };
+  // 解盤後對談（試玩版）的畫面文案。告知文字在 CONFIG.aiTalkConsent。
+  GG.TALK_TEXT = {
+    entry: '想聊聊這次的結果',
+    trialTag: '試驗中',
+    resumeNote: '剛才的對談還在，按下就能接著聊。',
+    includeReading: '帶入剛才的 AI 解讀文字',
+    start: '開始',
+    inputLabel: '你想說的話',
+    send: '送出',
+    waiting: '回覆中…',
+    srWaiting: '回覆中',
+    srError: '這次沒有取得回覆',
+    you: '你',
+    replyLabel: 'AI 對談，試驗中；不是解讀，也不是建議。',
+    back: '回到解讀',
+    end: '結束',
+    limit: '這段對談已到長度上限。可以按「結束」後重新開始。',
+    errorPrefix: '這次沒有取得回覆：',
+    retry: '重試',
+    errors: { quota: '今天的對談次數已用完', empty: '服務沒有回傳回覆內容' }
   };
   // 裝飾圖案（2026-12-07 改版：木版風 SVG）：檔名與 viewBox 尺寸。顯示大小由 guanguan.css 的 class 控制。
   // 圖由 guanguan/tools/make_woodcut_icons.py 產生，清單與用途見 assets/icons/woodcut-manifest.json；改圖改產生器再重跑，不手改 SVG。
   // mark 是品牌列的暫用標誌（觀卦），正式標誌未定案；favicon 仍用舊圖（index.html）。
   // v 與 index.html 的 ?v= 發版號一致（page.tests.js 核對）。
   GG.ICONS = {
-    v: '3e1',
+    v: '3e2',
     mark: { file: 'mark.svg', w: 300, h: 300 },
     mountainPath: { file: 'mountain-path.svg', w: 600, h: 400 },
     qianCoins: { file: 'qian-coins.svg', w: 360, h: 360 },
