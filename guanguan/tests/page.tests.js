@@ -1,7 +1,7 @@
 // 首頁 index.html 的發版檢查：本機 script 與樣式表都要帶同一個 ?v= 版本號，避免瀏覽器快取到新舊混搭的檔案。
 // 注意：這個測試檔用的是真實同源 localStorage（會建立並清掉測試資料），請在乾淨的瀏覽器設定檔（無個人資料）下執行。
 T.suite('page', async () => {
-  const VERSION = '3e1';
+  const VERSION = '3e2';
   const localRefs = async () => {
     const html = await (await fetch('../index.html', { cache: 'no-store' })).text();
     const refs = [];
@@ -37,7 +37,7 @@ T.suite('page', async () => {
   });
 
   // 以下用 iframe 實際開首頁（同源、測試專用的瀏覽器設定檔）。測試自己建立的席與紀錄一律在 finally 刪除。
-  const openApp = () => new Promise((resolve, reject) => {
+  const openApp = qs => new Promise((resolve, reject) => {
     const f = document.createElement('iframe');
     f.style.cssText = 'width:375px;height:700px;position:absolute;left:-9999px';
     const timer = setTimeout(() => reject(new Error('首頁載入逾時')), 15000);
@@ -50,7 +50,7 @@ T.suite('page', async () => {
         setTimeout(wait, 50);
       })();
     };
-    f.src = '../index.html?t=' + Date.now();
+    f.src = '../index.html?' + (qs ? qs + '&' : '') + 't=' + Date.now();
     document.body.appendChild(f);
   });
   const q = (f, sel) => f.contentWindow.document.querySelector(sel);
@@ -2632,6 +2632,280 @@ T.suite('page', async () => {
       await waitItems(f, 2);
       T.ok(!('yongshen' in JSON.parse(calls[0].body)), '旗標關：請求不帶 yongshen');
       T.eq(W.document.querySelectorAll('.ai-ys-note').length, 0, '旗標關：新的一則也不標');
+    } finally { made.forEach(id => st.remove(id)); f.remove(); }
+  });
+
+  // ───── 解盤後對談（試玩版，2026-12-08）─────
+  // 只改 iframe 內的 GG.CONFIG 與 fetch；本機開關鍵在 finally 還原成測試前的值。
+  const lsDump = W => JSON.stringify(Object.keys(W.localStorage).sort().map(k => [k, W.localStorage.getItem(k)]));
+  // reply：{status, body}，或依第幾次呼叫回傳 {status, body} 的函式。回傳每次送出的 JSON。
+  const talkFetch = (W, reply) => {
+    const calls = [];
+    W.fetch = (url, init) => {
+      calls.push(JSON.parse(init.body));
+      const x = typeof reply === 'function' ? reply(calls.length) : reply;
+      return W.Promise.resolve({ status: x.status, json: () => W.Promise.resolve(x.body) });
+    };
+    return calls;
+  };
+  const talkRecs = GG => {
+    const now = new Date().toISOString();
+    const base = o => Object.assign({ question: '測試：對談 ' + Date.now(), askedAt: now, castAt: now, timezone: 'Asia/Taipei', now }, o);
+    return [
+      ['六爻', GG.reading.create(ysBase())],
+      ['梅花', GG.reading.createMeihua(base({ meihuaInput: { method: 'numbers', numbers: [12, 34] } }))],
+      ['籤', GG.reading.createQian(base({ qian: { mode: 'temple', tradition: 'guandi100', slipId: 1, matches: true } }))]
+    ];
+  };
+  const talkCount = (f, sel) => f.contentWindow.document.querySelectorAll(sel).length;
+  const talkSend = async (f, words, n) => {
+    setVal(f, '#talk-input', words);
+    q(f, '#talk-send').click();
+    await until(() => talkCount(f, '.talk-ai') >= n || q(f, '#talk-retry'));
+  };
+  const jsonOf = x => JSON.parse(JSON.stringify(x));
+
+  await T.check('對談（旗標關、沒有本機開關）：六爻、梅花、籤判讀頁 DOM 裡都沒有入口；旗標開時擲筊、梅花旗標關也沒有', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, st = GG.store.create(), made = [];
+    const key = GG.CONFIG.aiTalkTrialKey, prev = W.localStorage.getItem(key);
+    try {
+      W.localStorage.removeItem(key);
+      T.eq(GG.CONFIG.aiTalk, false, '設定檔 aiTalk 預設關閉');
+      const recs = talkRecs(GG);
+      for (const [name, r] of recs) {
+        T.ok(st.add(r).ok, name + ' 存檔'); made.push(r.id);
+        T.ok(st.addAiReading(r.id, { text: AI6, model: 'talk-off' }).ok);
+        openRecord(f, r.id);
+        await waitFor(f, '#zone-plain');
+        T.ok(!q(f, '#talk') && !q(f, '.talk') && !q(f, '#talk-open'), name + '：DOM 裡不該有對談區');
+        T.ok(text(f).indexOf(GG.TALK_TEXT.entry) < 0, name + '：畫面不該有入口文字');
+      }
+      GG.CONFIG.aiTalk = true;
+      const now = new Date().toISOString();
+      const jb = GG.reading.createJiaobei({ question: '測試：對談擲筊', askedAt: now, castAt: now, timezone: 'Asia/Taipei', castMethod: 'crypto', toss: { result: 'sheng', pieces: ['flat', 'round'] }, now });
+      T.ok(st.add(jb).ok); made.push(jb.id);
+      openRecord(f, jb.id);
+      await waitFor(f, '#jb-result');
+      T.ok(!q(f, '#talk'), '擲筊沒有入口');
+      GG.CONFIG.aiMeihua = false;
+      openRecord(f, recs[1][1].id);
+      await waitFor(f, '#zone-plain');
+      T.ok(!q(f, '#talk'), 'aiMeihua 關時梅花沒有入口');
+      GG.CONFIG.aiMeihua = true;
+      for (const [name, r] of recs) {
+        openRecord(f, r.id);
+        await waitFor(f, '#talk-open');
+        T.ok(q(f, '#zone-plain').lastElementChild === q(f, '#talk'), name + '：入口在白話區最下面');
+        T.ok(q(f, '#ai').compareDocumentPosition(q(f, '#talk')) & 4, name + '：入口在 AI 區之後');
+      }
+      noHScroll(f, '對談入口');
+    } finally {
+      made.forEach(id => st.remove(id));
+      if (prev === null) W.localStorage.removeItem(key); else W.localStorage.setItem(key, prev);
+      f.remove();
+    }
+  });
+
+  await T.check('對談本機開關：網址 ?trial=talk 寫入後出現入口（旗標仍是 false），?trial=off 移除後入口消失', async () => {
+    const key = window.GG.CONFIG.aiTalkTrialKey, prev = localStorage.getItem(key);
+    let f = await openApp('trial=talk');
+    let st = f.contentWindow.GG.store.create();
+    const made = [];
+    try {
+      const W = f.contentWindow, GG = W.GG;
+      T.eq(W.localStorage.getItem(key), '1', '?trial=talk 寫入本機開關');
+      T.eq(GG.CONFIG.aiTalk, false, '旗標仍關閉');
+      const r = GG.reading.create(ysBase());
+      T.ok(st.add(r).ok); made.push(r.id);
+      openRecord(f, r.id);
+      T.ok(await waitFor(f, '#talk-open'), '本機開關開啟時出現入口');
+      T.eq(q(f, '#talk .tag').textContent, GG.TALK_TEXT.trialTag, '旁邊標「試驗中」');
+      f.remove();
+      f = await openApp('trial=off');
+      st = f.contentWindow.GG.store.create();
+      T.eq(f.contentWindow.localStorage.getItem(key), null, '?trial=off 移除本機開關');
+      openRecord(f, r.id);
+      await waitFor(f, '#zone-plain');
+      T.ok(!q(f, '#talk'), '移除後沒有入口');
+    } finally {
+      made.forEach(id => st.remove(id));
+      if (prev === null) localStorage.removeItem(key); else localStorage.setItem(key, prev);
+      f.remove();
+    }
+  });
+
+  await T.check('對談（六爻）：入口→告知（預設勾）→開始不送→送出帶 base 與最新解讀；回覆純文字、保留換行、標小字；429 重試不重複；回到解讀保留、結束清空；localStorage 前後逐字相同', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, TT = GG.TALK_TEXT, st = GG.store.create(), made = [];
+    try {
+      GG.CONFIG.aiTalk = true; // 只改 iframe 內的記憶體
+      const r = GG.reading.create(ysBase());
+      T.ok(st.add(r).ok, '測試紀錄沒有存入'); made.push(r.id);
+      T.ok(st.addAiReading(r.id, { text: '舊的解讀', model: 'talk-1' }).ok);
+      T.ok(st.addAiReading(r.id, { text: AI6, model: 'talk-2' }).ok);
+      openRecord(f, r.id);
+      const before = lsDump(W);
+      const calls = talkFetch(W, { status: 200, body: { reply: '<b>第一行</b>\n第二行', model: 'x', promptVersion: 'p' } });
+      const entry = await waitFor(f, '#talk-open');
+      T.eq(entry.textContent, TT.entry, '入口文字');
+      T.ok(!entry.classList.contains('primary'), '入口是次要按鈕');
+      T.ok(!q(f, '#talk-input') && q(f, '#talk').textContent.indexOf(GG.CONFIG.aiTalkConsent) < 0, '按入口前沒有告知與輸入框');
+      entry.click();
+      T.ok(q(f, '#talk').textContent.indexOf(GG.CONFIG.aiTalkConsent) >= 0, '按下後出現告知');
+      const cb = q(f, '#talk-with');
+      T.ok(cb && cb.checked, '有 AI 解讀時出現勾選框且預設勾');
+      T.ok(cb && cb.closest('label').textContent.indexOf(TT.includeReading) >= 0, '勾選框文字');
+      T.ok(!q(f, '#talk-input'), '按開始前沒有輸入框');
+      q(f, '#talk-start').click();
+      T.eq(calls.length, 0, '按開始不送任何請求');
+      const ta = q(f, '#talk-input');
+      T.ok(ta, '開始後出現輸入框');
+      T.eq(ta.tagName, 'TEXTAREA'); T.eq(ta.maxLength, 1000, 'maxlength=1000');
+      T.ok(ta.labels && ta.labels.length === 1 && ta.labels[0].textContent === TT.inputLabel, '輸入框有 label');
+      setVal(f, '#talk-input', '   ');
+      q(f, '#talk-send').click();
+      T.eq(calls.length, 0, '空白不送');
+      setVal(f, '#talk-input', '這一卦想再問問\n第二行');
+      q(f, '#talk-send').click();
+      T.eq(calls.length, 1, '送出一次');
+      T.ok(q(f, '.talk-wait') && q(f, '.talk-wait').textContent === TT.waiting, '等候時顯示「回覆中…」');
+      T.ok(q(f, '#talk-send').disabled && q(f, '#talk-send').getAttribute('aria-busy') === 'true', '等候時送出鍵 aria-busy');
+      T.eq(q(f, '#talk [role="status"]').textContent, TT.srWaiting, 'sr-only 狀態');
+      T.eq(q(f, '.talk-user .talk-text').textContent, '這一卦想再問問\n第二行', '先顯示自己的話');
+      const b0 = calls[0];
+      T.deepEq(Object.keys(b0), ['mode', 'base', 'turns', 'reading'], '請求只有四個鍵');
+      T.eq(b0.mode, 'talk');
+      T.deepEq(b0.base, jsonOf(GG.ai.buildRequest(r)), 'base＝原本的六爻請求');
+      T.ok(!('mode' in b0.base), '六爻 base 沒有 mode');
+      T.deepEq(b0.turns, [{ role: 'user', text: '這一卦想再問問\n第二行' }]);
+      T.eq(b0.reading, AI6, '勾選時帶最新一則 AI 解讀');
+      await until(() => q(f, '.talk-ai'));
+      const ai = q(f, '.talk-ai');
+      T.eq(ai.querySelector('.talk-label').textContent, TT.replyLabel, '回覆上方小字');
+      T.eq(ai.querySelector('.talk-text').textContent, '<b>第一行</b>\n第二行', '回覆照原文顯示');
+      T.ok(!ai.querySelector('b'), '回覆不當 HTML');
+      T.eq(W.getComputedStyle(ai.querySelector('.talk-text')).whiteSpace, 'pre-wrap', '保留換行');
+      T.eq(q(f, '#talk [role="status"]').textContent, '', '完成後狀態清空');
+      noHScroll(f, '對談區');
+      // 回到解讀：收起、保留；再按入口接續
+      q(f, '#talk-back').click();
+      T.ok(q(f, '#talk-open') && !q(f, '#talk-input') && !q(f, '.talk-log'), '回到解讀收起對談區');
+      T.ok(q(f, '#talk').textContent.indexOf(TT.resumeNote) >= 0, '說明對談還在');
+      q(f, '#talk-open').click();
+      T.eq(talkCount(f, '.talk-msg'), 2, '再按入口接續剛才的對談');
+      T.ok(q(f, '#talk-input'), '接續時直接有輸入框');
+      // 第二輪：429 → 重試送同一則
+      const calls2 = talkFetch(W, n => (n === 1 ? { status: 429, body: { error: 'x' } } : { status: 200, body: { reply: '第二則回覆', model: 'x' } }));
+      await talkSend(f, '第二句', 2);
+      T.ok(q(f, '#talk-retry'), '失敗時有重試');
+      T.ok(q(f, '#talk .notice.warn').textContent.indexOf(TT.errorPrefix + TT.errors.quota) >= 0, '429 顯示對談用量文案');
+      T.eq(q(f, '#talk [role="status"]').textContent, TT.srError);
+      T.ok(!q(f, '#talk-input'), '失敗時不能再打新的話');
+      q(f, '#talk-retry').click();
+      await until(() => talkCount(f, '.talk-ai') >= 2);
+      T.eq(calls2.length, 2);
+      T.deepEq(calls2[1], calls2[0], '重試送同一份請求');
+      T.deepEq(calls2[1].turns.map(t => t.role), ['user', 'assistant', 'user']);
+      T.eq(calls2[1].turns[1].text, '<b>第一行</b>\n第二行', '前一則回覆照原文送回');
+      T.eq(talkCount(f, '.talk-user'), 2, '使用者訊息沒有重複加入');
+      T.ok(!q(f, '#talk .notice.warn'), '成功後錯誤訊息拿掉');
+      // 結束：清空、不追問
+      q(f, '#talk-end').click();
+      T.ok(q(f, '#talk-open') && !q(f, '.talk-msg') && q(f, '#talk').textContent.indexOf(TT.resumeNote) < 0, '結束後只剩入口');
+      T.ok(!/總結|確定/.test(q(f, '#talk').textContent), '結束不追問、不總結');
+      q(f, '#talk-open').click();
+      T.ok(q(f, '#talk-start') && !q(f, '.talk-msg'), '結束後再開要重看告知');
+      T.eq(lsDump(W), before, 'localStorage（含紀錄）在整段對談前後逐字相同');
+      T.eq(st.get(r.id).aiReadings.length, 2, '對談不寫進 AI 解讀');
+      T.ok(JSON.stringify(GG.share.cardData(st.get(r.id), { showQuestion: true })).indexOf('第二則回覆') < 0, '不進分享圖卡');
+    } finally { made.forEach(id => st.remove(id)); f.remove(); }
+  });
+
+  await T.check('對談（梅花、籤）：base 為各自原本的請求；取消勾選不帶 reading；沒有 AI 解讀時沒有勾選框也不帶 reading', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, st = GG.store.create(), made = [];
+    try {
+      GG.CONFIG.aiTalk = true;
+      const recs = talkRecs(GG);
+      for (const [name, x, mode, withAi] of [['梅花', recs[1][1], 'meihua', true], ['籤', recs[2][1], 'qian', false]]) {
+        T.ok(st.add(x).ok, name + ' 存檔'); made.push(x.id);
+        if (withAi) T.ok(st.addAiReading(x.id, { text: '解讀文字', model: 'm' }).ok);
+        openRecord(f, x.id);
+        const calls = talkFetch(W, { status: 200, body: { reply: '好', model: 'x' } });
+        (await waitFor(f, '#talk-open')).click();
+        if (withAi) {
+          q(f, '#talk-with').click();
+          T.ok(!q(f, '#talk-with').checked, name + '：取消勾選');
+        } else T.ok(!q(f, '#talk-with'), name + '：沒有 AI 解讀時沒有勾選框');
+        q(f, '#talk-start').click();
+        await talkSend(f, '想問問', 1);
+        T.eq(calls.length, 1);
+        T.ok(!('reading' in calls[0]), name + '：不帶 reading');
+        T.eq(calls[0].base.mode, mode, name + '：base.mode');
+        T.deepEq(calls[0].base, jsonOf(GG.ai.talkBase(x)), name + '：base＝原本的請求');
+      }
+    } finally { made.forEach(id => st.remove(id)); f.remove(); }
+  });
+
+  await T.check('對談：含回覆到 16 則收起輸入框並說明上限；送出時最多 15 則', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, TT = GG.TALK_TEXT, st = GG.store.create(), made = [];
+    try {
+      GG.CONFIG.aiTalk = true;
+      const r = GG.reading.create(ysBase());
+      T.ok(st.add(r).ok); made.push(r.id);
+      openRecord(f, r.id);
+      const calls = talkFetch(W, { status: 200, body: { reply: '回', model: 'x' } });
+      (await waitFor(f, '#talk-open')).click();
+      T.ok(!q(f, '#talk-with'), '沒有 AI 解讀時沒有勾選框');
+      q(f, '#talk-start').click();
+      for (let i = 1; i <= 8; i++) {
+        T.ok(q(f, '#talk-input'), '第 ' + i + ' 次送出前有輸入框');
+        await talkSend(f, '第' + i + '句', i);
+      }
+      T.eq(calls.length, 8);
+      T.eq(calls[7].turns.length, 15, '最後一次送出 15 則');
+      T.ok(calls.every(c => !('reading' in c)), '沒有解讀文字時都不帶 reading');
+      T.eq(talkCount(f, '.talk-msg'), 16);
+      T.ok(!q(f, '#talk-input') && !q(f, '#talk-send'), '到上限收起輸入框');
+      T.eq(q(f, '#talk-limit').textContent, TT.limit, '上限說明');
+      T.ok(q(f, '#talk-end') && q(f, '#talk-back'), '仍可結束或回到解讀');
+    } finally { made.forEach(id => st.remove(id)); f.remove(); }
+  });
+
+  await T.check('對談：請求沒回來就離開判讀頁，結果丟掉、回來時已清空；同一頁重繪（加追記）保留對談', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, TT = GG.TALK_TEXT, st = GG.store.create(), made = [];
+    try {
+      GG.CONFIG.aiTalk = true;
+      const r = GG.reading.create(ysBase());
+      T.ok(st.add(r).ok); made.push(r.id);
+      openRecord(f, r.id);
+      let resolveIt = null;
+      W.fetch = () => new W.Promise(res => { resolveIt = res; });
+      (await waitFor(f, '#talk-open')).click();
+      q(f, '#talk-start').click();
+      setVal(f, '#talk-input', '還沒回來就走');
+      q(f, '#talk-send').click();
+      T.ok(resolveIt && q(f, '.talk-wait'), '請求送出、等候中');
+      q(f, '#hist').click();
+      resolveIt({ status: 200, json: () => W.Promise.resolve({ reply: '遲到的回覆', model: 'x' }) });
+      await new Promise(res => setTimeout(res, 80));
+      T.ok(text(f).indexOf('遲到的回覆') < 0, '離開後回來的結果不顯示');
+      openRecord(f, r.id);
+      await waitFor(f, '#talk-open');
+      T.ok(!q(f, '.talk-msg') && text(f).indexOf('遲到的回覆') < 0 && q(f, '#talk').textContent.indexOf(TT.resumeNote) < 0, '回到判讀頁時對談已清空');
+      // 同一頁重繪：加一則追記後對談仍在
+      talkFetch(W, { status: 200, body: { reply: '留著', model: 'x' } });
+      q(f, '#talk-open').click();
+      q(f, '#talk-start').click();
+      await talkSend(f, '先聊一句', 1);
+      q(f, '#fu').value = '測試追記';
+      q(f, '#addfu').click();
+      await waitFor(f, '#talk');
+      T.eq(talkCount(f, '.talk-msg'), 2, '同一筆紀錄重繪後對談保留');
+      T.ok(text(f).indexOf('測試追記') >= 0, '追記已存');
     } finally { made.forEach(id => st.remove(id)); f.remove(); }
   });
 

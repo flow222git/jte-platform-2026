@@ -387,6 +387,91 @@
     return res;
   }
 
+  // ── 解盤後對談（試玩版，mode:'talk'；Worker 契約見實作計畫 A1）──
+  // 請求 { mode:'talk', base, turns:[{role, text}], reading? }；回應 { reply, model, promptVersion }。
+  // base 是這筆紀錄「原本會送出的 AI 請求」（talkBase）；reading 只在使用者勾選帶入 AI 解讀文字時才有。
+  const TALK_CLIP = { user: 1000, assistant: 6000, reading: 8000 };
+  const TALK_MAX_SENT = 15; // 送出的 turns 最多 15 則（含回覆一段最多 16 則）
+
+  // 開關：CONFIG.aiTalk 為 true，或這台裝置 localStorage 的 aiTalkTrialKey 為 '1'。storage 可注入（測試用）；讀不到就當沒開。
+  function talkEnabled(storage) {
+    if (!GG.CONFIG) return false;
+    if (GG.CONFIG.aiTalk === true) return true;
+    try {
+      const s = storage || window.localStorage;
+      return !!s && s.getItem(GG.CONFIG.aiTalkTrialKey) === '1';
+    } catch (e) { return false; }
+  }
+  // 網址查詢字串：?trial=talk 寫入本機開關、?trial=off 移除；其他值不動。localStorage 不能用時安靜略過。
+  function applyTrialParam(search, storage) {
+    try {
+      const v = new URLSearchParams(search || '').get('trial');
+      if (v !== 'talk' && v !== 'off') return;
+      const s = storage || window.localStorage;
+      if (v === 'talk') s.setItem(GG.CONFIG.aiTalkTrialKey, '1');
+      else s.removeItem(GG.CONFIG.aiTalkTrialKey);
+    } catch (e) { /* 無法使用 localStorage：不處理 */ }
+  }
+  // 這筆紀錄原本會送的 AI 請求：六爻 buildRequest（沒有 mode）、梅花 buildMeihuaRequest、籤 buildQianRequest。
+  // 擲筊、其他方法、該方法的 AI 旗標沒開、問題是空的、或組不出來（丟例外），一律回 null。
+  function talkBase(r) {
+    try {
+      if (!r || !GG.CONFIG || !GG.methods) return null;
+      const m = GG.methods.methodOf(r);
+      let req = null;
+      if (m === 'liuyao') req = buildRequest(r);
+      else if (m === 'meihua') req = GG.CONFIG.aiMeihua === true ? buildMeihuaRequest(r) : null;
+      else if (m === 'qian') req = GG.CONFIG.aiQian === true && GG.CONFIG.aiNewMethods === true ? buildQianRequest(r) : null;
+      return req && req.question ? req : null;
+    } catch (e) {
+      return null;
+    }
+  }
+  // turns 依角色截斷；readingText 為空或沒給時不帶 reading 鍵。base 組不出來就丟錯。
+  function buildTalkRequest(r, turns, readingText) {
+    const base = talkBase(r);
+    if (!base) throw new Error(NEW_MODE_MSG.disabled);
+    const req = {
+      mode: 'talk',
+      base,
+      turns: (Array.isArray(turns) ? turns : []).map(t => ({
+        role: t.role,
+        text: clip(t.text, t.role === 'assistant' ? TALK_CLIP.assistant : TALK_CLIP.user)
+      }))
+    };
+    const rt = readingText == null ? '' : String(readingText);
+    if (rt.trim()) req.reading = clip(rt, TALK_CLIP.reading);
+    return req;
+  }
+  // turns 是否送得出去：1–15 則、從 user 開始嚴格交替、最後一則是 user、文字非空。
+  function talkTurnsOk(turns) {
+    if (!Array.isArray(turns) || turns.length < 1 || turns.length > TALK_MAX_SENT || turns.length % 2 !== 1) return false;
+    return turns.every((t, i) => !!t && t.role === (i % 2 ? 'assistant' : 'user') && typeof t.text === 'string' && !!t.text.trim());
+  }
+  // → Promise<{ok:true, reply, model, promptVersion} | {ok:false, error}>；不丟錯。開關沒開、base 是 null、turns 不合格都不送。
+  // 429 用對談自己的訊息（TALK_TEXT.errors.quota），其他狀態沿用 MSG；回應缺 reply 或不是字串視為失敗。
+  async function talk(r, turns, readingText, fetchImpl, opts) {
+    const o0 = opts || {};
+    if (!talkEnabled(o0.storage)) return { ok: false, error: NEW_MODE_MSG.disabled };
+    const E = (GG.TALK_TEXT && GG.TALK_TEXT.errors) || {};
+    if (!talkTurnsOk(turns)) return { ok: false, error: MSG[400] };
+    let body;
+    try { body = JSON.stringify(buildTalkRequest(r, turns, readingText)); }
+    catch (e) { return { ok: false, error: NEW_MODE_MSG.disabled }; }
+    const f = resolveFetch(fetchImpl);
+    if (!f) return { ok: false, error: MSG.network };
+    const o = Object.assign({ timeoutMs: TIMEOUT_MS, endpoint: GG.CONFIG.aiEndpoint }, o0);
+    const res = await send(f, o, body, data => {
+      const reply = data && typeof data.reply === 'string' ? data.reply.trim() : '';
+      if (!reply) return { ok: false, status: 200, error: E.empty || MSG.empty };
+      return { ok: true, reply, model: typeof data.model === 'string' ? data.model : '',
+        promptVersion: typeof data.promptVersion === 'string' ? data.promptVersion : '' };
+    });
+    if (res.ok) return res;
+    if (res.status === 429) return { ok: false, error: E.quota || MSG[429] };
+    return { ok: false, error: res.error };
+  }
+
   // pick(data)：把 200 的回應轉成成功結果，回 null 表示內容不可用；省略時為單卦解讀的 {reading, model}
   // （回應的 yongshen === true 時，成功結果多帶 yongshen: true；其他值一律不帶這個鍵）。
   async function send(f, o, body, pick) {
@@ -422,5 +507,5 @@
   }
   GG.ai = { buildRequest, interpret, clip, LIMIT, MSG, liuyaoFacts, readingFact, yongshenFacts,
     aiMethodIds, buildSuggestRequest, buildSynthesisRequest, suggest, synthesize, buildQianRequest, interpretQian, buildMeihuaRequest, interpretMeihua,
-    buildSlipPhotoRequest, recognizeSlip };
+    buildSlipPhotoRequest, recognizeSlip, talkEnabled, applyTrialParam, talkBase, buildTalkRequest, talk };
 })();

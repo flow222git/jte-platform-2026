@@ -1990,4 +1990,150 @@ T.suite('ai', async () => {
       T.deepEq(res, { ok: false, error: '連不上解讀服務', yongshenDropped: true });
     } finally { GG.CONFIG.aiSendNajia = prevN; GG.CONFIG.aiSendYongshen = prevY; }
   });
+
+  // ── 解盤後對談（試玩版，mode:'talk'；實作計畫 A1／B）──
+  const memStorage = init => {
+    const m = Object.assign({}, init);
+    return { m, getItem: k => (Object.prototype.hasOwnProperty.call(m, k) ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; } };
+  };
+  const badStorage = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); }, removeItem() { throw new Error('denied'); } };
+  const TK = () => GG.CONFIG.aiTalkTrialKey;
+  const talkTurns = n => Array.from({ length: n }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', text: (i % 2 ? '回覆' : '問題') + i }));
+
+  await T.check('talk config：aiTalk 預設 false；本機開關鍵名；告知文字說明送出與不送出的內容、不保存、對方是 AI；文案都在 TALK_TEXT', () => {
+    T.eq(GG.CONFIG.aiTalk, false, 'aiTalk 預設關閉');
+    T.eq(GG.CONFIG.aiTalkTrialKey, 'guanguan_talk_trial');
+    const c = GG.CONFIG.aiTalkConsent;
+    ['問題', '排盤', '籤', '你剛打的字', '勾選', 'AI 解讀文字', '其他紀錄', '追記', '不保存', '離開這一頁就消失', 'AI', '不是老師', '能預言的人', 'Cloudflare', 'Anthropic 的 Claude']
+      .forEach(k => T.ok(c.indexOf(k) >= 0, '告知文字缺「' + k + '」'));
+    const TT = GG.TALK_TEXT;
+    T.eq(TT.entry, '想聊聊這次的結果'); T.eq(TT.trialTag, '試驗中');
+    T.eq(TT.replyLabel, 'AI 對談，試驗中；不是解讀，也不是建議。');
+    T.eq(TT.errors.quota, '今天的對談次數已用完');
+    ['includeReading', 'start', 'send', 'waiting', 'back', 'end', 'limit', 'retry', 'errorPrefix', 'inputLabel'].forEach(k => T.ok(typeof TT[k] === 'string' && TT[k], 'TALK_TEXT 缺 ' + k));
+  });
+
+  await T.check('talkEnabled：旗標或本機開關為 \'1\' 才開；其他值、讀不到 localStorage 都當沒開', () => withFlag('aiTalk', false, () => {
+    T.eq(GG.ai.talkEnabled(memStorage()), false, '都沒開');
+    T.eq(GG.ai.talkEnabled(memStorage({ [TK()]: '1' })), true, '本機開關');
+    ['0', 'true', 'talk', ''].forEach(v => T.eq(GG.ai.talkEnabled(memStorage({ [TK()]: v })), false, '值為 ' + JSON.stringify(v) + ' 不算開'));
+    T.eq(GG.ai.talkEnabled(badStorage), false, '讀不到 localStorage');
+    GG.CONFIG.aiTalk = true;
+    T.eq(GG.ai.talkEnabled(memStorage()), true, '旗標開');
+    T.eq(GG.ai.talkEnabled(badStorage), true, '旗標開時不看 localStorage');
+  }));
+
+  await T.check('applyTrialParam：?trial=talk 寫入、?trial=off 移除、其他參數不動；localStorage 不能用時不丟錯', () => {
+    const s = memStorage({ other: 'x' });
+    GG.ai.applyTrialParam('?t=123', s); T.deepEq(s.m, { other: 'x' }, '沒有 trial 不動');
+    GG.ai.applyTrialParam('?trial=yes', s); T.deepEq(s.m, { other: 'x' }, '其他值不動');
+    GG.ai.applyTrialParam('?t=1&trial=talk', s); T.deepEq(s.m, { other: 'x', [TK()]: '1' }, 'talk 寫入');
+    GG.ai.applyTrialParam('?trial=off', s); T.deepEq(s.m, { other: 'x' }, 'off 移除、別的鍵不動');
+    GG.ai.applyTrialParam('?trial=talk', badStorage);
+    GG.ai.applyTrialParam('?trial=off', badStorage);
+    GG.ai.applyTrialParam(undefined, s);
+    T.ok(true, '不丟錯');
+  });
+
+  await T.check('talkBase：六爻＝buildRequest（無 mode）、梅花＝buildMeihuaRequest、籤＝buildQianRequest，且各自通過 Worker 驗證', () => {
+    const ly = mkReading([9, 7, 8, 7, 7, 6]);
+    const b1 = GG.ai.talkBase(ly);
+    T.deepEq(b1, GG.ai.buildRequest(ly)); T.ok(!('mode' in b1), '六爻沒有 mode'); T.eq(violation(b1), null);
+    const mh = mkMeihua({ method: 'numbers', numbers: [12, 34] });
+    const b2 = GG.ai.talkBase(mh);
+    T.deepEq(b2, GG.ai.buildMeihuaRequest(mh)); T.eq(b2.mode, 'meihua'); T.eq(ggValidateMeihua(b2), null);
+    for (const [name, x] of qianCases()) {
+      const b3 = GG.ai.talkBase(x);
+      T.deepEq(b3, GG.ai.buildQianRequest(x), name); T.eq(b3.mode, 'qian'); T.eq(ggValidateQian(b3), null, name);
+    }
+  });
+
+  await T.check('talkBase 回 null：擲筊、空問題、組不出來、紀錄不存在、該方法的 AI 旗標沒開', async () => {
+    for (const [name, x] of jbCases()) T.eq(GG.ai.talkBase(x), null, '擲筊 ' + name);
+    T.eq(GG.ai.talkBase(null), null);
+    const blankQ = clone(mkReading([7, 7, 7, 7, 7, 7])); blankQ.question = '  ';
+    T.eq(GG.ai.talkBase(blankQ), null, '六爻空問題');
+    const brokenLy = clone(mkReading([7, 7, 7, 7, 7, 7])); delete brokenLy.ruleTrace;
+    T.eq(GG.ai.talkBase(brokenLy), null, '六爻缺 ruleTrace');
+    const brokenMh = clone(mkMeihua({ method: 'numbers', numbers: [12, 34] })); brokenMh.meihua = null;
+    T.eq(GG.ai.talkBase(brokenMh), null, '梅花缺 meihua');
+    const mh = mkMeihua({ method: 'numbers', numbers: [12, 34] }), qn = qTemple(5);
+    await withFlag('aiMeihua', false, () => T.eq(GG.ai.talkBase(mh), null, 'aiMeihua 關'));
+    await withFlag('aiQian', false, () => T.eq(GG.ai.talkBase(qn), null, 'aiQian 關'));
+    await withFlag('aiNewMethods', false, () => T.eq(GG.ai.talkBase(qn), null, 'aiNewMethods 關'));
+  });
+
+  await T.check('buildTalkRequest：{mode, base, turns, reading?}；沒有解讀文字時不帶 reading；user／assistant／reading 各自截斷', () => {
+    const r = mkReading([9, 7, 8, 7, 7, 6]);
+    const turns = talkTurns(3);
+    const a = GG.ai.buildTalkRequest(r, turns);
+    T.deepEq(Object.keys(a), ['mode', 'base', 'turns']);
+    T.eq(a.mode, 'talk'); T.deepEq(a.base, GG.ai.buildRequest(r)); T.deepEq(a.turns, turns);
+    [undefined, null, '', '  \n '].forEach(v => T.ok(!('reading' in GG.ai.buildTalkRequest(r, turns, v)), 'reading=' + JSON.stringify(v) + ' 不帶 reading'));
+    T.eq(GG.ai.buildTalkRequest(r, turns, '解讀全文').reading, '解讀全文');
+    const long = GG.ai.buildTalkRequest(r, [{ role: 'user', text: '問'.repeat(1500) }, { role: 'assistant', text: '答'.repeat(7000) }, { role: 'user', text: '短' }], '讀'.repeat(9000));
+    T.eq(long.turns[0].text.length, 1000); T.ok(long.turns[0].text.endsWith('…'));
+    T.eq(long.turns[1].text.length, 6000); T.ok(long.turns[1].text.endsWith('…'));
+    T.eq(long.turns[2].text, '短');
+    T.eq(long.reading.length, 8000); T.ok(long.reading.endsWith('…'));
+    T.deepEq(Object.keys(long.turns[0]), ['role', 'text'], '每則只有 role、text');
+    let threw = false;
+    try { GG.ai.buildTalkRequest(jbRec(), turns); } catch (e) { threw = true; }
+    T.ok(threw, 'base 組不出來時丟錯');
+  });
+
+  await T.check('talk：開關沒開、base 為 null、turns 不合格（空、偶數則、不交替、超過 15、空字）都不送出', async () => {
+    let calls = 0;
+    const f = () => { calls++; return resp(200, { reply: 'x', model: 'm', promptVersion: 'p' }); };
+    const r = mkReading([9, 7, 8, 7, 7, 6]);
+    await withFlag('aiTalk', false, async () => {
+      const res = await GG.ai.talk(r, talkTurns(1), '', f, { storage: memStorage() });
+      T.eq(res.ok, false); T.eq(calls, 0, '開關沒開不送');
+    });
+    await withFlag('aiTalk', true, async () => {
+      T.eq((await GG.ai.talk(jbRec(), talkTurns(1), '', f)).ok, false, '擲筊不送');
+      const bad = [[], talkTurns(2), talkTurns(17), [{ role: 'assistant', text: 'a' }], [{ role: 'user', text: 'a' }, { role: 'user', text: 'b' }, { role: 'user', text: 'c' }],
+        [{ role: 'user', text: '  ' }], [{ role: 'user', text: 'a', extra: 1 }].map(t => ({ role: t.role, text: 5 }))];
+      for (const t of bad) {
+        const res = await GG.ai.talk(r, t, '', f);
+        T.deepEq(res, { ok: false, error: '資料格式不符' }, JSON.stringify(t).slice(0, 60));
+      }
+      T.eq(calls, 0, '都沒有送出');
+    });
+    // 本機開關開啟（旗標關）時照常送
+    await withFlag('aiTalk', false, async () => {
+      const res = await GG.ai.talk(r, talkTurns(1), '', f, { storage: memStorage({ [TK()]: '1' }) });
+      T.eq(res.ok, true); T.eq(calls, 1, '本機開關開啟時送出');
+    });
+  });
+
+  await T.check('talk 200：回 {ok, reply, model, promptVersion}；送出的是 talk 請求（六爻、梅花、籤）；有勾才帶 reading', async () => withFlag('aiTalk', true, async () => {
+    const recs = [['六爻', mkReading([9, 7, 8, 7, 7, 6])], ['梅花', mkMeihua({ method: 'time' })], ['籤', qTemple(5)]];
+    for (const [name, r] of recs) {
+      const bodies = [];
+      const f = (url, init) => { bodies.push({ url, init, body: JSON.parse(init.body) }); return resp(200, { reply: '  回覆一\n回覆二  ', model: 'claude-x', promptVersion: 'genzen-v0.1+gg-talk-1' }); };
+      const res = await GG.ai.talk(r, talkTurns(3), '剛才的解讀', f);
+      T.deepEq(res, { ok: true, reply: '回覆一\n回覆二', model: 'claude-x', promptVersion: 'genzen-v0.1+gg-talk-1' }, name);
+      T.eq(bodies.length, 1);
+      T.eq(bodies[0].url, GG.CONFIG.aiEndpoint); T.eq(bodies[0].init.method, 'POST');
+      T.deepEq(bodies[0].body, { mode: 'talk', base: GG.ai.talkBase(r), turns: talkTurns(3), reading: '剛才的解讀' }, name + ' 請求形狀');
+      await GG.ai.talk(r, talkTurns(1), '', f);
+      T.ok(!('reading' in bodies[1].body), name + ' 沒勾不帶 reading');
+    }
+  }));
+
+  await T.check('talk 失敗：缺 reply／不是字串／空白視為失敗；429 用對談文案；其他狀態沿用 MSG；網路錯誤；回傳只有 ok、error', async () => withFlag('aiTalk', true, async () => {
+    const r = mkReading([9, 7, 8, 7, 7, 6]);
+    const E = GG.TALK_TEXT.errors;
+    for (const body of [{}, { reply: 5, model: 'm' }, { reply: '   ' }, null, { reading: '這是解讀不是回覆' }]) {
+      T.deepEq(await GG.ai.talk(r, talkTurns(1), '', () => resp(200, body)), { ok: false, error: E.empty }, JSON.stringify(body));
+    }
+    T.deepEq(await GG.ai.talk(r, talkTurns(1), '', () => resp(429, { error: 'x' })), { ok: false, error: '今天的對談次數已用完' });
+    T.deepEq(await GG.ai.talk(r, talkTurns(1), '', () => resp(400, { error: 'x' })), { ok: false, error: GG.ai.MSG[400] });
+    T.deepEq(await GG.ai.talk(r, talkTurns(1), '', () => resp(403, { error: 'x' })), { ok: false, error: GG.ai.MSG[403] });
+    T.deepEq(await GG.ai.talk(r, talkTurns(1), '', () => resp(502, { error: 'x' })), { ok: false, error: GG.ai.MSG.other });
+    T.deepEq(await GG.ai.talk(r, talkTurns(1), '', () => Promise.reject(new TypeError('Failed to fetch'))), { ok: false, error: GG.ai.MSG.network });
+    const t = await GG.ai.talk(r, talkTurns(1), '', () => new Promise(() => {}), { timeoutMs: 20 });
+    T.deepEq(t, { ok: false, error: GG.ai.MSG.timeout });
+  }));
 });
