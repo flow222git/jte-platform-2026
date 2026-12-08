@@ -1707,7 +1707,7 @@ T.suite('page', async () => {
     }
   });
 
-  await T.check('線上求籤六十甲子籤（預設）：紀錄列與判讀頁時間列帶「六十甲子籤」', async () => {
+  await T.check('線上求籤六十甲子籤（問事頁點選）：紀錄列與判讀頁時間列帶「六十甲子籤」', async () => {
     const f = await openApp();
     const W = f.contentWindow, GG = W.GG;
     const before = idsOf(GG);
@@ -1786,7 +1786,7 @@ T.suite('page', async () => {
       // 六十甲子籤、籤紙留空：不寫 paper，判讀頁沒有籤紙區。
       q(f, '#new').click();
       askQian(f, '測試：六十甲子實體籤不填籤紙', 'temple', '60jiazi');
-      T.ok(q(f, 'input[name="trad"][value="60jiazi"]').checked, '預設六十甲子籤');
+      T.ok(q(f, 'input[name="trad"][value="60jiazi"]').checked, '預選問事頁所選的六十甲子籤');
       setVal(f, '#qt-num', '61');
       q(f, '#save').click();
       T.eq(q(f, '#qt-msg').textContent, QT.numberInvalid(60), '六十甲子 61 超出範圍');
