@@ -48,14 +48,18 @@
     // 本機開關擋的是介面，不是 API。對談只在記憶體，不存進紀錄、不進分享圖卡。
     aiTalk: false,
     aiTalkTrialKey: 'guanguan_talk_trial',
-    aiTalkConsent: '開始對談後，每次按「送出」，會把這次的問題、這一卦的排盤或這支籤的資料、這段對談前面說過的話，以及你剛打的字，送到練息場的 AI 服務（經 Cloudflare 轉給 Anthropic 的 Claude）。勾選下面那一項，才會一併送出剛才的 AI 解讀文字。不會送出你的其他紀錄，也不會送出你的追記。對談不保存，離開這一頁就消失。和你對談的是 AI，不是老師，也不是能預言的人。'
+    aiTalkConsent: '開始對談後，每次按「送出」，會把這次的問題、這一卦的排盤或這支籤的資料、這段對談前面說過的話，以及你剛打的字，送到練息場的 AI 服務（經 Cloudflare 轉給 Anthropic 的 Claude）。勾選下面那一項，才會一併送出剛才的 AI 解讀文字。不會送出你的其他紀錄，也不會送出你的追記。對談不保存，離開這一頁就消失。和你對談的是 AI，不是老師，也不是能預言的人。',
+    // 合參總結頁（對象是一席）的告知文字：送出的底稿就是合參請求（見 GG.ai.talkBaseSession）。
+    aiTalkConsentSession: '開始對談後，每次按「送出」，會把這一席的問題、各方法的卦象、經文、排盤事實、籤詩與擲筊結果、每一占的起卦時間、這段對談前面說過的話，以及你剛打的字，送到練息場的 AI 服務（經 Cloudflare 轉給 Anthropic 的 Claude）。勾選下面那一項，才會一併送出這一席最新的 AI 合參文字。不會送出你的其他紀錄，也不會送出你的追記。對談不保存，離開這一頁就消失。和你對談的是 AI，不是老師，也不是能預言的人。'
   };
-  // 解盤後對談（試玩版）的畫面文案。告知文字在 CONFIG.aiTalkConsent。
+  // 解盤後對談（試玩版）的畫面文案。告知文字在 CONFIG.aiTalkConsent（單筆判讀頁）與 aiTalkConsentSession（合參總結頁）。
+  // includeReading 用在單筆判讀頁、includeSynthesis 用在合參總結頁；其餘兩頁共用。
   GG.TALK_TEXT = {
     entry: '想聊聊這次的結果',
     trialTag: '試驗中',
     resumeNote: '剛才的對談還在，按下就能接著聊。',
     includeReading: '帶入剛才的 AI 解讀文字',
+    includeSynthesis: '帶入這一席的 AI 合參文字',
     start: '開始',
     inputLabel: '你想說的話',
     send: '送出',
@@ -76,7 +80,7 @@
   // mark 是品牌列的暫用標誌（觀卦），正式標誌未定案；favicon 仍用舊圖（index.html）。
   // v 與 index.html 的 ?v= 發版號一致（page.tests.js 核對）。
   GG.ICONS = {
-    v: '3e2',
+    v: '3e3',
     mark: { file: 'mark.svg', w: 300, h: 300 },
     mountainPath: { file: 'mountain-path.svg', w: 600, h: 400 },
     qianCoins: { file: 'qian-coins.svg', w: 360, h: 360 },
