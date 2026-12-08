@@ -2007,10 +2007,27 @@ T.suite('ai', async () => {
     ['問題', '排盤', '籤', '你剛打的字', '勾選', 'AI 解讀文字', '其他紀錄', '追記', '不保存', '離開這一頁就消失', 'AI', '不是老師', '能預言的人', 'Cloudflare', 'Anthropic 的 Claude']
       .forEach(k => T.ok(c.indexOf(k) >= 0, '告知文字缺「' + k + '」'));
     const TT = GG.TALK_TEXT;
-    T.eq(TT.entry, '想聊聊這次的結果'); T.eq(TT.trialTag, '試驗中');
-    T.eq(TT.replyLabel, 'AI 對談，試驗中；不是解讀，也不是建議。');
+    T.eq(TT.entry, '跟阿析聊聊這次的結果'); T.eq(TT.trialTag, '試驗中');
+    T.eq(TT.replyLabel, '阿析（Axi）・AI 對談，試驗中；不是解讀，也不能預言。');
+    T.eq(TT.inputLabel, '想跟阿析說的話');
+    T.eq(TT.waiting, '阿析在想…'); T.eq(TT.srWaiting, '阿析在想');
+    T.eq(TT.resumeNote, '剛才和阿析的對談還在，按下就能接著聊。');
     T.eq(TT.errors.quota, '今天的對談次數已用完');
     ['includeReading', 'start', 'send', 'waiting', 'back', 'end', 'limit', 'retry', 'errorPrefix', 'inputLabel'].forEach(k => T.ok(typeof TT[k] === 'string' && TT[k], 'TALK_TEXT 缺 ' + k));
+  });
+
+  await T.check('talk 對談者阿析：兩段告知都介紹「阿析（Axi）」並說明是 AI、不是老師；回覆標籤含「阿析」；對談文案沒有半形標點', () => {
+    const TT = GG.TALK_TEXT;
+    [GG.CONFIG.aiTalkConsent, GG.CONFIG.aiTalkConsentSession].forEach((c, i) => {
+      ['阿析（Axi）', '練息場的 AI 對談者', '阿析是 AI', '不是老師', '能預言的人'].forEach(k => T.ok(c.indexOf(k) >= 0, '告知 ' + i + ' 缺「' + k + '」'));
+      T.ok(c.indexOf('和你對談的是 AI，') < 0, '告知 ' + i + ' 仍是舊句');
+    });
+    T.ok(TT.replyLabel.indexOf('阿析') >= 0, 'replyLabel 含阿析');
+    T.ok(TT.entry.indexOf('阿析') >= 0 && TT.inputLabel.indexOf('阿析') >= 0, '入口與輸入框標籤含阿析');
+    const texts = [GG.CONFIG.aiTalkConsent, GG.CONFIG.aiTalkConsentSession];
+    Object.keys(TT).forEach(k => { if (typeof TT[k] === 'string') texts.push(TT[k]); });
+    Object.keys(TT.errors).forEach(k => texts.push(TT.errors[k]));
+    texts.forEach(t => T.ok(!/[,.:;!?()]/.test(t), '有半形標點：' + t));
   });
 
   await T.check('talkEnabled：旗標或本機開關為 \'1\' 才開；其他值、讀不到 localStorage 都當沒開', () => withFlag('aiTalk', false, () => {
