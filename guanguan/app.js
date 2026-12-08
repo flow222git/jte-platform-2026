@@ -157,8 +157,8 @@
     const order = (p.order || []).filter(id => known.indexOf(id) >= 0);
     known.forEach(id => { if (order.indexOf(id) < 0) order.push(id); });
     const checked = p.checked || {}, opt = p.opt || {}, reasons = p.reasons || {};
-    // 求籤的籤系（3d）：與起卦方式並列，預設清單第一套（六十甲子籤）；返回修改時帶回上次的選擇。
-    const trads = GG.qian.traditions();
+    // 求籤的籤系（3d）：與起卦方式並列，依顯示順序（QIAN_TEXT.traditionOrder）排，預選第一個（關帝一百籤）；返回修改時帶回上次的選擇。
+    const trads = tradsShown();
     const qtrad = trads.some(t => t.id === p.qtrad) ? p.qtrad : trads[0].id;
     // 籤系一律由提問者自己選；「請 AI 建議」出現時（條件同 aiHTML）補一句 AI 只挑方法。
     const tradNote = !GG.QIAN_TEXT.traditionChoose ? '' : `<p class="fine hs-trad-note">${esc(GG.QIAN_TEXT.traditionChoose)}${GG.CONFIG.aiSuggest === true && GG.ai && GG.ai.suggest ? esc(GG.QIAN_TEXT.traditionChooseAi || '') : ''}</p>`;
@@ -558,6 +558,16 @@
   // 籤系（3d）：名稱與首數取 GG.qian.traditions()（載入時整理好的清單，不讀籤詩資料，揭曉前也能用）。
   const tradOf = id => GG.qian.traditions().find(t => t.id === id) || null;
   const tradName = id => (tradOf(id) || {}).name || '';
+  // 籤系的畫面顯示順序（問事頁、線上解籤、實體籤表單）：依 GG.QIAN_TEXT.traditionOrder 排，沒列到的照原順序排在後面；
+  // 沒有 traditionOrder 就原樣。GG.qian.traditions() 本身的順序不動（舊席計畫的退路仍是第一套六十甲子籤）。
+  // 用函式宣告（會提升）：問事頁 showAsk 寫在這之前。
+  function tradsShown() {
+    const all = GG.qian.traditions();
+    const order = GG.QIAN_TEXT && Array.isArray(GG.QIAN_TEXT.traditionOrder) ? GG.QIAN_TEXT.traditionOrder : null;
+    if (!order) return all;
+    const rank = t => { const i = order.indexOf(t.id); return i < 0 ? order.length : i; };
+    return all.map((t, i) => ({ t, i })).sort((a, b) => rank(a.t) - rank(b.t) || a.i - b.i).map(x => x.t);
+  }
   // 草稿的籤系：沒有（舊席計畫）就是清單第一套（六十甲子籤）。
   const draftTrad = () => (draft && tradOf(draft.qianTrad) ? draft.qianTrad : GG.qian.traditions()[0].id);
   // 「求籤・關帝一百籤」：畫面頁首的方法名稱帶籤系。
@@ -724,18 +734,18 @@
   }
 
   // 實體籤：籤系、籤號、比對本工具版本；不一致或其他籤系時貼原文（必填）與廟名（選填）。求籤時間可補錄。
-  // 3d：籤系清單取 GG.qian.traditions()，預選問事頁（或席計畫）的籤系；籤號範圍隨籤系首數。
+  // 3d：籤系清單取 GG.qian.traditions()（依 QIAN_TEXT.traditionOrder 顯示），預選問事頁（或席計畫）的籤系；籤號範圍隨籤系首數。
   // 籤紙兩欄（選填，三種籤系都有）：#qt-grade 籤紙上的吉凶（單行）、#qt-matters 事項判語（一行一則，空行濾掉）。
   // 線上解籤：首頁獨立入口。不經問事頁，直接進實體籤表單，問題欄放在表單裡。
   function showJieqian() {
-    draft = { question: '', askedAt: null, pm: 'qian', castOption: 'temple', qianTrad: GG.qian.traditions()[0].id, jieqian: true };
+    draft = { question: '', askedAt: null, pm: 'qian', castOption: 'temple', qianTrad: tradsShown()[0].id, jieqian: true };
     showTempleQian();
   }
   function showTempleQian() {
     const QT = GG.QIAN_TEXT;
     const seated = !!draft.seat;
     const jq = !!draft.jieqian, JT = (GG.ENTRY_TEXT || {}).jieqian || {};
-    const trads = GG.qian.traditions(), trad0 = draftTrad();
+    const trads = tradsShown(), trad0 = draftTrad();
     render(`${seated || jq ? backLink() : backLink('← 返回修改')}${seatHTML()}${jq ? head(esc(JT.eyebrow), esc(JT.formTitle), esc(JT.formHint))
       : head(esc(qianName()) + ' · ' + esc(optionName('qian', 'temple')), esc(QT.templeTitle), esc(QT.templeHint))}
       ${jq ? `<label class="field"><span>${esc(JT.questionLabel)}</span><textarea id="qt-question" rows="3" maxlength="300" placeholder="${esc(JT.questionPlaceholder)}"></textarea></label>`
