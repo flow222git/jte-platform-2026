@@ -1,7 +1,7 @@
 // 首頁 index.html 的發版檢查：本機 script 與樣式表都要帶同一個 ?v= 版本號，避免瀏覽器快取到新舊混搭的檔案。
 // 注意：這個測試檔用的是真實同源 localStorage（會建立並清掉測試資料），請在乾淨的瀏覽器設定檔（無個人資料）下執行。
 T.suite('page', async () => {
-  const VERSION = '3e3';
+  const VERSION = '3e4';
   const localRefs = async () => {
     const html = await (await fetch('../index.html', { cache: 'no-store' })).text();
     const refs = [];
@@ -234,6 +234,19 @@ T.suite('page', async () => {
       T.deepEq(f.contentWindow.GG.qian.traditions().map(t => t.id + ':' + t.count), ['60jiazi:60', 'guandi100:100']);
     } finally { f.remove(); }
   });
+  await T.check('籤系顯示順序 QIAN_TEXT.traditionOrder：關帝一百籤在前；每個 id 都在 GG.qian.traditions() 裡；traditions() 本身仍是六十甲子籤、關帝一百籤', async () => {
+    const f = await openApp();
+    try {
+      const GG = f.contentWindow.GG;
+      const ids = GG.qian.traditions().map(t => t.id);
+      T.deepEq(ids, ['60jiazi', 'guandi100'], 'traditions() 順序不變');
+      const order = GG.QIAN_TEXT.traditionOrder;
+      T.ok(Array.isArray(order) && order.length > 0, '要有 traditionOrder');
+      T.deepEq(Array.from(order), ['guandi100', '60jiazi']);
+      order.forEach(id => T.ok(ids.indexOf(id) >= 0, 'traditionOrder 有不存在的籤系：' + id));
+      T.eq(new Set(order).size, order.length, 'traditionOrder 不可重複');
+    } finally { f.remove(); }
+  });
 
   const waitFor = (f, sel, ms = 5000) => new Promise((resolve, reject) => {
     const t0 = Date.now();
@@ -279,10 +292,12 @@ T.suite('page', async () => {
     });
   };
   // 在問事頁填問題、只勾一種方法並選起卦方式，按下一步；遇到「已經問過」提示就按「仍要起卦」。
-  const ask = (f, question, pm, optVal) => {
+  // trad：求籤時明確點選問事頁的籤系（預選已改為關帝一百籤，假設六十甲子籤的測試要自己點）。
+  const ask = (f, question, pm, optVal, trad) => {
     q(f, '#q').value = question;
     check(f, [pm]);
     if (optVal) pick(f, 'opt-' + pm, optVal);
+    if (trad) pick(f, 'qtrad', trad);
     q(f, '#next').click();
     if (q(f, '#force')) q(f, '#force').click();
   };
@@ -665,7 +680,7 @@ T.suite('page', async () => {
       // 第一支：位元組 32 → 第 33 籤；擲筊兩凸＝陰筊。重抽：位元組 4 → 第 5 籤；一平一凸＝聖筊。
       rigRandom(W, { 1: [[32], [4]], 2: [[0, 0], [1, 0]] });
       q(f, '#enter').click();
-      ask(f, '測試：線上求籤看看這件事', 'qian', 'online');
+      ask(f, '測試：線上求籤看看這件事', 'qian', 'online', '60jiazi');
       T.ok(/求籤/.test(q(f, '#start').textContent), '靜心頁的按鈕應為求籤');
       q(f, '#start').click();
       const num = await waitFor(f, '#qn-number');
@@ -922,7 +937,7 @@ T.suite('page', async () => {
     const srcTitle = id => GG.SOURCES.find(s => s.id === id).title;
     const open = (n, first) => {
       if (!first) q(f, '#new').click(); else q(f, '#enter').click();
-      ask(f, '測試：終審異文第 ' + n + ' 籤', 'qian', 'temple');
+      ask(f, '測試：終審異文第 ' + n + ' 籤', 'qian', 'temple', '60jiazi');
       setVal(f, '#qt-num', String(n));
       T.ok(q(f, '#qt-version').textContent.indexOf(QT.templeVersion(n, GG.qian.find('60jiazi', 'std-60', n).ganzhi)) >= 0, '實體籤本工具版本標示');
       pick(f, 'match', 'yes');
@@ -1486,7 +1501,7 @@ T.suite('page', async () => {
       const other = ocrOf({ traditionLabel: '觀音', lines: ['測試詩句第一行', '第二行內容'] });
       fakeFetch(W, 200, { ocr: other, model: 'test' });
       q(f, '#enter').click();
-      ask(f, '測試：重新辨識還原籤系', 'qian', 'temple');
+      ask(f, '測試：重新辨識還原籤系', 'qian', 'temple', '60jiazi');
       T.ok(q(f, 'input[name="trad"][value="60jiazi"]').checked, '起始籤系為六十甲子');
       await recognize(f);
       T.ok(q(f, 'input[name="trad"][value="other"]').checked, 'other 預填籤系「其他」');
@@ -1592,16 +1607,16 @@ T.suite('page', async () => {
     if (q(f, '#force')) q(f, '#force').click();
   };
 
-  await T.check('問事頁求籤列：籤系單選（六十甲子籤／關帝一百籤，預設六十甲子）與起卦方式並列；說明提兩套籤系', async () => {
+  await T.check('問事頁求籤列：籤系單選（關帝一百籤／六十甲子籤，預設關帝一百籤）與起卦方式並列；說明提兩套籤系', async () => {
     const f = await openApp();
     const W = f.contentWindow, GG = W.GG;
     try {
       q(f, '#enter').click();
       const row = q(f, '.hs-method[data-m="qian"]');
       const radios = [...row.querySelectorAll('input[name="qtrad"]')];
-      T.deepEq(radios.map(x => x.value), ['60jiazi', 'guandi100']);
-      T.deepEq(radios.map(x => x.closest('label').textContent.trim()), ['六十甲子籤', '關帝一百籤']);
-      T.ok(radios[0].checked && !radios[1].checked, '預設六十甲子籤');
+      T.deepEq(radios.map(x => x.value), ['guandi100', '60jiazi']);
+      T.deepEq(radios.map(x => x.closest('label').textContent.trim()), ['關帝一百籤', '六十甲子籤']);
+      T.ok(radios[0].checked && !radios[1].checked, '預設關帝一百籤');
       T.eq(row.querySelector('.hs-name').textContent, '求籤');
       T.ok(/六十甲子籤/.test(row.textContent) && /關帝一百籤/.test(row.querySelector('.hs-good').textContent), '說明提兩套籤系');
       T.ok(!q(f, '.hs-method[data-m="jiaobei"] input[name="qtrad"]'), '其他方法沒有籤系');
@@ -1692,14 +1707,14 @@ T.suite('page', async () => {
     }
   });
 
-  await T.check('線上求籤六十甲子籤（預設）：紀錄列與判讀頁時間列帶「六十甲子籤」', async () => {
+  await T.check('線上求籤六十甲子籤（問事頁點選）：紀錄列與判讀頁時間列帶「六十甲子籤」', async () => {
     const f = await openApp();
     const W = f.contentWindow, GG = W.GG;
     const before = idsOf(GG);
     try {
       rigRandom(W, { 1: [[4]], 2: [[1, 0]] });
       q(f, '#enter').click();
-      askQian(f, '測試：六十甲子線上求籤帶籤系', 'online');
+      askQian(f, '測試：六十甲子線上求籤帶籤系', 'online', '60jiazi');
       q(f, '#start').click();
       (await waitFor(f, '#confirm')).click();
       await waitFor(f, '#qian-poem');
@@ -1719,7 +1734,7 @@ T.suite('page', async () => {
     try {
       q(f, '#enter').click();
       askQian(f, '測試：關帝實體籤', 'temple', 'guandi100');
-      T.deepEq([...W.document.querySelectorAll('input[name="trad"]')].map(x => x.value), ['60jiazi', 'guandi100', 'other']);
+      T.deepEq([...W.document.querySelectorAll('input[name="trad"]')].map(x => x.value), ['guandi100', '60jiazi', 'other']);
       T.ok(q(f, 'input[name="trad"][value="guandi100"]').checked, '籤系預選關帝一百籤');
       T.eq(q(f, '#qt-num-label').textContent, QT.numberLabel(100));
       T.eq(q(f, '#qt-num').max, '100');
@@ -1770,8 +1785,8 @@ T.suite('page', async () => {
       noHScroll(f, '關帝實體籤判讀頁');
       // 六十甲子籤、籤紙留空：不寫 paper，判讀頁沒有籤紙區。
       q(f, '#new').click();
-      askQian(f, '測試：六十甲子實體籤不填籤紙', 'temple');
-      T.ok(q(f, 'input[name="trad"][value="60jiazi"]').checked, '預設六十甲子籤');
+      askQian(f, '測試：六十甲子實體籤不填籤紙', 'temple', '60jiazi');
+      T.ok(q(f, 'input[name="trad"][value="60jiazi"]').checked, '預選問事頁所選的六十甲子籤');
       setVal(f, '#qt-num', '61');
       q(f, '#save').click();
       T.eq(q(f, '#qt-msg').textContent, QT.numberInvalid(60), '六十甲子 61 超出範圍');
@@ -1863,6 +1878,31 @@ T.suite('page', async () => {
       T.ok(q(f, '.hs-card h3').textContent.indexOf('求籤・實體籤（手動輸入）・關帝一百籤') >= 0, '總結卡：' + q(f, '.hs-card h3').textContent);
     } finally { cleanup(GG, before); cleanupS(GG, sBefore); f.remove(); }
   });
+  await T.check('多法合參：舊席計畫沒有籤系仍讀作六十甲子籤（選單關帝排前面也一樣）；席進度與總結卡標六十甲子籤', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG;
+    const before = idsOf(GG), sBefore = sidsOf(GG);
+    try {
+      const ss = GG.sessionStore.create();
+      const s = GG.session.create({ question: '測試：舊席沒有籤系', timezone: 'Asia/Taipei', plannedMethods: [{ id: 'qian', castOption: 'temple' }] });
+      T.ok(ss.add(s).ok, '測試席沒有存入');
+      T.eq(ss.get(s.id).plannedMethods[0].tradition, undefined, '測試席計畫不帶籤系');
+      q(f, '#logo').click();
+      q(f, `[data-resume="${s.id}"]`).click();
+      T.deepEq([...W.document.querySelectorAll('input[name="trad"]')].map(x => x.value), ['guandi100', '60jiazi', 'other'], '選單顯示順序');
+      T.ok(q(f, 'input[name="trad"][value="60jiazi"]').checked, '沒有籤系的舊席計畫預選六十甲子籤');
+      T.ok(!q(f, 'input[name="trad"][value="guandi100"]').checked, '不預選關帝一百籤');
+      T.eq(q(f, '#qt-num').max, '60', '籤號上限隨六十甲子籤');
+      T.ok(q(f, '.seat').textContent.indexOf('求籤・實體籤（手動輸入）・六十甲子籤') >= 0, '席進度：' + q(f, '.seat').textContent);
+      setVal(f, '#qt-num', '2');
+      pick(f, 'match', 'yes');
+      q(f, '#save').click();
+      await waitFor(f, '#qian-poem');
+      T.eq(GG.store.create().get(ss.get(s.id).readingIds[0]).slip.tradition, '60jiazi');
+      q(f, '#seat-next').click();
+      T.ok(q(f, '.hs-card h3').textContent.indexOf('求籤・實體籤（手動輸入）・六十甲子籤') >= 0, '總結卡：' + q(f, '.hs-card h3').textContent);
+    } finally { cleanup(GG, before); cleanupS(GG, sBefore); f.remove(); }
+  });
   // ───── 3d Task 7：拍照辨識兩套籤系與籤紙吉凶 ─────
   await T.check('拍照辨識關帝一百籤 consistent：請求帶 ocrSchema:2；預填籤系、籤號、籤紙吉凶與判語；紀錄存 12 鍵 ocr 與 paper；各來源等第手機一個來源一行', async () => {
     const f = await openApp();
@@ -1876,7 +1916,7 @@ T.suite('page', async () => {
         grade: '上吉', matters: ['求財：可得', '<b id="xg">婚姻</b>：可成'] });
       const calls = fakeFetch(W, 200, { ocr, model: 'test' });
       q(f, '#enter').click();
-      ask(f, '測試：拍照辨識關帝一致', 'qian', 'temple');
+      ask(f, '測試：拍照辨識關帝一致', 'qian', 'temple', '60jiazi');
       T.ok(q(f, 'input[name="trad"][value="60jiazi"]').checked, '起始籤系為六十甲子');
       await recognize(f);
       T.eq(JSON.parse(calls[0].body).ocrSchema, 2, '請求帶 ocrSchema:2');
@@ -1923,7 +1963,7 @@ T.suite('page', async () => {
       GG.CONFIG.aiSlipPhoto = true;
       fakeFetch(W, 200, { ocr: ocrOf({ slipNumber: 12, palace: g12.palace, grade: '中平', matters: ['求財：守舊'] }), model: 'test' });
       q(f, '#enter').click();
-      ask(f, '測試：拍照重新辨識兩套籤系', 'qian', 'temple');
+      ask(f, '測試：拍照重新辨識兩套籤系', 'qian', 'temple', '60jiazi');
       await recognize(f);
       T.ok(q(f, 'input[name="trad"][value="guandi100"]').checked, '預填關帝');
       T.eq(q(f, '#qt-num').value, '12'); T.eq(q(f, '#qt-grade').value, '中平'); T.eq(q(f, '#qt-matters').value, '求財：守舊');

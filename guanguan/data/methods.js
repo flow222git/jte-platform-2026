@@ -117,6 +117,8 @@
     templeTitle: '記下你抽到的籤',
     templeHint: '選籤系、輸入籤號，再對照本工具的版本；求籤時間可以補錄。',
     traditionLegend: '籤系',
+    // 籤系選單的顯示順序與新問事的預選（第一個）；不影響 GG.qian.traditions() 的順序，舊席計畫沒有籤系仍讀作六十甲子籤。
+    traditionOrder: ['guandi100', '60jiazi'],
     // 問事頁籤系單選下方的說明：籤系一律由提問者自己選
     traditionChoose: '請自行選擇要用哪一套籤。',
     // 有「請 AI 建議」按鈕時接在後面：AI 只挑方法

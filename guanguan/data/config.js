@@ -80,7 +80,7 @@
   // mark 是品牌列的暫用標誌（觀卦），正式標誌未定案；favicon 仍用舊圖（index.html）。
   // v 與 index.html 的 ?v= 發版號一致（page.tests.js 核對）。
   GG.ICONS = {
-    v: '3e3',
+    v: '3e4',
     mark: { file: 'mark.svg', w: 300, h: 300 },
     mountainPath: { file: 'mountain-path.svg', w: 600, h: 400 },
     qianCoins: { file: 'qian-coins.svg', w: 360, h: 360 },
