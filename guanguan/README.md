@@ -95,6 +95,22 @@ PYTHONUTF8=1 "$PY" guanguan/tools/build_hexagrams.py
 
 `tests/venioracle.js` 也不要手改，它由 `tools/extract_venioracle.py` 從 `ven-i/index.html` 逐字抽出。同理，`data/jieqi.js` 由 `tools/build_jieqi.py` 產生，`tests/jingfang-oracle.js` 由 `tools/extract_jingfang_oracle.py` 從 `ven-i/jingfang/engine.js` 抽出，都不要手改。
 
+## 首頁主圖（觀觀 × 參參）
+
+設計文件：`docs/superpowers/specs/2026-12-09-guanguan-sansan-art-design.md`。
+
+- 首頁先顯示觀觀自己的山徑圖，5 秒後（`GG.ART.delayMs`）換成隨機一幅參參的圖，之後停住；離開首頁就取消。圖下有標題、文字與出處，最後一行連到參參公開網站。
+- 圖從參參 repo 來：14 張主圖（`assets/heroes/`，配 `data/heroes/*.json` 的禪語）與 56 幅「畫與故事」作品（`assets/works/manifest.json`，只取完整圖，不取動態用的 base／part），全是參參程式繪製的原創；參參標誌不在範圍內。作者一律記「參參」，不帶協作者姓名。
+- 副本與清單都由同步工具產生，不要手改 `assets/sansan/`、`data/art.js`：
+
+  ```
+  PYTHONUTF8=1 "$PY" guanguan/tools/sync_sansan_art.py <參參 repo 路徑>
+  PYTHONUTF8=1 "$PY" guanguan/tools/test_sync_sansan_art.py
+  ```
+
+  參參的圖或文字有未提交的改動時工具會停下（清單記的是參參的 commit）。同一天、同一個 commit 重跑輸出相同。同步後記得升發版號。
+- 引文查核：只有主圖的 11 句引文要查。查核紀錄寫在 `docs/art-quote-verification.md`，逐字一致的才寫進 `tools/art-quotes-verified.json`（格式見該文件），再重新同步；只有在查核表裡、而且文字逐字相同的引文會標 `verified: true`，首頁才顯示文字與出處。作品的文字是參參的轉述，出處一律寫參參的說明或「參參轉述」，不查核。
+
 ## 預覽
 
 在 repo 根目錄執行：
