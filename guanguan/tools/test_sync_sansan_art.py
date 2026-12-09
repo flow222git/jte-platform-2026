@@ -186,5 +186,79 @@ class Build(unittest.TestCase):
             S.build(self.src, self.out, commit='a' * 40, today='2026-12-09')
 
 
+class WorkerCatalog(unittest.TestCase):
+    """--worker-catalog：由 data/art.js 產生 Worker 的 GG_ART_CATALOG 區塊（合參贈圖）。"""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.src = os.path.join(self.tmp, 'sansan')
+        self.out = os.path.join(self.tmp, 'guanguan')
+        fake_repo(self.src)
+        self.data = S.build(self.src, self.out, commit='a' * 40, today='2026-12-09')
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def test_format(self):
+        text = S.worker_catalog_from(self.out)
+        lines = text.split('\n')
+        self.assertEqual(lines[0], '// GG_ART_CATALOG:BEGIN（由 guanguan/tools/sync_sansan_art.py --worker-catalog 產生，不手改）')
+        self.assertEqual(lines[1], 'const GG_ART_CATALOG = [')
+        self.assertEqual(lines[2], '  { id: "hero-01-a", title: "甲", hint: "甲圖" },')
+        self.assertEqual(lines[5], '  { id: "work-01-x", title: "作品x", hint: "作品x的說明" },')
+        self.assertEqual(lines[-3:], ['];', '// GG_ART_CATALOG:END', ''])
+        self.assertEqual(len(lines), 2 + 7 + 3)
+        self.assertEqual(text, S.worker_catalog(self.data))
+        # 只放 id、標題、畫面：引文、出處、協作者都不在清單裡
+        for w in ('行到水窮處', '某詩人', '來過的都聽見', SECRET, 'verified', 'credit'):
+            self.assertNotIn(w, text)
+
+    def test_escapes_quotes(self):
+        data = {'items': [{'id': 'a-1', 'title': '甲"乙', 'alt': '反斜線\\與"引號'}]}
+        self.assertIn('  { id: "a-1", title: "甲\\"乙", hint: "反斜線\\\\與\\"引號" },', S.worker_catalog(data))
+
+    def test_rejects_bad_fields(self):
+        ok = {'id': 'a-1', 'title': '甲', 'alt': '甲圖'}
+        for bad in ({'alt': '甲｜圖'}, {'alt': '甲|圖'}, {'alt': '甲\n圖'}, {'title': '<b>'}, {'alt': ''}, {'title': ' 甲'},
+                    {'id': 'A-1'}, {'id': 'a 1'}, {'id': None}):
+            item = dict(ok, **bad)
+            with self.assertRaises(S.SyncError, msg=repr(bad)):
+                S.worker_catalog({'items': [item]})
+        with self.assertRaises(S.SyncError):
+            S.worker_catalog({'items': [ok, dict(ok)]})
+        with self.assertRaises(S.SyncError):
+            S.worker_catalog({'items': []})
+
+    def test_main_prints_and_writes_nothing(self):
+        # 真的 repo：印出的區塊要和 ven-i/worker.js 起訖標記之間的內容逐字相同，且不改任何檔
+        root = os.path.dirname(os.path.dirname(os.path.abspath(S.__file__)))
+        art = os.path.join(root, 'data/art.js')
+        before = (os.path.getmtime(art), read(art))
+        buf = io.BytesIO()
+
+        class Out:
+            buffer = buf
+
+            @staticmethod
+            def flush():
+                pass
+        old = sys.stdout
+        sys.stdout = Out()
+        try:
+            self.assertEqual(S.main(['sync_sansan_art.py', '--worker-catalog']), 0)
+        finally:
+            sys.stdout = old
+        text = buf.getvalue().decode('utf-8')
+        self.assertEqual((os.path.getmtime(art), read(art)), before)
+        self.assertEqual(text.count('\n  { id: '), 70)
+        worker = os.path.join(os.path.dirname(root), 'ven-i', 'worker.js')
+        with io.open(worker, encoding='utf-8', newline='') as f:
+            src = f.read().replace('\r\n', '\n')
+        i = src.find(S.CATALOG_BEGIN)
+        j = src.find(S.CATALOG_END + '\n', i)
+        self.assertTrue(i > 0 and j > i, 'worker.js 找不到 GG_ART_CATALOG 起訖標記')
+        self.assertEqual(src[i:j + len(S.CATALOG_END) + 1], text, 'worker.js 的清單要和 --worker-catalog 的輸出一致，請重新貼上')
+
+
 if __name__ == '__main__':
     unittest.main()

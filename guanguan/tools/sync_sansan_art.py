@@ -1,5 +1,8 @@
 # 觀觀 × 參參 共用圖的同步工具：從參參 repo 複製 14 張主圖與 56 幅「畫與故事」作品，產生觀觀要用的清單。
 # 用法（repo 根目錄）：python guanguan/tools/sync_sansan_art.py <參參 repo 路徑>
+#       python guanguan/tools/sync_sansan_art.py --worker-catalog
+#         只讀已產生的 guanguan/data/art.js，印出可貼進 ven-i/worker.js 的 GG_ART_CATALOG 區塊（含起訖標記），
+#         不需要參參 repo，也不寫任何檔。同步之後跑一次，把整段換掉 worker.js 裡起訖標記之間的內容（合參贈圖用）。
 # 產出（都不要手改，改了下次同步會被蓋掉）：
 #   guanguan/assets/sansan/*.svg         圖的副本（根元素補上 width／height，其餘原樣）
 #   guanguan/assets/sansan/manifest.json 每幅的來源檔、尺寸、alt、授權說明；檔頭記來源 commit 與同步日期
@@ -145,6 +148,37 @@ def parse_art_js(text):
     return json.loads(m.group(1))
 
 
+CATALOG_BEGIN = '// GG_ART_CATALOG:BEGIN（由 guanguan/tools/sync_sansan_art.py --worker-catalog 產生，不手改）'
+CATALOG_END = '// GG_ART_CATALOG:END'
+# 合參贈圖的清單在提示裡是「id｜標題｜畫面」一行一幅，所以這三欄不可有分隔符號、換行或角括號。
+CATALOG_BAD = re.compile(r'[|｜\r\n<>]')
+
+
+def worker_catalog(data):
+    """由 GG.ART 的資料產生 Worker 的 GG_ART_CATALOG 區塊（含起訖標記，結尾一個換行）：每幅 { id, title, hint }，hint 取 alt。"""
+    lines = [CATALOG_BEGIN, 'const GG_ART_CATALOG = [']
+    seen = set()
+    for it in data.get('items') or []:
+        row = (it.get('id'), it.get('title'), it.get('alt'))
+        if not all(isinstance(v, str) and v.strip() == v and v for v in row):
+            raise SyncError('%s 的 id、標題或 alt 是空的或頭尾有空白' % (row[0],))
+        if not re.match(r'^[a-z0-9-]+$', row[0]) or row[0] in seen:
+            raise SyncError('id 不對或重複：%s' % row[0])
+        if any(CATALOG_BAD.search(v) for v in row[1:]):
+            raise SyncError('%s 的標題或 alt 含有 ｜、|、換行或角括號，不能放進贈圖清單' % row[0])
+        seen.add(row[0])
+        lines.append('  { id: %s, title: %s, hint: %s },' % tuple(json.dumps(v, ensure_ascii=False) for v in row))
+    if not seen:
+        raise SyncError('art.js 沒有任何圖')
+    lines += ['];', CATALOG_END]
+    return '\n'.join(lines) + '\n'
+
+
+def worker_catalog_from(out_root):
+    with io.open(os.path.join(out_root, 'data/art.js'), encoding='utf-8', newline='') as f:
+        return worker_catalog(parse_art_js(f.read().replace('\r\n', '\n')))
+
+
 def build(src, out_root, commit, today):
     if not re.match(r'^[0-9a-f]{40}$', commit or ''):
         raise SyncError('來源 commit 格式不對：%r' % commit)
@@ -194,11 +228,18 @@ def git(src, *args):
 
 
 def main(argv):
-    if len(argv) < 2:
-        print('用法：python guanguan/tools/sync_sansan_art.py <參參 repo 路徑> [--allow-dirty]', file=sys.stderr)
+    out_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if len(argv) == 2 and argv[1] == '--worker-catalog':
+        # 直接寫 UTF-8 位元組：不受主控台編碼影響，Windows 上也不會把換行轉成 CRLF
+        sys.stdout.flush()
+        sys.stdout.buffer.write(worker_catalog_from(out_root).encode('utf-8'))
+        sys.stdout.buffer.flush()
+        return 0
+    if len(argv) < 2 or argv[1].startswith('--'):
+        print('用法：python guanguan/tools/sync_sansan_art.py <參參 repo 路徑> [--allow-dirty]\n'
+              '　或：python guanguan/tools/sync_sansan_art.py --worker-catalog', file=sys.stderr)
         return 2
     src = os.path.abspath(argv[1])
-    out_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     commit = git(src, 'rev-parse', 'HEAD').strip()
     dirty = git(src, 'status', '--porcelain', '--', *RELEVANT).strip()
     if dirty and '--allow-dirty' not in argv:
