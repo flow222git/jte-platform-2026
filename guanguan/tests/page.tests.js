@@ -1,7 +1,7 @@
 // 首頁 index.html 的發版檢查：本機 script 與樣式表都要帶同一個 ?v= 版本號，避免瀏覽器快取到新舊混搭的檔案。
 // 注意：這個測試檔用的是真實同源 localStorage（會建立並清掉測試資料），請在乾淨的瀏覽器設定檔（無個人資料）下執行。
 T.suite('page', async () => {
-  const VERSION = '3e8';
+  const VERSION = '3e9';
   const localRefs = async () => {
     const html = await (await fetch('../index.html', { cache: 'no-store' })).text();
     const refs = [];
@@ -342,12 +342,47 @@ T.suite('page', async () => {
     return m ? { file: m[1], v: m[2], item: W.GG.ART.items.find(x => x.file === m[1]) } : null;
   };
   const visible = (W, el) => !!el && W.getComputedStyle(el).visibility === 'visible' && !el.closest('[hidden]');
+  // 2026-12-09 定案：首頁不接參參，旗標 GG.CONFIG.homeArt 預設關。以下換圖測試在旗標開時跑：
+  // 只改 iframe 內的設定，按品牌標誌回首頁重畫，測完還原。
+  const withHomeArt = async (f, fn) => {
+    const C = f.contentWindow.GG.CONFIG, prev = C.homeArt;
+    C.homeArt = true;
+    f.contentWindow.document.getElementById('logo').click();
+    try { return await fn(); } finally { C.homeArt = prev; }
+  };
+  const sansanLoads = W => W.performance.getEntriesByType('resource').filter(e => /\/assets\/sansan\//.test(e.name)).map(e => e.name);
+  await T.check('首頁主圖：旗標 homeArt 預設關——只有山徑圖，沒有參參的圖文與連結，過了 delayMs 也不換、不載參參的圖', async () => {
+    T.eq(GG.CONFIG.homeArt, false, '設定檔 homeArt 預設關');
+    const f = await openApp();
+    try {
+      const W = f.contentWindow;
+      T.eq(W.GG.CONFIG.homeArt, false, 'iframe 內 homeArt 預設關');
+      const check0 = where => {
+        T.ok(!q(f, '#art') && !q(f, '#art-img') && !q(f, '#app figure'), where + '：首頁沒有 #art 圖框');
+        T.ok(!q(f, '.art-cap') && !q(f, '#app [class^="art"], #app [class*=" art"]'), where + '：沒有參參的說明區');
+        T.ok(![...W.document.querySelectorAll('#app a')].some(a => (a.getAttribute('href') || '').indexOf(W.GG.ART.siteUrl) === 0 || /sansan/.test(a.getAttribute('href') || '')), where + '：沒有連到參參的連結');
+        T.ok(q(f, '#app').textContent.indexOf(W.GG.ART.text.credit) < 0, where + '：沒有「圖與文字來自參參」');
+        const mtn = q(f, '#app .intro > img.ic-mountain');
+        T.ok(mtn, where + '：山徑圖直接在 .intro 裡（與 #223 之前相同）');
+        T.ok(mtn && mtn.nextElementSibling && mtn.nextElementSibling.classList.contains('intro-text'), where + '：山徑圖後面接開場文字');
+        T.eq(sansanLoads(W).length, 0, where + '：沒有載入 assets/sansan/ 的檔：' + sansanLoads(W).join(', '));
+      };
+      check0('一開頁');
+      W.GG.ART.delayMs = 40;
+      W.document.getElementById('logo').click();
+      check0('回首頁');
+      await sleep(600);
+      check0('過了 delayMs');
+      T.ok(!q(f, '#app img[src*="assets/sansan/"]'), '畫面上沒有參參的圖');
+      noHScroll(f, '首頁（旗標關）');
+    } finally { f.remove(); }
+  });
   await T.check('首頁主圖：index.html 載入 data/art.js；一開始是山徑圖，說明區已預留但看不見，沒有 aria-live', async () => {
     const files = (await localRefs()).map(u => u.replace(/\?.*$/, ''));
     T.ok(files.indexOf('data/art.js') >= 0 && files.indexOf('data/art.js') < files.indexOf('app.js'), 'data/art.js 要在 app.js 之前載入');
     T.ok(files.indexOf('data/art.js') > files.indexOf('data/config.js'), 'data/art.js 在 config.js 之後');
     const f = await openApp();
-    try {
+    try { await withHomeArt(f, async () => {
       const W = f.contentWindow, A = W.GG.ART, fig = artFig(f);
       T.ok(A && A.items.length === 70, 'iframe 內要有 GG.ART');
       T.ok(fig && fig.tagName === 'FIGURE', '首頁要有 figure#art');
@@ -370,11 +405,11 @@ T.suite('page', async () => {
       }
       T.ok(!fig.querySelector('[style]') && !fig.hasAttribute('style'), '主圖區不用 inline style');
       noHScroll(f, '首頁主圖（山徑）');
-    } finally { f.remove(); }
+    }); } finally { f.remove(); }
   });
   await T.check('首頁主圖：delayMs 後換成清單裡的一幅（alt 取清單、淡入淡出）；之後停住；「開始問事」位置不變', async () => {
     const f = await openApp();
-    try {
+    try { await withHomeArt(f, async () => {
       const W = f.contentWindow;
       homeArt(f, { delay: 900, fade: 3000, reduce: false });
       T.ok(!isArt(f), '回首頁先是山徑');
@@ -400,11 +435,11 @@ T.suite('page', async () => {
       await sleep(700);
       T.eq(q(f, '#art-img').getAttribute('src'), src, '換過一次就停住');
       noHScroll(f, '首頁主圖（參參）');
-    } finally { f.remove(); }
+    }); } finally { f.remove(); }
   });
   await T.check('首頁主圖：說明依 textKind 與 verified 顯示（主圖引文要查核過才顯示文字與出處）', async () => {
     const f = await openApp();
-    try {
+    try { await withHomeArt(f, async () => {
       const W = f.contentWindow, L = W.GG.ART.items.slice();
       const hq = L.find(x => x.kind === 'hero' && x.textKind === 'quote');
       const cases = [
@@ -433,11 +468,11 @@ T.suite('page', async () => {
         }
         T.ok(cap.lastElementChild.classList.contains('art-from'), c.why + '：最後一行是出處列');
       }
-    } finally { f.remove(); }
+    }); } finally { f.remove(); }
   });
   await T.check('首頁主圖：離開首頁就取消計時；回首頁重新從山徑開始；同一次開頁不重複上一幅', async () => {
     const f = await openApp();
-    try {
+    try { await withHomeArt(f, async () => {
       const W = f.contentWindow;
       homeArt(f, { delay: 150, reduce: true });
       const fig = artFig(f);
@@ -456,11 +491,11 @@ T.suite('page', async () => {
         T.ok(got && got.file !== prev, '第 ' + (i + 1) + ' 次不重複上一幅：' + (got && got.file));
         prev = got ? got.file : prev;
       }
-    } finally { f.remove(); }
+    }); } finally { f.remove(); }
   });
   await T.check('首頁主圖：圖載入失敗就留在山徑圖，不顯示錯誤', async () => {
     const f = await openApp();
-    try {
+    try { await withHomeArt(f, async () => {
       const W = f.contentWindow, base = W.GG.ART.items.find(x => x.kind === 'hero');
       homeArt(f, { items: [Object.assign({}, base, { id: 'hero-99-missing', file: 'hero-99-missing.svg' })], delay: 20, reduce: true });
       await sleep(800);
@@ -468,11 +503,11 @@ T.suite('page', async () => {
       T.ok(q(f, '#art-img').hidden, '參參的圖維持隱藏');
       T.eq(W.getComputedStyle(q(f, '#art .art-cap')).visibility, 'hidden', '說明區維持看不見');
       T.ok(!q(f, '#app .notice') && !/錯誤|失敗/.test(q(f, '#app').textContent.replace(q(f, '#art').textContent, '')), '不顯示錯誤訊息');
-    } finally { f.remove(); }
+    }); } finally { f.remove(); }
   });
   await T.check('首頁主圖：減少動態時直接換，不加淡入淡出的 class、沒有動畫', async () => {
     const f = await openApp();
-    try {
+    try { await withHomeArt(f, async () => {
       const W = f.contentWindow;
       homeArt(f, { delay: 60, fade: 3000, reduce: true });
       const fig = artFig(f);
@@ -486,7 +521,7 @@ T.suite('page', async () => {
       const anims = fig.getAnimations ? fig.getAnimations({ subtree: true }).filter(a => a.playState === 'running') : [];
       T.eq(anims.length, 0, '減少動態時不該有進行中的動畫');
       T.ok(visible(W, q(f, '#art .art-cap')), '說明區直接顯示');
-    } finally { f.remove(); }
+    }); } finally { f.remove(); }
   });
 
   await T.check('問事頁（單一入口）：標題中性；勾一種時出現該方法的單卦選項且沒有「席」「合參」字樣；勾兩種說明開席；一種都沒勾有提示', async () => {

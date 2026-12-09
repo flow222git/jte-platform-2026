@@ -97,6 +97,8 @@ PYTHONUTF8=1 "$PY" guanguan/tools/build_hexagrams.py
 
 ## 首頁主圖（觀觀 × 參參）
 
+> 2026-12-09 定案：首頁不接參參，只顯示原來的山徑圖。換圖由旗標 `GG.CONFIG.homeArt` 控制，預設關（`data/config.js`），程式保留，改 `true` 即恢復下面的行為。合參贈圖（`aiSynthesisArt`）照舊，不受影響。
+
 設計文件：`docs/superpowers/specs/2026-12-09-guanguan-sansan-art-design.md`。
 
 - 首頁先顯示觀觀自己的山徑圖，5 秒後（`GG.ART.delayMs`）換成隨機一幅參參的圖，之後停住；離開首頁就取消。圖下有標題、文字與出處，最後一行連到參參公開網站。

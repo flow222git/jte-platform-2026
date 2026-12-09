@@ -120,6 +120,7 @@
   // 換成隨機一幅參參的圖（清單與文案在 data/art.js），之後停住。圖先載好才換；載入失敗就留在山徑，不顯示錯誤。
   // 這次要換的那一幅在進首頁時就選好，說明區先畫好但看不見（visibility），換圖時下方按鈕不會跳動。
   // 圖用 <img> 載入（SVG 內的 script 不執行）；自動換圖不用 aria-live 播報。
+  // 2026-12-09 定案首頁不接參參：只在 CONFIG.homeArt 為 true 時用（預設關），程式保留。
   let artTimer = 0;    // 換圖計時
   let artRun = null;   // 這一次首頁的換圖狀態；離開首頁（render）就作廢
   let artLast = '';    // 同一次開頁上一次換上的那一幅，回首頁不重複
@@ -206,9 +207,11 @@
     // 標語依全形逗號切段（逗號留在前一段結尾），每段 inline-block：窄螢幕在逗號後換行、寬螢幕仍一行。
     const mottoHTML = (E.motto || '').split('，').map((s, i, a) => i < a.length - 1 ? s + '，' : s)
       .filter(s => s).map(s => `<span class="motto-seg">${esc(s)}</span>`).join('');
-    const art = pickArt();
+    // 首頁換圖只在旗標 CONFIG.homeArt 為 true 時做（2026-12-09 定案預設關）；關時與 #223 之前一樣只有山徑圖，
+    // 不挑圖、不預載、不設計時器。
+    const art = GG.CONFIG && GG.CONFIG.homeArt === true ? pickArt() : null;
     render(`<p class="intro-motto">${mottoHTML}</p>
-      <div class="intro">${artHTML(art)}<div class="intro-text">
+      <div class="intro">${art ? artHTML(art) : iconHTML('mountainPath', 'ic-mountain')}<div class="intro-text">
         ${intro}
       </div></div>
       ${resumeHTML()}
