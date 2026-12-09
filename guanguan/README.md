@@ -97,7 +97,7 @@ PYTHONUTF8=1 "$PY" guanguan/tools/build_hexagrams.py
 
 ## 首頁主圖（觀觀 × 參參）
 
-> 2026-12-09 定案：首頁不接參參，只顯示原來的山徑圖。換圖由旗標 `GG.CONFIG.homeArt` 控制，預設關（`data/config.js`），程式保留，改 `true` 即恢復下面的行為。合參贈圖（`aiSynthesisArt`）照舊，不受影響。
+> 2026-12-09 定案：首頁不接參參，只顯示原來的山徑圖。換圖由旗標 `GG.CONFIG.homeArt` 控制，預設關（`data/config.js`），程式保留，改 `true` 即恢復下面的行為。兩個旗標互不影響。
 
 > 合參贈圖（按「請 AI 合參」後 AI 另挑一幅圖）：2026-12-09 定案關閉。旗標 `GG.CONFIG.aiSynthesisArt` 預設關，合參請求不帶 `art`、不顯示贈圖；前端程式與 Worker 的支援都保留，改 `true` 即恢復。
 
