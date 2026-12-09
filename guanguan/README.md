@@ -108,7 +108,7 @@ PYTHONUTF8=1 "$PY" guanguan/tools/build_hexagrams.py
   PYTHONUTF8=1 "$PY" guanguan/tools/test_sync_sansan_art.py
   ```
 
-  參參的圖或文字有未提交的改動時工具會停下（清單記的是參參的 commit）。同一天、同一個 commit 重跑輸出相同。同步後記得升發版號。
+  參參的圖或文字有未提交的改動時工具會停下（清單記的是參參的 commit）。同一天、同一個 commit 重跑輸出相同。同步後記得升發版號。清單有變時，再跑 `PYTHONUTF8=1 "$PY" guanguan/tools/sync_sansan_art.py --worker-catalog`（只讀 `data/art.js`、只印不寫），把印出的區塊換掉 `ven-i/worker.js` 裡 `GG_ART_CATALOG` 起訖標記之間的內容（合參贈圖用；Worker harness 與工具測試都會核對兩邊一致，改 Worker 等於重新部署）。
 - 引文查核：只有主圖的 11 句引文要查。查核紀錄寫在 `docs/art-quote-verification.md`，逐字一致的才寫進 `tools/art-quotes-verified.json`（格式見該文件），再重新同步；只有在查核表裡、而且文字逐字相同的引文會標 `verified: true`，首頁才顯示文字與出處。作品的文字是參參的轉述，出處一律寫參參的說明或「參參轉述」，不查核。
 
 ## 預覽
