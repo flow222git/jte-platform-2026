@@ -28,6 +28,10 @@
     // 多法合參的 AI 功能（3a）：Worker 新增 suggest／synthesis 模式並部署前一律不送。
     aiSuggest: true,
     aiSynthesis: true,
+    // 合參贈圖（設計文件 2026-12-09-guanguan-sansan-art-design.md §6）：需 Worker 已部署合參贈圖（接受 art:1）。
+    // true 時合參請求帶 art:1，AI 從 GG.ART.items 挑一幅、附一句理由，顯示在合參文字之後；
+    // false 時合參請求不帶 art、也不顯示贈圖（已存的贈圖也不顯示）。
+    aiSynthesisArt: true,
     // Worker 支援擲筊與籤之前不送新方法。false 時送 AI 的方法只有六爻與梅花易數（見 GG.ai.aiMethodIds）：
     // 建議清單不送擲筊與籤，含擲筊或籤的席不送 AI 合參，AI 解籤也不送。Worker 部署 3b 驗證後才改 true。
     aiNewMethods: true,
@@ -84,7 +88,7 @@
   // mark 是品牌列的暫用標誌（觀卦），正式標誌未定案；favicon 仍用舊圖（index.html）。
   // v 與 index.html 的 ?v= 發版號一致（page.tests.js 核對）。
   GG.ICONS = {
-    v: '3e7',
+    v: '3e8',
     mark: { file: 'mark.svg', w: 300, h: 300 },
     mountainPath: { file: 'mountain-path.svg', w: 600, h: 400 },
     qianCoins: { file: 'qian-coins.svg', w: 360, h: 360 },

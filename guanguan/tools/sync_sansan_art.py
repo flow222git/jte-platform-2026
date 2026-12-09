@@ -18,7 +18,9 @@ import datetime, glob, io, json, os, re, subprocess, sys
 SITE_URL = 'https://flow222git.github.io/sansan-site/'
 DELAY_MS = 5000   # 首頁山徑圖停留多久
 FADE_MS = 600     # 換圖淡出淡入
-TEXT = {'credit': '圖與文字來自參參', 'creditLink': '到參參看看 →'}
+# credit／creditLink：說明區最後一行（首頁主圖與合參贈圖共用）；giftTitle／giftLabel：合參贈圖區的小標與標籤（設計文件 §6.4）。
+TEXT = {'credit': '圖與文字來自參參', 'creditLink': '到參參看看 →',
+        'giftTitle': '送你一幅圖', 'giftLabel': 'AI 依這次合參挑的圖，不是占斷的一部分。'}
 AUTHOR = '參參'
 WORK_CREDIT = '參參轉述'
 LICENSE = '參參原創（程式繪製）；專案負責人 2026-12-09 決定與觀觀共用，副本由同步工具產生，來源以參參為準。參參標誌不在範圍內。'

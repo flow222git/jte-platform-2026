@@ -16,7 +16,9 @@
     "fadeMs": 600,
     "text": {
       "credit": "圖與文字來自參參",
-      "creditLink": "到參參看看 →"
+      "creditLink": "到參參看看 →",
+      "giftTitle": "送你一幅圖",
+      "giftLabel": "AI 依這次合參挑的圖，不是占斷的一部分。"
     },
     "items": [
       {

@@ -823,6 +823,19 @@ T.suite('ai', async () => {
   }
   // ── 標準版結束 ──
 
+  // 合參贈圖（設計文件 2026-12-09-guanguan-sansan-art-design.md §6.3）：Worker 在標準版區塊之外另加的合參請求驗證，
+  // 這裡照 ven-i/worker.js 的 ggValidateSynthesisRequest 逐字抄一份（標準版的 ggValidateSynthesis 不動）：
+  // 沒有 art 鍵就是 ggValidateSynthesis；有 art 時先拿掉 art 照原規則驗其餘欄位，再要求 art 恰好是數字 1。
+  function ggValidateSynthesisRequest(p) {
+    if (!p || typeof p !== 'object' || Array.isArray(p) || !Object.prototype.hasOwnProperty.call(p, 'art')) return ggValidateSynthesis(p);
+    // 用 Object.fromEntries 複製:JSON.parse 產生的自有鍵 "__proto__" 會留成自有鍵(Object.assign 會改掉原型,讓多出的鍵躲過嚴格欄位檢查)
+    const rest = Object.fromEntries(Object.entries(p).filter(([k]) => k !== 'art'));
+    const bad = ggValidateSynthesis(rest);
+    if (bad) return bad;
+    if (p.art !== 1) return '贈圖欄位不對。';
+    return null;
+  }
+
   const NOW = '2026-12-01T00:00:00.000Z';
   const mkMeihua = mi => GG.reading.createMeihua({
     question: '這件事怎麼看', askedAt: NOW, castAt: NOW, timezone: 'Asia/Taipei', meihuaInput: mi, id: 'gg-test', now: NOW
@@ -993,7 +1006,10 @@ T.suite('ai', async () => {
       let sent = null;
       const res = await GG.ai.synthesize(s, [a, b], (url, init) => { sent = { url, init }; return resp(200, { reading: '【定錨】\n內容', model: 'claude-x' }); });
       T.deepEq(res, { ok: true, text: '【定錨】\n內容', model: 'claude-x' });
-      T.eq(sent.url, GG.CONFIG.aiEndpoint); T.eq(ggValidateSynthesis(JSON.parse(sent.init.body)), null);
+      // 合參贈圖旗標預設開：請求多帶 art:1，依 Worker 的 ggValidateSynthesisRequest 驗證（其餘欄位仍照 ggValidateSynthesis）。
+      const sentBody = JSON.parse(sent.init.body);
+      T.eq(sentBody.art, 1, '旗標開：請求帶 art:1');
+      T.eq(sent.url, GG.CONFIG.aiEndpoint); T.eq(ggValidateSynthesisRequest(sentBody), null);
       T.eq((await GG.ai.synthesize(s, [a, b], () => resp(400, {}))).error, '資料格式不符');
       T.eq((await GG.ai.synthesize(s, [a, b], () => resp(200, {}))).error, '服務沒有回傳解讀內容');
       T.eq((await GG.ai.synthesize(s, [a, b], () => resp(403, {}))).error, '來源不被允許');
@@ -1010,7 +1026,8 @@ T.suite('ai', async () => {
           return 'najia' in p.methods[0].facts ? resp(400, {}) : resp(200, { reading: '無排盤解讀', model: 'm' });
         });
         T.eq(bodies.length, 2); T.ok('najia' in bodies[0].methods[0].facts); T.ok(!('najia' in bodies[1].methods[0].facts));
-        T.eq(ggValidateSynthesis(bodies[1]), null);
+        T.eq(bodies[0].art, 1, '旗標開：第一次請求帶 art:1'); T.eq(bodies[1].art, 1, '旗標開：重送也帶 art:1');
+        T.eq(ggValidateSynthesisRequest(bodies[1]), null);
         T.deepEq(res, { ok: true, text: '無排盤解讀', model: 'm', chartDropped: true });
         const bodies2 = [];
         const res2 = await GG.ai.synthesize(s, [a, b], (u, init) => { bodies2.push(JSON.parse(init.body)); return resp(400, {}); });
@@ -1023,6 +1040,111 @@ T.suite('ai', async () => {
       T.eq(n, 1, '沒有 najia 就不重送');
     });
   });
+  // ── 合參贈圖（設計文件 2026-12-09-guanguan-sansan-art-design.md §6.3、§6.4）──
+  const artId = () => GG.ART.items[5].id;
+  const WHY = '畫面裡的留白，和這次合參說的先停一停相應。';
+  await T.check('config：aiSynthesisArt 預設開（需 Worker 已部署合參贈圖）', () => {
+    T.eq(GG.CONFIG.aiSynthesisArt, true);
+  });
+  await T.check('cleanArt：合格才回 { id, why }（why 去頭尾空白），其餘一律回 null', () => {
+    const id = artId();
+    T.ok(typeof GG.ai.cleanArt === 'function', 'GG.ai.cleanArt 要匯出');
+    T.deepEq(GG.ai.cleanArt({ id, why: WHY }), { id, why: WHY });
+    T.deepEq(GG.ai.cleanArt({ id, why: '  ' + WHY + '  ' }), { id, why: WHY }, '去頭尾空白');
+    T.deepEq(GG.ai.cleanArt({ id, why: WHY, extra: 1 }), { id, why: WHY }, '多的鍵不帶出來');
+    T.deepEq(GG.ai.cleanArt({ id, why: '一二三四五六七八' }), { id, why: '一二三四五六七八' }, '剛好 8 字');
+    T.deepEq(GG.ai.cleanArt({ id, why: '字'.repeat(60) }), { id, why: '字'.repeat(60) }, '剛好 60 字');
+    T.deepEq(GG.ai.cleanArt({ id, why: '\u{2000B}'.repeat(60) }), { id, why: '\u{2000B}'.repeat(60) }, '以字元計（Array.from），不是 UTF-16 長度');
+    const bad = [
+      null, undefined, 1, 'x', [], [id, WHY], {},
+      { why: WHY }, { id }, { id: 'no-such-art', why: WHY }, { id: 5, why: WHY }, { id: ' ' + id, why: WHY },
+      { id, why: 5 }, { id, why: null }, { id, why: '一二三四五六七' }, { id, why: '   一二三四五六七   ' },
+      { id, why: '字'.repeat(61) }, { id, why: '\u{2000B}'.repeat(61) },
+      { id, why: '畫面裡的留白\n和這次合參相應' }, { id, why: '畫面裡的留白\r和這次合參相應' },
+      { id, why: '畫面裡的<b>留白</b>相應' }, { id, why: '畫面裡的留白>和這次相應' },
+      { id, why: '畫面裡的【留白】和這次相應' }, { id, why: '畫面裡的留白】和這次相應' }
+    ];
+    bad.forEach((x, i) => T.eq(GG.ai.cleanArt(x), null, '第 ' + i + ' 種應不合格：' + JSON.stringify(x)));
+  });
+  await T.check('cleanArt：理由不含控制與格式字元、網址、吉凶與神意字詞（與 Worker 的 ggArtWhyOk 同一套）', () => {
+    const id = artId();
+    const mid = code => '畫面裡的留白' + String.fromCharCode(code) + '和這次合參相應';
+    const control = [0x0000, 0x0009, 0x0007, 0x007F, 0x202E, 0x200B, 0x200D, 0xFEFF, 0x2028, 0x2029].map(mid);
+    const url = ['畫面裡的留白 https://a.example', '畫面裡的留白 HTTP:a.example', '畫面裡的留白 ftp://a.example', '畫面裡的留白 WWW.a.example'];
+    const ban = ['畫面裡的留白，這件事大吉', '畫面裡的留白，前路有凶', '神明藉畫面裡的留白說話', '畫面裡的留白就是天意',
+      '畫面裡的留白會保佑你', '畫面裡的留白，事情註定', '畫面裡的留白，事情注定', '這幅留白是給你的指示'];
+    control.concat(url, ban).forEach((why, i) => {
+      T.ok(Array.from(why).length >= 8 && Array.from(why).length <= 60, '案例長度要在 8–60 字內：' + i);
+      T.eq(GG.ai.cleanArt({ id, why }), null, '第 ' + i + ' 種應不合格：' + JSON.stringify(why));
+    });
+    const fine = ['不必急，遠山一定還在原來的方向。', '離開網路片刻，畫中人示意先定下心來。', '遠山 A 點到 B 點，' + String.fromCharCode(0x3000) + '先停一停再走。'];
+    fine.forEach(why => T.deepEq(GG.ai.cleanArt({ id, why }), { id, why }, '對照應合格：' + why));
+  });
+  await T.check('照抄的 ggValidateSynthesisRequest：帶 art 時自有的 "__proto__" 鍵不能繞過嚴格欄位檢查', () => {
+    const s = mkSession([{ id: 'liuyao', castOption: 'coins' }, { id: 'meihua', castOption: 'numbers' }]);
+    const ok = JSON.parse(JSON.stringify(GG.ai.buildSynthesisRequest(s, [liuyaoRec([9, 7, 7, 7, 7, 7]), mkMeihua({ method: 'numbers', numbers: [2, 3] })])));
+    T.eq(ggValidateSynthesisRequest(Object.assign({}, ok, { art: 1 })), null, '合法請求帶 art:1 通過');
+    const protoRaw = (obj, inner) => JSON.stringify(obj).replace(/\}$/, ',"__proto__":' + JSON.stringify(inner) + '}');
+    const moved = key => { const o = Object.assign({}, ok, { art: 1 }); const v = o[key]; delete o[key]; return protoRaw(o, { [key]: v }); };
+    T.eq(ggValidateSynthesisRequest(JSON.parse(protoRaw(ok, { x: 1 }))), '請求格式不對。', '不帶 art 時自有 __proto__ 鍵＝未知鍵');
+    [protoRaw(Object.assign({}, ok, { art: 1 }), { x: 1 }), moved('methods'), moved('riskFlags')].forEach((raw, i) => {
+      T.eq(ggValidateSynthesisRequest(JSON.parse(raw)), '請求格式不對。', '第 ' + i + ' 種 __proto__ 請求應回請求格式不對');
+    });
+  });
+  await T.check('合參贈圖：旗標關不送 art、回應帶 art 也不回傳；旗標開送 art:1、合格才回傳', async () => {
+    await withFlag('aiSynthesis', true, async () => {
+      const a = liuyaoRec([9, 7, 7, 7, 7, 7]), b = mkMeihua({ method: 'numbers', numbers: [2, 3] });
+      const s = mkSession([{ id: 'liuyao', castOption: 'coins' }, { id: 'meihua', castOption: 'numbers' }]);
+      const id = artId();
+      const run = async body => {
+        const sent = [];
+        const res = await GG.ai.synthesize(s, [a, b], (url, init) => { sent.push(JSON.parse(init.body)); return resp(200, body); });
+        return { res, sent };
+      };
+      await withFlag('aiSynthesisArt', false, async () => {
+        const { res, sent } = await run({ reading: '正文', model: 'm', art: { id, why: WHY } });
+        T.eq(sent.length, 1); T.ok(!('art' in sent[0]), '旗標關：請求不帶 art');
+        T.eq(ggValidateSynthesis(sent[0]), null, '旗標關：請求就是原本的合參請求');
+        T.deepEq(res, { ok: true, text: '正文', model: 'm' }, '旗標關：回傳沒有 art');
+      });
+      await withFlag('aiSynthesisArt', true, async () => {
+        let x = await run({ reading: '正文', model: 'm', art: { id, why: '  ' + WHY + ' ' } });
+        T.eq(x.sent[0].art, 1, '旗標開：請求帶 art:1');
+        T.eq(ggValidateSynthesisRequest(x.sent[0]), null);
+        const rest = Object.assign({}, x.sent[0]); delete rest.art;
+        T.deepEq(rest, JSON.parse(JSON.stringify(GG.ai.buildSynthesisRequest(s, [a, b]))), '其餘內容與 buildSynthesisRequest 相同');
+        T.deepEq(x.res, { ok: true, text: '正文', model: 'm', art: { id, why: WHY } }, '合格的 art 整理後回傳');
+        x = await run({ reading: '正文', model: 'm' });
+        T.deepEq(x.res, { ok: true, text: '正文', model: 'm' }, '回應沒有 art：回傳沒有 art 鍵');
+        const bads = [null, 'x', [], { id }, { why: WHY }, { id: 'no-such-art', why: WHY }, { id, why: '太短了' },
+          { id, why: '字'.repeat(61) }, { id, why: '畫面\n留白和這次合參相應' }, { id, why: '畫面<i>留白</i>相應' }, { id, why: '畫面【留白】和這次相應' }];
+        for (const art of bads) {
+          const y = await run({ reading: '正文', model: 'm', art });
+          T.deepEq(y.res, { ok: true, text: '正文', model: 'm' }, '不合格的 art 不回傳，正文照常：' + JSON.stringify(art));
+        }
+        const e = await run({ model: 'm', art: { id, why: WHY } });
+        T.eq(e.res.ok, false, '沒有正文仍是失敗'); T.eq(e.res.art, undefined);
+      });
+    });
+  });
+  await T.check('合參贈圖：buildSynthesisRequest 與 talkBaseSession 的回傳都不帶 art（旗標開也一樣）', async () => {
+    await withFlag('aiSynthesis', true, () => withFlag('aiSynthesisArt', true, () => {
+      const a = liuyaoRec([9, 7, 7, 7, 7, 7]), b = mkMeihua({ method: 'numbers', numbers: [2, 3] });
+      const s = mkSession([{ id: 'liuyao', castOption: 'coins' }, { id: 'meihua', castOption: 'numbers' }]);
+      const p = GG.ai.buildSynthesisRequest(s, [a, b]);
+      T.ok(!('art' in p), 'buildSynthesisRequest 不帶 art');
+      T.eq(ggValidateSynthesis(JSON.parse(JSON.stringify(p))), null);
+      const base = GG.ai.talkBaseSession(s, [a, b]);
+      T.ok(base && !('art' in base), 'talkBaseSession 不帶 art');
+      T.eq(ggValidateSynthesis(JSON.parse(JSON.stringify(base))), null);
+      // synthesize 送出後，buildSynthesisRequest 的回傳仍不帶 art（art 只加在送出的副本上）
+      return GG.ai.synthesize(s, [a, b], () => resp(200, { reading: 'x', model: 'm' })).then(() => {
+        T.ok(!('art' in GG.ai.buildSynthesisRequest(s, [a, b])));
+        T.ok(!('art' in GG.ai.talkBaseSession(s, [a, b])));
+      });
+    }));
+  });
+
   await T.check('單卦 interpret 請求不帶 mode，仍通過原驗證，且不能冒充新模式', () => {
     const p = JSON.parse(JSON.stringify(GG.ai.buildRequest(reading)));
     T.ok(!('mode' in p)); T.eq(violation(p), null);
@@ -1792,7 +1914,9 @@ T.suite('ai', async () => {
         let sent = null;
         res = await GG.ai.synthesize(s1, [a, jbRec()], (url, init) => { sent = init; return resp(200, { reading: '合參', model: 'm' }); });
         T.deepEq(res, { ok: true, text: '合參', model: 'm' });
-        T.eq(ggValidateSynthesis(JSON.parse(sent.body)), null);
+        const sentBody = JSON.parse(sent.body);
+        T.eq(sentBody.art, 1, '合參贈圖旗標預設開：請求帶 art:1');
+        T.eq(ggValidateSynthesisRequest(sentBody), null);
       });
     });
   });

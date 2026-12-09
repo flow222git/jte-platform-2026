@@ -257,12 +257,40 @@
     });
   }
 
-  // → Promise<{ok:true, text, model} | {ok:false, error}>；只在席 complete、紀錄與計畫相符時送出。
+  // 合參贈圖（設計文件 2026-12-09-guanguan-sansan-art-design.md §6.3、§6.4）：回應的 art 前端再驗一次。
+  // 合格：是物件、id 是字串且在 GG.ART.items 裡、why 是字串且去頭尾空白後 8–60 個字（以 Array.from 計）、
+  // 不含換行與 < > 【 】、控制字元與格式字元、網址、ART_WHY_BAN 字詞。合格回 { id, why }（why 已去頭尾空白），否則回 null。
+  // 這套條件與 Worker（ven-i/worker.js）的 ggArtWhyOk 同一套（同樣的正則與字詞表），兩邊要一起改。
+  // why 是 AI 寫的字，畫面只能當純文字輸出。
+  const ART_WHY = { min: 8, max: 60 };
+  const ART_WHY_BRACKETS = /[\r\n<>【】]/;
+  const ART_WHY_CONTROL = /[\p{Cc}\p{Cf}\u2028\u2029]/u;
+  const ART_WHY_URL = /https?:|:\/\/|www\./i;
+  // 贈圖是陪伴不是占斷，理由不談吉凶與神意；命中任何一個字詞就當沒有贈圖（寧可少送一幅）。
+  const ART_WHY_BAN = ['吉', '凶', '神明', '天意', '保佑', '註定', '注定', '指示'];
+  function cleanArt(x) {
+    if (!x || typeof x !== 'object' || Array.isArray(x)) return null;
+    const items = GG.ART && Array.isArray(GG.ART.items) ? GG.ART.items : [];
+    if (typeof x.id !== 'string' || !items.some(it => it && it.id === x.id)) return null;
+    if (typeof x.why !== 'string') return null;
+    const why = x.why.trim();
+    const n = Array.from(why).length;
+    if (n < ART_WHY.min || n > ART_WHY.max || ART_WHY_BRACKETS.test(why) || ART_WHY_CONTROL.test(why)
+      || ART_WHY_URL.test(why) || ART_WHY_BAN.some(w => why.includes(w))) return null;
+    return { id: x.id, why };
+  }
+  const artOn = () => !!GG.CONFIG && GG.CONFIG.aiSynthesisArt === true;
+
+  // → Promise<{ok:true, text, model, art?} | {ok:false, error}>；只在席 complete、紀錄與計畫相符時送出。
   // 席中有 Worker 還不支援的方法（CONFIG.aiNewMethods 不為 true 時的擲筊、籤）就不送，回 QIAN_TEXT.synthesisPending。
+  // CONFIG.aiSynthesisArt 為 true 時，送出的請求多帶 art:1（只加在送出的副本上，buildSynthesisRequest 的回傳不變，
+  // 對談底稿 talkBaseSession 也就不會帶 art）；回應的 art 經 cleanArt 合格才放進回傳。
   async function synthesize(session, records, fetchImpl, opts) {
     if (!GG.CONFIG || GG.CONFIG.aiSynthesis !== true) return { ok: false, error: NEW_MODE_MSG.disabled };
+    const art = artOn();
+    const bodyOf = r => JSON.stringify(art ? Object.assign({}, r, { art: 1 }) : r);
     let req, body;
-    try { req = buildSynthesisRequest(session, records); body = JSON.stringify(req); }
+    try { req = buildSynthesisRequest(session, records); body = bodyOf(req); }
     catch (e) { return { ok: false, error: e && NEW_MODE_MSG[e.code] ? NEW_MODE_MSG[e.code] : MSG[400] }; }
     const allowed = aiMethodIds();
     if (req.methods.some(m => allowed.indexOf(m.id) < 0)) {
@@ -271,12 +299,19 @@
     const f = resolveFetch(fetchImpl);
     if (!f) return { ok: false, error: MSG.network };
     const o = Object.assign({ timeoutMs: TIMEOUT_MS, endpoint: GG.CONFIG.aiEndpoint }, opts);
-    const first = await send(f, o, body);
+    const pick = data => {
+      const out = readingOf(data);
+      if (!out || !art) return out;
+      const a = cleanArt(data.art);
+      if (a) out.art = a;
+      return out;
+    };
+    const first = await send(f, o, body, pick);
     // 與單卦 interpret 相同：帶了 najia 被 400 擋下，就拿掉所有六爻的 najia 重送一次，結果標 chartDropped。
     const liuyao = req.methods.filter(m => m.id === 'liuyao' && m.facts && m.facts.najia);
     if (first.ok || first.status !== 400 || !liuyao.length) return first;
     liuyao.forEach(m => { delete m.facts.najia; });
-    return Object.assign(await send(f, o, JSON.stringify(req)), { chartDropped: true });
+    return Object.assign(await send(f, o, bodyOf(req), pick), { chartDropped: true });
   }
 
   // 單支籤的 AI 解讀請求；不是籤紀錄就丟錯。facts 不含紀錄 id、時間、廟名等個資，riskFlags 依問題重算。
@@ -503,8 +538,16 @@
     return { ok: false, error: res.error };
   }
 
-  // pick(data)：把 200 的回應轉成成功結果，回 null 表示內容不可用；省略時為單卦解讀的 {reading, model}
-  // （回應的 yongshen === true 時，成功結果多帶 yongshen: true；其他值一律不帶這個鍵）。
+  // 解讀類回應 {reading, model} 轉成成功結果 {ok, text, model}；沒有正文回 null。
+  // 回應的 yongshen === true 時，成功結果多帶 yongshen: true；其他值一律不帶這個鍵。
+  function readingOf(data) {
+    const text = data && typeof data.reading === 'string' ? data.reading.trim() : '';
+    if (!text) return null;
+    const out = { ok: true, text, model: data && typeof data.model === 'string' ? data.model : '' };
+    if (data.yongshen === true) out.yongshen = true;
+    return out;
+  }
+  // pick(data)：把 200 的回應轉成成功結果，回 null 表示內容不可用；省略時為 readingOf（單卦解讀的 {reading, model}）。
   async function send(f, o, body, pick) {
     const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
     let timedOut = false, timer;
@@ -521,15 +564,8 @@
       let data = null;
       try { data = await res.json(); } catch (e) { data = null; }
       if (timedOut) return { ok: false, error: MSG.timeout };
-      if (pick) {
-        const picked = pick(data);
-        return picked || { ok: false, status: 200, error: MSG.empty };
-      }
-      const text = data && typeof data.reading === 'string' ? data.reading.trim() : '';
-      if (!text) return { ok: false, status: 200, error: MSG.empty };
-      const out = { ok: true, text, model: data && typeof data.model === 'string' ? data.model : '' };
-      if (data.yongshen === true) out.yongshen = true;
-      return out;
+      const picked = (pick || readingOf)(data);
+      return picked || { ok: false, status: 200, error: MSG.empty };
     } catch (e) {
       return timedOut ? { ok: false, error: MSG.timeout } : { ok: false, error: MSG.network, [NETWORK]: true };
     } finally {
@@ -537,7 +573,7 @@
     }
   }
   GG.ai = { buildRequest, interpret, clip, LIMIT, MSG, liuyaoFacts, readingFact, yongshenFacts,
-    aiMethodIds, buildSuggestRequest, buildSynthesisRequest, suggest, synthesize, buildQianRequest, interpretQian, buildMeihuaRequest, interpretMeihua,
+    aiMethodIds, buildSuggestRequest, buildSynthesisRequest, suggest, synthesize, cleanArt, buildQianRequest, interpretQian, buildMeihuaRequest, interpretMeihua,
     buildSlipPhotoRequest, recognizeSlip, talkEnabled, applyTrialParam, talkBase, buildTalkRequest, talk,
     talkBaseSession, buildTalkSessionRequest, talkSession };
 })();

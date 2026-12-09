@@ -55,6 +55,8 @@
         return save(l);
       },
       // 合參只能追加，且席要完整（每個計畫方法都已占位）才行。
+      // 選填 art（合參贈圖 { id, why }）：經 GG.ai.cleanArt 合格才存（core/ai.js、data/art.js 須先載入，沒載入就不存）；
+      // 不合格只丟掉 art，這則合參照存；沒有 art 就不寫這個鍵。
       addSynthesis(sessionId, entry) {
         const e = entry || {};
         const text = String(e.text || '').trim();
@@ -65,6 +67,8 @@
         if (!s) return { ok: false, error: 'not found' };
         if (s.status !== 'complete') return { ok: false, error: 'incomplete' };
         const item = { at: e.at || new Date().toISOString(), model: String(e.model || ''), text };
+        const art = e.art !== undefined && GG.ai && GG.ai.cleanArt ? GG.ai.cleanArt(e.art) : null;
+        if (art) item.art = art;
         s.synthesis = (Array.isArray(s.synthesis) ? s.synthesis : []).concat([item]);
         return save(l);
       },

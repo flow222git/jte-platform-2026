@@ -439,6 +439,14 @@ details.rules p{margin-top:6px}
 .art-credit{font-family:var(--sans);font-size:12.5px;color:var(--ink-faint);margin:0;overflow-wrap:anywhere}
 .art-from{font-family:var(--sans);font-size:12.5px;color:var(--ink-faint);margin:6px 0 0;padding-top:6px;border-top:1px solid var(--line)}
 .art-from a{color:var(--accent)}
+/* 合參贈圖（2026-12-09 §6.4）：在這則合參文字之後，以細線分隔；沿用 .art* 的說明樣式。
+   圖不裁切：依清單的寬高（img 的 width／height 屬性）顯示整幅，不用首頁的 16:10 框。 */
+.art-gift{display:flex;flex-direction:column;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);min-width:0}
+.art-gift-h{font-family:var(--sans);font-size:13px;color:var(--ink-soft);letter-spacing:.08em;margin:0}
+.art-gift .art-frame{aspect-ratio:auto}
+.art-gift .art-img{position:static;width:100%;height:auto}
+.art-why{font-size:15.5px;line-height:1.9;color:var(--ink);margin:4px 0 0;overflow-wrap:anywhere}
+.art-gift-label{font-family:var(--sans);font-size:12px;color:var(--warn);margin:0 0 4px}
 .hs-legend-row{display:flex;align-items:center;gap:12px}
 
 /* 拍照辨籤（3c）：實體籤表單上方的拍照流程與辨識結果。預覽旋轉與差異底色都用 class，不用 inline 樣式 */
