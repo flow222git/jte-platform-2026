@@ -828,8 +828,8 @@ T.suite('ai', async () => {
   // 沒有 art 鍵就是 ggValidateSynthesis；有 art 時先拿掉 art 照原規則驗其餘欄位，再要求 art 恰好是數字 1。
   function ggValidateSynthesisRequest(p) {
     if (!p || typeof p !== 'object' || Array.isArray(p) || !Object.prototype.hasOwnProperty.call(p, 'art')) return ggValidateSynthesis(p);
-    const rest = Object.assign({}, p);
-    delete rest.art;
+    // 用 Object.fromEntries 複製:JSON.parse 產生的自有鍵 "__proto__" 會留成自有鍵(Object.assign 會改掉原型,讓多出的鍵躲過嚴格欄位檢查)
+    const rest = Object.fromEntries(Object.entries(p).filter(([k]) => k !== 'art'));
     const bad = ggValidateSynthesis(rest);
     if (bad) return bad;
     if (p.art !== 1) return '贈圖欄位不對。';
@@ -1065,6 +1065,31 @@ T.suite('ai', async () => {
       { id, why: '畫面裡的【留白】和這次相應' }, { id, why: '畫面裡的留白】和這次相應' }
     ];
     bad.forEach((x, i) => T.eq(GG.ai.cleanArt(x), null, '第 ' + i + ' 種應不合格：' + JSON.stringify(x)));
+  });
+  await T.check('cleanArt：理由不含控制與格式字元、網址、吉凶與神意字詞（與 Worker 的 ggArtWhyOk 同一套）', () => {
+    const id = artId();
+    const mid = code => '畫面裡的留白' + String.fromCharCode(code) + '和這次合參相應';
+    const control = [0x0000, 0x0009, 0x0007, 0x007F, 0x202E, 0x200B, 0x200D, 0xFEFF, 0x2028, 0x2029].map(mid);
+    const url = ['畫面裡的留白 https://a.example', '畫面裡的留白 HTTP:a.example', '畫面裡的留白 ftp://a.example', '畫面裡的留白 WWW.a.example'];
+    const ban = ['畫面裡的留白，這件事大吉', '畫面裡的留白，前路有凶', '神明藉畫面裡的留白說話', '畫面裡的留白就是天意',
+      '畫面裡的留白會保佑你', '畫面裡的留白，事情註定', '畫面裡的留白，事情注定', '這幅留白是給你的指示'];
+    control.concat(url, ban).forEach((why, i) => {
+      T.ok(Array.from(why).length >= 8 && Array.from(why).length <= 60, '案例長度要在 8–60 字內：' + i);
+      T.eq(GG.ai.cleanArt({ id, why }), null, '第 ' + i + ' 種應不合格：' + JSON.stringify(why));
+    });
+    const fine = ['不必急，遠山一定還在原來的方向。', '離開網路片刻，畫中人示意先定下心來。', '遠山 A 點到 B 點，' + String.fromCharCode(0x3000) + '先停一停再走。'];
+    fine.forEach(why => T.deepEq(GG.ai.cleanArt({ id, why }), { id, why }, '對照應合格：' + why));
+  });
+  await T.check('照抄的 ggValidateSynthesisRequest：帶 art 時自有的 "__proto__" 鍵不能繞過嚴格欄位檢查', () => {
+    const s = mkSession([{ id: 'liuyao', castOption: 'coins' }, { id: 'meihua', castOption: 'numbers' }]);
+    const ok = JSON.parse(JSON.stringify(GG.ai.buildSynthesisRequest(s, [liuyaoRec([9, 7, 7, 7, 7, 7]), mkMeihua({ method: 'numbers', numbers: [2, 3] })])));
+    T.eq(ggValidateSynthesisRequest(Object.assign({}, ok, { art: 1 })), null, '合法請求帶 art:1 通過');
+    const protoRaw = (obj, inner) => JSON.stringify(obj).replace(/\}$/, ',"__proto__":' + JSON.stringify(inner) + '}');
+    const moved = key => { const o = Object.assign({}, ok, { art: 1 }); const v = o[key]; delete o[key]; return protoRaw(o, { [key]: v }); };
+    T.eq(ggValidateSynthesisRequest(JSON.parse(protoRaw(ok, { x: 1 }))), '請求格式不對。', '不帶 art 時自有 __proto__ 鍵＝未知鍵');
+    [protoRaw(Object.assign({}, ok, { art: 1 }), { x: 1 }), moved('methods'), moved('riskFlags')].forEach((raw, i) => {
+      T.eq(ggValidateSynthesisRequest(JSON.parse(raw)), '請求格式不對。', '第 ' + i + ' 種 __proto__ 請求應回請求格式不對');
+    });
   });
   await T.check('合參贈圖：旗標關不送 art、回應帶 art 也不回傳；旗標開送 art:1、合格才回傳', async () => {
     await withFlag('aiSynthesis', true, async () => {

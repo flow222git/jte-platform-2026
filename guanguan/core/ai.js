@@ -259,9 +259,15 @@
 
   // 合參贈圖（設計文件 2026-12-09-guanguan-sansan-art-design.md §6.3、§6.4）：回應的 art 前端再驗一次。
   // 合格：是物件、id 是字串且在 GG.ART.items 裡、why 是字串且去頭尾空白後 8–60 個字（以 Array.from 計）、
-  // 不含換行與 < > 【 】（與 Worker 的 ggExtractArt 同一套條件）。合格回 { id, why }（why 已去頭尾空白），否則回 null。
+  // 不含換行與 < > 【 】、控制字元與格式字元、網址、ART_WHY_BAN 字詞。合格回 { id, why }（why 已去頭尾空白），否則回 null。
+  // 這套條件與 Worker（ven-i/worker.js）的 ggArtWhyOk 同一套（同樣的正則與字詞表），兩邊要一起改。
   // why 是 AI 寫的字，畫面只能當純文字輸出。
   const ART_WHY = { min: 8, max: 60 };
+  const ART_WHY_BRACKETS = /[\r\n<>【】]/;
+  const ART_WHY_CONTROL = /[\p{Cc}\p{Cf}\u2028\u2029]/u;
+  const ART_WHY_URL = /https?:|:\/\/|www\./i;
+  // 贈圖是陪伴不是占斷，理由不談吉凶與神意；命中任何一個字詞就當沒有贈圖（寧可少送一幅）。
+  const ART_WHY_BAN = ['吉', '凶', '神明', '天意', '保佑', '註定', '注定', '指示'];
   function cleanArt(x) {
     if (!x || typeof x !== 'object' || Array.isArray(x)) return null;
     const items = GG.ART && Array.isArray(GG.ART.items) ? GG.ART.items : [];
@@ -269,7 +275,8 @@
     if (typeof x.why !== 'string') return null;
     const why = x.why.trim();
     const n = Array.from(why).length;
-    if (n < ART_WHY.min || n > ART_WHY.max || /[\r\n<>【】]/.test(why)) return null;
+    if (n < ART_WHY.min || n > ART_WHY.max || ART_WHY_BRACKETS.test(why) || ART_WHY_CONTROL.test(why)
+      || ART_WHY_URL.test(why) || ART_WHY_BAN.some(w => why.includes(w))) return null;
     return { id: x.id, why };
   }
   const artOn = () => !!GG.CONFIG && GG.CONFIG.aiSynthesisArt === true;
