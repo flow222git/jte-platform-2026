@@ -1,7 +1,7 @@
 // 首頁 index.html 的發版檢查：本機 script 與樣式表都要帶同一個 ?v= 版本號，避免瀏覽器快取到新舊混搭的檔案。
 // 注意：這個測試檔用的是真實同源 localStorage（會建立並清掉測試資料），請在乾淨的瀏覽器設定檔（無個人資料）下執行。
 T.suite('page', async () => {
-  const VERSION = '3e6';
+  const VERSION = '3e7';
   const localRefs = async () => {
     const html = await (await fetch('../index.html', { cache: 'no-store' })).text();
     const refs = [];
@@ -318,6 +318,176 @@ T.suite('page', async () => {
   });
   const shown = (f, sel) => { const x = q(f, sel); return !!x && !x.closest('[hidden]'); };
   const appText = f => q(f, '#app').textContent + q(f, '#bar').textContent;
+
+  // ───── 首頁主圖（觀觀 × 參參，2026-12-09）：先山徑，GG.ART.delayMs 後換成隨機一幅參參的圖，之後停住 ─────
+  // 測試不真的等 5 秒：在 iframe 內把 GG.ART.delayMs 調短，再按品牌標誌回首頁，重新開始計時。
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const artFig = f => q(f, '#art');
+  const isArt = f => !!(artFig(f) && artFig(f).classList.contains('is-art'));
+  // opts：items 換掉清單（只在 iframe 內）、delay、fade、reduce（true／false 時改寫 iframe 的 matchMedia）。
+  const homeArt = (f, opts = {}) => {
+    const W = f.contentWindow, A = W.GG.ART;
+    if (opts.items) A.items = opts.items;
+    A.delayMs = opts.delay == null ? 40 : opts.delay;
+    if (opts.fade != null) A.fadeMs = opts.fade;
+    if (opts.reduce != null) {
+      W.matchMedia = mq => ({ matches: !!opts.reduce && /prefers-reduced-motion:\s*reduce/.test(mq), media: mq,
+        addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
+    }
+    W.document.getElementById('logo').click();
+  };
+  const artSrcItem = (f, W) => {
+    const src = (q(f, '#art-img') || {}).getAttribute ? q(f, '#art-img').getAttribute('src') : '';
+    const m = (src || '').match(/^assets\/sansan\/([\w-]+\.svg)\?v=(.+)$/);
+    return m ? { file: m[1], v: m[2], item: W.GG.ART.items.find(x => x.file === m[1]) } : null;
+  };
+  const visible = (W, el) => !!el && W.getComputedStyle(el).visibility === 'visible' && !el.closest('[hidden]');
+  await T.check('首頁主圖：index.html 載入 data/art.js；一開始是山徑圖，說明區已預留但看不見，沒有 aria-live', async () => {
+    const files = (await localRefs()).map(u => u.replace(/\?.*$/, ''));
+    T.ok(files.indexOf('data/art.js') >= 0 && files.indexOf('data/art.js') < files.indexOf('app.js'), 'data/art.js 要在 app.js 之前載入');
+    T.ok(files.indexOf('data/art.js') > files.indexOf('data/config.js'), 'data/art.js 在 config.js 之後');
+    const f = await openApp();
+    try {
+      const W = f.contentWindow, A = W.GG.ART, fig = artFig(f);
+      T.ok(A && A.items.length === 70, 'iframe 內要有 GG.ART');
+      T.ok(fig && fig.tagName === 'FIGURE', '首頁要有 figure#art');
+      if (!fig) return;
+      T.ok(!isArt(f), '一開始不是參參的圖');
+      T.ok(fig.querySelector('.art-frame .ic-mountain'), '山徑圖在圖框裡');
+      const img = q(f, '#art-img');
+      T.ok(img && img.hidden && !img.getAttribute('src'), '參參的圖一開始隱藏、還沒有 src');
+      const cap = fig.querySelector('figcaption.art-cap');
+      T.ok(cap && W.getComputedStyle(cap).visibility === 'hidden', '說明區預留但看不見');
+      T.ok(cap && cap.getBoundingClientRect().height > 20, '說明區在山徑階段就佔好高度');
+      T.ok(!fig.querySelector('[aria-live]') && !fig.closest('[aria-live]'), '自動換圖不用 aria-live');
+      const from = cap && cap.lastElementChild;
+      T.ok(from && from.classList.contains('art-from'), '說明區最後一行是出處列');
+      if (from) {
+        T.eq(from.textContent, A.text.credit + '　' + A.text.creditLink, '出處列文字');
+        const a = from.querySelector('a');
+        T.ok(a && a.getAttribute('href') === A.siteUrl && a.getAttribute('target') === '_blank' && /\bnoopener\b/.test(a.getAttribute('rel') || ''),
+          '連到參參公開網站、新分頁、rel=noopener');
+      }
+      T.ok(!fig.querySelector('[style]') && !fig.hasAttribute('style'), '主圖區不用 inline style');
+      noHScroll(f, '首頁主圖（山徑）');
+    } finally { f.remove(); }
+  });
+  await T.check('首頁主圖：delayMs 後換成清單裡的一幅（alt 取清單、淡入淡出）；之後停住；「開始問事」位置不變', async () => {
+    const f = await openApp();
+    try {
+      const W = f.contentWindow;
+      homeArt(f, { delay: 900, fade: 3000, reduce: false });
+      T.ok(!isArt(f), '回首頁先是山徑');
+      // 畫面進場有 .step 的上浮動畫（transform），等它跑完再量位置。
+      await Promise.all(q(f, '#app .step').getAnimations().map(a => a.finished));
+      T.ok(!isArt(f), '量位置時還是山徑');
+      const top0 = q(f, '#enter').getBoundingClientRect().top, hist0 = q(f, '#hist').getBoundingClientRect().top;
+      await until(() => isArt(f), 4000);
+      const got = artSrcItem(f, W), img = q(f, '#art-img');
+      T.ok(got && got.item, '換上的是清單裡的一幅：' + img.getAttribute('src'));
+      T.eq(got && got.v, VERSION, '圖網址帶發版號');
+      if (got && got.item) {
+        T.eq(img.getAttribute('alt'), got.item.alt, 'alt 取清單');
+        T.ok(+img.getAttribute('width') === got.item.w && +img.getAttribute('height') === got.item.h, 'img 帶清單的寬高');
+        T.eq(q(f, '#art .art-title').textContent, got.item.title, '標題');
+      }
+      T.ok(!img.hidden, '參參的圖顯示');
+      T.ok(artFig(f).classList.contains('art-fade'), '一般動態設定：換圖時加淡入淡出的 class');
+      T.ok(visible(W, q(f, '#art .art-cap')), '說明區看得見');
+      T.ok(Math.abs(q(f, '#enter').getBoundingClientRect().top - top0) < 0.5, '「開始問事」按鈕不可跳動');
+      T.ok(Math.abs(q(f, '#hist').getBoundingClientRect().top - hist0) < 0.5, '紀錄連結不可跳動');
+      const src = img.getAttribute('src');
+      await sleep(700);
+      T.eq(q(f, '#art-img').getAttribute('src'), src, '換過一次就停住');
+      noHScroll(f, '首頁主圖（參參）');
+    } finally { f.remove(); }
+  });
+  await T.check('首頁主圖：說明依 textKind 與 verified 顯示（主圖引文要查核過才顯示文字與出處）', async () => {
+    const f = await openApp();
+    try {
+      const W = f.contentWindow, L = W.GG.ART.items.slice();
+      const hq = L.find(x => x.kind === 'hero' && x.textKind === 'quote');
+      const cases = [
+        { it: Object.assign({}, hq, { verified: false }), text: false, why: '主圖引文未查核：只顯示標題' },
+        { it: Object.assign({}, hq, { verified: true }), text: true, why: '主圖引文已查核：顯示文字與出處' },
+        { it: L.find(x => x.textKind === 'theme'), text: true, why: '策展主題' },
+        { it: L.find(x => x.textKind === 'none'), text: false, why: '沒有文字' },
+        { it: L.find(x => x.kind === 'work' && x.textKind === 'paraphrase' && x.credit === '參參轉述'), text: true, why: '作品轉述（出處改寫為參參轉述）' },
+        { it: L.find(x => x.kind === 'work' && x.textKind === 'paraphrase' && x.credit !== '參參轉述'), text: true, why: '作品轉述（參參原樣說明）' },
+        { it: L.find(x => x.textKind === 'still'), text: true, why: '靜景' }
+      ];
+      for (const c of cases) {
+        T.ok(c.it, c.why + '：清單裡找不到這一類');
+        if (!c.it) continue;
+        homeArt(f, { items: [c.it], delay: 20, reduce: true });
+        await until(() => isArt(f), 4000);
+        const cap = q(f, '#art .art-cap');
+        T.eq(cap.querySelector('.art-title').textContent, c.it.title, c.why + '：標題');
+        const t = cap.querySelector('.art-text'), cr = cap.querySelector('.art-credit');
+        if (c.text) {
+          T.ok(t && t.textContent === c.it.text, c.why + '：文字');
+          T.ok(cr && cr.textContent === c.it.credit, c.why + '：出處');
+        } else {
+          T.ok(!t && !cr, c.why + '：不該有文字與出處');
+          T.ok(!c.it.text || cap.textContent.indexOf(c.it.text) < 0, c.why + '：文字不該出現');
+        }
+        T.ok(cap.lastElementChild.classList.contains('art-from'), c.why + '：最後一行是出處列');
+      }
+    } finally { f.remove(); }
+  });
+  await T.check('首頁主圖：離開首頁就取消計時；回首頁重新從山徑開始；同一次開頁不重複上一幅', async () => {
+    const f = await openApp();
+    try {
+      const W = f.contentWindow;
+      homeArt(f, { delay: 150, reduce: true });
+      const fig = artFig(f);
+      q(f, '#enter').click();
+      await sleep(500);
+      T.ok(!fig.classList.contains('is-art'), '離開首頁後舊的圖框不該再換');
+      T.ok(!q(f, '#art') && !q(f, '#art-img'), '問事頁沒有主圖');
+      W.document.getElementById('logo').click();
+      T.ok(!isArt(f), '回首頁重新從山徑開始');
+      let prev = '';
+      for (let i = 0; i < 4; i++) {
+        if (i) homeArt(f, { delay: 20, reduce: true });
+        await until(() => isArt(f), 4000);
+        const got = artSrcItem(f, W);
+        T.ok(got && got.item, '第 ' + (i + 1) + ' 次換上清單裡的一幅');
+        T.ok(got && got.file !== prev, '第 ' + (i + 1) + ' 次不重複上一幅：' + (got && got.file));
+        prev = got ? got.file : prev;
+      }
+    } finally { f.remove(); }
+  });
+  await T.check('首頁主圖：圖載入失敗就留在山徑圖，不顯示錯誤', async () => {
+    const f = await openApp();
+    try {
+      const W = f.contentWindow, base = W.GG.ART.items.find(x => x.kind === 'hero');
+      homeArt(f, { items: [Object.assign({}, base, { id: 'hero-99-missing', file: 'hero-99-missing.svg' })], delay: 20, reduce: true });
+      await sleep(800);
+      T.ok(!isArt(f), '載入失敗不換圖');
+      T.ok(q(f, '#art-img').hidden, '參參的圖維持隱藏');
+      T.eq(W.getComputedStyle(q(f, '#art .art-cap')).visibility, 'hidden', '說明區維持看不見');
+      T.ok(!q(f, '#app .notice') && !/錯誤|失敗/.test(q(f, '#app').textContent.replace(q(f, '#art').textContent, '')), '不顯示錯誤訊息');
+    } finally { f.remove(); }
+  });
+  await T.check('首頁主圖：減少動態時直接換，不加淡入淡出的 class、沒有動畫', async () => {
+    const f = await openApp();
+    try {
+      const W = f.contentWindow;
+      homeArt(f, { delay: 60, fade: 3000, reduce: true });
+      const fig = artFig(f);
+      let faded = false;
+      const mo = new W.MutationObserver(() => { if (fig.classList.contains('art-fade')) faded = true; });
+      mo.observe(fig, { attributes: true, attributeFilter: ['class'] });
+      await until(() => isArt(f), 4000);
+      await sleep(50);
+      mo.disconnect();
+      T.ok(!faded && !fig.classList.contains('art-fade'), '減少動態時不該加 art-fade');
+      const anims = fig.getAnimations ? fig.getAnimations({ subtree: true }).filter(a => a.playState === 'running') : [];
+      T.eq(anims.length, 0, '減少動態時不該有進行中的動畫');
+      T.ok(visible(W, q(f, '#art .art-cap')), '說明區直接顯示');
+    } finally { f.remove(); }
+  });
 
   await T.check('問事頁（單一入口）：標題中性；勾一種時出現該方法的單卦選項且沒有「席」「合參」字樣；勾兩種說明開席；一種都沒勾有提示', async () => {
     const f = await openApp();
