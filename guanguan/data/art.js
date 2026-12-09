@@ -30,7 +30,7 @@
         "textKind": "quote",
         "text": "行到水窮處，坐看雲起時。",
         "credit": "王維〈終南別業〉",
-        "verified": false
+        "verified": true
       },
       {
         "id": "hero-02-tea",
@@ -56,7 +56,7 @@
         "textKind": "quote",
         "text": "一切有為法，如夢幻泡影，如露亦如電，應作如是觀。",
         "credit": "《金剛經》　鳩摩羅什譯",
-        "verified": false
+        "verified": true
       },
       {
         "id": "hero-04-cypress",
@@ -69,7 +69,7 @@
         "textKind": "quote",
         "text": "庭前柏樹子。",
         "credit": "趙州從諗　見《無門關》第三十七則",
-        "verified": false
+        "verified": true
       },
       {
         "id": "hero-05-enso",
@@ -82,7 +82,7 @@
         "textKind": "quote",
         "text": "圓同太虛，無欠無餘。",
         "credit": "傳 僧璨《信心銘》",
-        "verified": false
+        "verified": true
       },
       {
         "id": "hero-06-ox",
@@ -134,7 +134,7 @@
         "textKind": "quote",
         "text": "孤舟蓑笠翁，獨釣寒江雪。",
         "credit": "柳宗元〈江雪〉",
-        "verified": false
+        "verified": true
       },
       {
         "id": "hero-10-tile",
@@ -147,7 +147,7 @@
         "textKind": "quote",
         "text": "坐禪豈得成佛耶？",
         "credit": "南嶽懷讓　《景德傳燈錄》卷五（大正藏 T51, p. 240c）",
-        "verified": false
+        "verified": true
       },
       {
         "id": "hero-11-flower",
@@ -160,7 +160,7 @@
         "textKind": "quote",
         "text": "世尊拈花示眾，惟迦葉尊者破顏微笑。",
         "credit": "節自《無門關》第六則",
-        "verified": false
+        "verified": true
       },
       {
         "id": "hero-12-stones",
@@ -173,7 +173,7 @@
         "textKind": "quote",
         "text": "平常心是道。",
         "credit": "南泉普願　見《無門關》第十九則",
-        "verified": false
+        "verified": true
       },
       {
         "id": "hero-13-autumn",
