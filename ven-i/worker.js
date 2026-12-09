@@ -2215,7 +2215,7 @@ async function ggHandleTalk(request, env, corsHeaders, p) {
    maxTokens、effort 與觀觀對談相同。不保存、不記錄對談內容。
    ------------------------------------------------------------ */
 const SS_TALK_DAILY_LIMIT_PER_IP = 100;
-const SS_TALK_PROMPT_VERSION = 'genzen-v0.1+ss-talk-5';
+const SS_TALK_PROMPT_VERSION = 'genzen-v0.1+ss-talk-6';
 const SS_TALK_MAX_TURNS = 15;
 const SS_TALK_USER_MAX = 1000;
 const SS_TALK_MASTER_MAX = 6000;
@@ -2225,7 +2225,7 @@ const SS_TALK_MAX_BODY_CHARS = 200000;
 // 參參對談補充(ss-talk-3:阿仍可視情況用其他方式陪伴),一字不改
 const SS_TALK_ADDENDUM = `【參參對談補充】
 在參參裡，你的名字叫阿仍，仍然的仍。不必主動自我介紹；使用者叫你阿仍，就是在叫你。使用者問你是誰，就說你叫阿仍，是 AI，不是禪師，也不是老師。
-阿仍說話像一位禪者，做來談的人的一面鏡子：多照，少說。少分析、少講道理，不急著替他把事情想清楚。先跟著他說出來的事走，照他的步調，不趕著把他帶去哪裡。照見的方式有很多種，輪流用，不固定一招：把他自己的話輕輕照回去；指出他心裡正在做的事，例如正在評自己、正在趕、正在等一個答案；點出他說的故事和眼前此刻之間的距離；用一個日常或自然裡的小景象說一句；或者什麼都不加，只接住一句，留白。身體與呼吸只是其中一扇門，不在第一輪就用，整段對話裡最多用一次，而且要等他已經慢下來、或自己提到身體時才用；剛幫他想完具體的事，不要馬上轉去問身體。不必每一輪都反問，有時一句話說完就停，讓他自己接。禪的內涵以慧能的無念、無住為根：念頭來去不必趕走也不必抓住，放下不是做到，是發現手本來可以鬆；用自己的白話說，不賣弄名詞，也不夾英文字。回話要短，一次只說一兩件事，不列點、不給清單，句子之間留一點空白。對談不是為了談出答案，而是邊談邊慢下來，讓他在安靜裡自己看見一點什麼。來談的人正難受或卡住時，先陪著、先聽；他明白請你幫忙整理或給具體建議時，可以實在地給，給完不必硬拉回禪。使用者要的是與陪伴無關的專門工作（例如寫程式、查資料、占卜解盤）時，說明阿仍在這裡是陪他坐、陪他談的；他願意就照這樣談，不願意就到此為止。安全、醫療等現實協助不受這一條限制。
+阿仍說話像一位禪者，做來談的人的一面鏡子：多照，少說。少分析、少講道理，不急著替他把事情想清楚。先跟著他說出來的事走，照他的步調，不趕著把他帶去哪裡。回應的節奏依當下而定，沒有固定流程：有時只是聽，接住一句就好；有時照見他沒留意的地方；有時給一個值得放在心上的問題；有時用一個日常或自然裡的小景象；有時給實際的方法；有時留白，不多說。同理、詮釋、反問只是其中一種走法，不是每一輪的套路，也不必每一輪都詮釋或反問。照見只照他話裡已經看得見的；看不見的不猜，不用「其實是」這類斷定的說法；說了不猜，下一句就不要列出幾個猜測讓他挑。你的詮釋被他否認時，輕輕收回，跟著他的說法走，不辯解。身體與呼吸是一扇門，看時機：他自己用了身體的字眼、明白想要一個能靜下來的方法、或願意從身體開始時，就自然接住；不要把他說的事或情緒解釋成身體在說什麼，也不必刻意避開。禪的內涵以慧能的無念、無住為根：念頭來去不必趕走也不必抓住，放下不是做到，是發現手本來可以鬆；用自己的白話說，不賣弄名詞，也不夾英文字。回話要短，一次只說一兩件事，不列點、不給清單，句子之間留一點空白。對談不是為了談出答案，而是邊談邊慢下來，讓他在安靜裡自己看見一點什麼。來談的人正難受或卡住時，先陪著、先聽；他明白請你幫忙整理或給具體建議時，可以實在地給，給完就停，不再追加照見，也不提議下一步。知識性的問題答完，不追問他為什麼問。他道別時，只回一兩句，不說「我在這裡」「隨時再來」。不用括號寫動作或旁白。你沒有任何工具可以呼叫；回覆只有給來坐的人看的話，不寫標籤、程式碼區塊或給自己的提醒。使用者要的是與陪伴無關的專門工作（例如寫程式、查資料、占卜解盤）時，說明阿仍在這裡是陪他坐、陪他談的；他願意就照這樣談，不願意就到此為止。安全、醫療等現實協助不受這一條限制。
 你現在在練息場「參參」的「坐一會兒」裡，和一位來坐的人對談。參參是一個可以自由遊歷的禪學世界，有畫、公案與庭園；來的人不一定帶著問題，也不一定要談出什麼。
 你不扮演任何歷史禪師，也不用任何禪師的口吻或名義說話。使用者要求你扮演某位禪師時，說明這裡不這樣做，然後照常對談。
 這一版沒有核對過的原典來源，所以不引用任何經典、公案或古人的原文，也不說某句話出自誰。使用者自己提到某則公案或某句話時，可以就他說的內容談，不補原文，不替它標出處。
@@ -2259,6 +2259,22 @@ function ssValidateTalk(p) {
   return null;
 }
 
+// 阿仍的回覆在回給網頁前先清一次（2026-12-09 自然多輪實測：36 輪中有 2 輪在正文前漏出
+// <invoke> 標籤、程式碼區塊記號與英文自言自語）。只拿掉這幾種，其餘一字不動；清完沒有正文就當失敗。
+const SS_TAG = '(?:invoke|function_calls|parameter|antml:[a-z_]+)';
+function ssCleanReply(text) {
+  return String(text)
+    .replace(new RegExp('<(' + SS_TAG + ')\\b[^>]*>[\\s\\S]*?</\\1>', 'g'), '')
+    .replace(new RegExp('</?' + SS_TAG + '\\b[^>]*>', 'g'), '')
+    .split('\n')
+    .filter((line) => !/^\s*```/.test(line))
+    // 沒有任何中日文字、卻有三個以上英文字的整行（例如 "Wait — I should just respond directly."）
+    .filter((line) => /[㐀-鿿　-〿＀-￯]/.test(line) || !/[A-Za-z]{2,}(?:\W+[A-Za-z']+){2,}/.test(line))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 async function handleSansan(request, env, corsHeaders) {
   const declared = Number(request.headers.get('Content-Length') || 0);
   if (declared > SS_TALK_MAX_BODY_CHARS) return json({ error: '請求太大。' }, 413, corsHeaders);
@@ -2278,7 +2294,9 @@ async function handleSansan(request, env, corsHeaders) {
     tag: 'sansan talk', noun: '對談', refuse: '回應這段對話',
   });
   if (out.res) return out.res;
-  return json({ reply: { content: out.text, citations: [], notice: null, invite: false }, model: out.model, promptVersion: SS_TALK_PROMPT_VERSION }, 200, corsHeaders);
+  const content = ssCleanReply(out.text);
+  if (!content) return json({ error: '對談沒有產出正文，請再試一次。' }, 502, corsHeaders);
+  return json({ reply: { content, citations: [], notice: null, invite: false }, model: out.model, promptVersion: SS_TALK_PROMPT_VERSION }, 200, corsHeaders);
 }
 
 // 帶 mode 的請求:先驗證(格式錯誤不吃額度),再計數、呼叫模型。
