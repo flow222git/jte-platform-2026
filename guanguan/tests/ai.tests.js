@@ -2002,6 +2002,7 @@ T.suite('ai', async () => {
 
   await T.check('talk config：aiTalk 預設 false；本機開關鍵名；告知文字說明送出與不送出的內容、不保存、對方是 AI；文案都在 TALK_TEXT', () => {
     T.eq(GG.CONFIG.aiTalk, false, 'aiTalk 預設關閉');
+    T.eq(GG.CONFIG.aiTalkTrial, false, 'aiTalkTrial 預設關閉：本機開關暫不生效（2026-12-09 先撤下阿析）');
     T.eq(GG.CONFIG.aiTalkTrialKey, 'guanguan_talk_trial');
     const c = GG.CONFIG.aiTalkConsent;
     ['問題', '排盤', '籤', '你剛打的字', '勾選', 'AI 解讀文字', '其他紀錄', '追記', '不保存', '離開這一頁就消失', 'AI', '不是老師', '能預言的人', 'Cloudflare', 'Anthropic 的 Claude']
@@ -2030,7 +2031,7 @@ T.suite('ai', async () => {
     texts.forEach(t => T.ok(!/[,.:;!?()]/.test(t), '有半形標點：' + t));
   });
 
-  await T.check('talkEnabled：旗標或本機開關為 \'1\' 才開；其他值、讀不到 localStorage 都當沒開', () => withFlag('aiTalk', false, () => {
+  await T.check('talkEnabled：aiTalkTrial 開時，旗標或本機開關為 \'1\' 才開；其他值、讀不到 localStorage 都當沒開', () => withFlag('aiTalk', false, () => withFlag('aiTalkTrial', true, () => {
     T.eq(GG.ai.talkEnabled(memStorage()), false, '都沒開');
     T.eq(GG.ai.talkEnabled(memStorage({ [TK()]: '1' })), true, '本機開關');
     ['0', 'true', 'talk', ''].forEach(v => T.eq(GG.ai.talkEnabled(memStorage({ [TK()]: v })), false, '值為 ' + JSON.stringify(v) + ' 不算開'));
@@ -2038,9 +2039,18 @@ T.suite('ai', async () => {
     GG.CONFIG.aiTalk = true;
     T.eq(GG.ai.talkEnabled(memStorage()), true, '旗標開');
     T.eq(GG.ai.talkEnabled(badStorage), true, '旗標開時不看 localStorage');
-  }));
+  })));
 
-  await T.check('applyTrialParam：?trial=talk 寫入、?trial=off 移除、其他參數不動；localStorage 不能用時不丟錯', () => {
+  await T.check('talkEnabled：aiTalkTrial 為 false 時本機開關不生效；aiTalk 為 true 仍開', () => withFlag('aiTalk', false, () => withFlag('aiTalkTrial', false, () => {
+    T.eq(GG.ai.talkEnabled(memStorage()), false, '都沒開');
+    T.eq(GG.ai.talkEnabled(memStorage({ [TK()]: '1' })), false, 'aiTalkTrial 關：本機開關為 \'1\' 也不開');
+    T.eq(GG.ai.talkEnabled(badStorage), false, '讀不到 localStorage');
+    GG.CONFIG.aiTalk = true;
+    T.eq(GG.ai.talkEnabled(memStorage({ [TK()]: '1' })), true, '旗標開');
+    T.eq(GG.ai.talkEnabled(badStorage), true, '旗標開時不看 localStorage');
+  })));
+
+  await T.check('applyTrialParam：aiTalkTrial 開時 ?trial=talk 寫入、?trial=off 移除、其他參數不動；localStorage 不能用時不丟錯', () => withFlag('aiTalkTrial', true, () => {
     const s = memStorage({ other: 'x' });
     GG.ai.applyTrialParam('?t=123', s); T.deepEq(s.m, { other: 'x' }, '沒有 trial 不動');
     GG.ai.applyTrialParam('?trial=yes', s); T.deepEq(s.m, { other: 'x' }, '其他值不動');
@@ -2050,7 +2060,18 @@ T.suite('ai', async () => {
     GG.ai.applyTrialParam('?trial=off', badStorage);
     GG.ai.applyTrialParam(undefined, s);
     T.ok(true, '不丟錯');
-  });
+  }));
+
+  await T.check('applyTrialParam：aiTalkTrial 為 false 時 ?trial=talk 不寫入，?trial=off 仍移除', () => withFlag('aiTalkTrial', false, () => {
+    const s = memStorage({ other: 'x' });
+    GG.ai.applyTrialParam('?trial=talk', s); T.deepEq(s.m, { other: 'x' }, 'talk 不寫入');
+    GG.ai.applyTrialParam('?t=1&trial=talk', s); T.deepEq(s.m, { other: 'x' }, '帶其他參數也不寫入');
+    const s2 = memStorage({ other: 'x', [TK()]: '1' });
+    GG.ai.applyTrialParam('?trial=off', s2); T.deepEq(s2.m, { other: 'x' }, 'off 仍移除、別的鍵不動');
+    GG.ai.applyTrialParam('?trial=talk', badStorage);
+    GG.ai.applyTrialParam('?trial=off', badStorage);
+    T.ok(true, '不丟錯');
+  }));
 
   await T.check('talkBase：六爻＝buildRequest（無 mode）、梅花＝buildMeihuaRequest、籤＝buildQianRequest，且各自通過 Worker 驗證', () => {
     const ly = mkReading([9, 7, 8, 7, 7, 6]);
@@ -2117,11 +2138,11 @@ T.suite('ai', async () => {
       }
       T.eq(calls, 0, '都沒有送出');
     });
-    // 本機開關開啟（旗標關）時照常送
-    await withFlag('aiTalk', false, async () => {
+    // 本機開關開啟（旗標關、aiTalkTrial 開）時照常送
+    await withFlag('aiTalk', false, () => withFlag('aiTalkTrial', true, async () => {
       const res = await GG.ai.talk(r, talkTurns(1), '', f, { storage: memStorage({ [TK()]: '1' }) });
       T.eq(res.ok, true); T.eq(calls, 1, '本機開關開啟時送出');
-    });
+    }));
   });
 
   await T.check('talk 200：回 {ok, reply, model, promptVersion}；送出的是 talk 請求（六爻、梅花、籤）；有勾才帶 reading', async () => withFlag('aiTalk', true, async () => {

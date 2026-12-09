@@ -393,20 +393,24 @@
   const TALK_CLIP = { user: 1000, assistant: 6000, reading: 8000 };
   const TALK_MAX_SENT = 15; // 送出的 turns 最多 15 則（含回覆一段最多 16 則）
 
-  // 開關：CONFIG.aiTalk 為 true，或這台裝置 localStorage 的 aiTalkTrialKey 為 '1'。storage 可注入（測試用）；讀不到就當沒開。
+  // 開關：CONFIG.aiTalk 為 true；或 CONFIG.aiTalkTrial 為 true 且這台裝置 localStorage 的 aiTalkTrialKey 為 '1'。
+  // aiTalkTrial 不是 true 時本機開關不生效（2026-12-09 先撤下阿析）。storage 可注入（測試用）；讀不到就當沒開。
   function talkEnabled(storage) {
     if (!GG.CONFIG) return false;
     if (GG.CONFIG.aiTalk === true) return true;
+    if (GG.CONFIG.aiTalkTrial !== true) return false;
     try {
       const s = storage || window.localStorage;
       return !!s && s.getItem(GG.CONFIG.aiTalkTrialKey) === '1';
     } catch (e) { return false; }
   }
-  // 網址查詢字串：?trial=talk 寫入本機開關、?trial=off 移除；其他值不動。localStorage 不能用時安靜略過。
+  // 網址查詢字串：?trial=off 一律移除本機開關（隨時能清掉）；?trial=talk 只有 CONFIG.aiTalkTrial 為 true 時才寫入，否則不動；
+  // 其他值不動。localStorage 不能用時安靜略過。
   function applyTrialParam(search, storage) {
     try {
       const v = new URLSearchParams(search || '').get('trial');
       if (v !== 'talk' && v !== 'off') return;
+      if (v === 'talk' && GG.CONFIG.aiTalkTrial !== true) return;
       const s = storage || window.localStorage;
       if (v === 'talk') s.setItem(GG.CONFIG.aiTalkTrialKey, '1');
       else s.removeItem(GG.CONFIG.aiTalkTrialKey);

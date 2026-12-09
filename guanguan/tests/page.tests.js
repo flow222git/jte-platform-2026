@@ -2747,13 +2747,18 @@ T.suite('page', async () => {
     }
   });
 
-  await T.check('對談本機開關：網址 ?trial=talk 寫入後出現入口（旗標仍是 false），?trial=off 移除後入口消失', async () => {
+  // 2026-12-09 起 aiTalkTrial 預設 false（先撤下阿析）。iframe 載入時 app.js 已用預設設定跑過 applyTrialParam，
+  // 所以這裡在 iframe 內把 aiTalkTrial 設為 true（只改記憶體），再用同一個網址重跑一次 applyTrialParam，證明恢復試玩時的行為不變。
+  await T.check('對談本機開關（aiTalkTrial 開）：網址 ?trial=talk 寫入後出現入口（旗標仍是 false），?trial=off 移除後入口消失', async () => {
     const key = window.GG.CONFIG.aiTalkTrialKey, prev = localStorage.getItem(key);
+    localStorage.removeItem(key);
     let f = await openApp('trial=talk');
     let st = f.contentWindow.GG.store.create();
     const made = [];
     try {
       const W = f.contentWindow, GG = W.GG;
+      GG.CONFIG.aiTalkTrial = true; // 只改 iframe 內的記憶體
+      GG.ai.applyTrialParam(W.location.search);
       T.eq(W.localStorage.getItem(key), '1', '?trial=talk 寫入本機開關');
       T.eq(GG.CONFIG.aiTalk, false, '旗標仍關閉');
       const r = GG.reading.create(ysBase());
@@ -2764,6 +2769,7 @@ T.suite('page', async () => {
       f.remove();
       f = await openApp('trial=off');
       st = f.contentWindow.GG.store.create();
+      f.contentWindow.GG.CONFIG.aiTalkTrial = true; // 只改 iframe 內的記憶體
       T.eq(f.contentWindow.localStorage.getItem(key), null, '?trial=off 移除本機開關');
       openRecord(f, r.id);
       await waitFor(f, '#zone-plain');
@@ -3075,6 +3081,60 @@ T.suite('page', async () => {
     } finally {
       made.forEach(id => rs.remove(id)); sids.forEach(id => ss.remove(id));
       f.remove();
+    }
+  });
+
+  // 2026-12-09 先撤下阿析：預設設定（aiTalk、aiTalkTrial 都是 false）下，本機開關與 ?trial=talk 都不給入口。
+  await T.check('對談先撤下（預設設定）：本機開關為 \'1\' 或用 ?trial=talk 開頁，單筆判讀頁與合參總結頁都沒有對談區；?trial=talk 不寫入本機開關', async () => {
+    const key = window.GG.CONFIG.aiTalkTrialKey, prev = localStorage.getItem(key);
+    const made = [], sids = [];
+    let f = null, rs = null, ss = null;
+    const noTalk = (where) => {
+      T.ok(!q(f, '#talk') && !q(f, '.talk') && !q(f, '#talk-open'), where + '：DOM 裡不該有對談區');
+      T.ok(text(f).indexOf(f.contentWindow.GG.TALK_TEXT.entry) < 0, where + '：畫面不該有入口文字');
+    };
+    try {
+      localStorage.setItem(key, '1');
+      f = await openApp();
+      let GG = f.contentWindow.GG;
+      rs = GG.store.create(); ss = GG.sessionStore.create();
+      T.eq(GG.CONFIG.aiTalk, false, '設定檔 aiTalk 預設關閉');
+      T.eq(GG.CONFIG.aiTalkTrial, false, '設定檔 aiTalkTrial 預設關閉');
+      T.eq(f.contentWindow.localStorage.getItem(key), '1', '本機開關鍵為 1');
+      const r = GG.reading.create(ysBase());
+      T.ok(rs.add(r).ok, '測試紀錄沒有存入'); made.push(r.id);
+      T.ok(rs.addAiReading(r.id, { text: AI6, model: 'talk-off-1' }).ok);
+      const seat = talkSeat(GG, rs, ss, made, sids);
+      openRecord(f, r.id);
+      await waitFor(f, '#zone-plain');
+      noTalk('本機開關：單筆判讀頁');
+      openSeat(f, seat.id);
+      await waitFor(f, '.hs-card');
+      noTalk('本機開關：合參總結頁');
+      // 對照：同一份資料在 aiTalkTrial 改回 true 時會出現入口（確定上面不是因為別的條件而沒有）
+      GG.CONFIG.aiTalkTrial = true; // 只改 iframe 內的記憶體
+      openRecord(f, r.id);
+      T.ok(await waitFor(f, '#talk-open'), '對照：aiTalkTrial 開時單筆判讀頁有入口');
+      openSeat(f, seat.id);
+      await waitFor(f, '.hs-card');
+      T.ok(await waitFor(f, '#talk-open'), '對照：aiTalkTrial 開時合參總結頁有入口');
+      f.remove(); f = null;
+      localStorage.removeItem(key);
+      f = await openApp('trial=talk');
+      GG = f.contentWindow.GG;
+      rs = GG.store.create(); ss = GG.sessionStore.create();
+      T.eq(f.contentWindow.localStorage.getItem(key), null, '?trial=talk 不寫入本機開關');
+      openRecord(f, r.id);
+      await waitFor(f, '#zone-plain');
+      noTalk('?trial=talk：單筆判讀頁');
+      openSeat(f, seat.id);
+      await waitFor(f, '.hs-card');
+      noTalk('?trial=talk：合參總結頁');
+    } finally {
+      if (rs) made.forEach(id => rs.remove(id));
+      if (ss) sids.forEach(id => ss.remove(id));
+      if (prev === null) localStorage.removeItem(key); else localStorage.setItem(key, prev);
+      if (f) f.remove();
     }
   });
 

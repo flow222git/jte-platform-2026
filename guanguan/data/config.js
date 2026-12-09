@@ -44,9 +44,13 @@
     aiSlipPhotoConsent: '按下『送出辨識』後，這張照片會經 Cloudflare 送到 Anthropic 的 Claude 辨識籤紙上的字。照片在送出前已縮小並移除拍攝資訊（含位置），本工具不保存照片；照片中若有人臉或其他個人資料，請先避開再拍。',
     aiLabel: 'AI 詮釋，非經文；依傳統框架解讀。',
     // 解盤後對談（試玩版，mode:'talk'）。預設關閉：關閉時判讀頁完全沒有入口。
-    // 另有本機開關：這台裝置的 localStorage 鍵 aiTalkTrialKey 值為 '1' 時也開啟；網址帶 ?trial=talk 寫入、?trial=off 移除（見 GG.ai.talkEnabled）。
+    // 另有本機開關：aiTalkTrial 為 true 時，這台裝置的 localStorage 鍵 aiTalkTrialKey 值為 '1' 也開啟；網址帶 ?trial=talk 寫入、?trial=off 移除（見 GG.ai.talkEnabled）。
+    // aiTalkTrial 為 false 時本機開關不生效（目前如此，見下方 aiTalkTrial）。
     // 本機開關擋的是介面，不是 API。對談只在記憶體，不存進紀錄、不進分享圖卡。
     aiTalk: false,
+    // 本機開關是否生效。2026-12-09 使用者決定先撤下阿析：false 時 ?trial=talk 不寫入、已寫入的本機開關也不生效，任何裝置都沒有對談入口；
+    // ?trial=off 仍會移除本機開關。要恢復試玩改回 true。
+    aiTalkTrial: false,
     aiTalkTrialKey: 'guanguan_talk_trial',
     aiTalkConsent: '開始對談後，每次按「送出」，會把這次的問題、這一卦的排盤或這支籤的資料、這段對談前面說過的話，以及你剛打的字，送到練息場的 AI 服務（經 Cloudflare 轉給 Anthropic 的 Claude）。勾選下面那一項，才會一併送出剛才的 AI 解讀文字。不會送出你的其他紀錄，也不會送出你的追記。對談不保存，離開這一頁就消失。和你對談的是阿析（Axi），練息場的 AI 對談者：比較理性、全面，會就事論事地陪你想。阿析是 AI，不是老師，也不是能預言的人。',
     // 合參總結頁（對象是一席）的告知文字：送出的底稿就是合參請求（見 GG.ai.talkBaseSession）。
