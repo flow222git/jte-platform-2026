@@ -39,7 +39,7 @@
   let view = 0;     // 每次換畫面加一，讓延遲重繪不會蓋掉使用者已切走的畫面
   // 解盤後對談（試玩版）：只在記憶體。同一個對象（單筆紀錄或一席）的頁面重繪保留；換到別的畫面就清空（見 render）。
   let talkMem = null;
-  // 網址 ?trial=talk／?trial=off 切換這台裝置的對談本機開關（只動 CONFIG.aiTalkTrialKey 這個鍵）。
+  // 網址 ?trial=talk／?trial=off 切換這台裝置的對談本機開關（只動 CONFIG.aiTalkTrialKey 這個鍵）；CONFIG.aiTalkTrial 為 false 時 ?trial=talk 不寫入。
   if (GG.ai && GG.ai.applyTrialParam) GG.ai.applyTrialParam(window.location.search);
   // 最近一次操作是滑鼠／觸控還是鍵盤：重繪後把焦點移到新按鈕時，只有鍵盤操作才顯示焦點框。
   let pointerUsed = false;
@@ -1850,7 +1850,7 @@
   // ───── 解盤後對談（試玩版，mode:'talk'）─────
   // 對象（subject）是單筆紀錄（判讀頁，recordTalk）或一席（合參總結頁，sessionTalk），兩者共用同一套畫面、文案與行為：
   // { key: 記憶體鍵, base(): 原本的 AI 請求或 null, latestText(): 可帶入的最新 AI 文字, consent, includeLabel, call(turns, reading) }。
-  // 只在開關開啟（CONFIG.aiTalk 或本機開關）且對象組得出原本的 AI 請求時，才有這一區；否則 DOM 裡沒有。
+  // 只在開關開啟（CONFIG.aiTalk，或 CONFIG.aiTalkTrial 為 true 時的本機開關）且對象組得出原本的 AI 請求時，才有這一區；否則 DOM 裡沒有。
   // 對談只放在記憶體（talkMem）：不寫 localStorage、不寫進紀錄或席、不進分享圖卡。按「開始」不送任何請求，按「送出」才送。
   // 對談者的回覆一律用 textContent 顯示（保留換行）。
   const talkOn = t => !!(GG.ai && GG.ai.talkEnabled && GG.TALK_TEXT && GG.ai.talkEnabled() && t.base());
