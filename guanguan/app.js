@@ -78,6 +78,8 @@
   // 其餘一律清空（還沒回來的請求結果因此丟掉）。
   function render(html, barHTML, talkId) {
     view++;
+    // 首頁主圖的換圖計時只活在首頁：任何換畫面都先取消（回首頁由 showHome 重新開始）。
+    stopArt();
     if (talkMem && (talkId == null || talkMem.id !== talkId)) talkMem = null;
     // is-home 標記首頁（showHome 會再加回）；品牌列各畫面都顯示。
     document.body.classList.remove('is-home');
@@ -113,6 +115,68 @@
   // DOM 組的狀態訊息與 AI 按鈕：在元素開頭插入小圖（文字仍以 textContent 設定）。
   const withIcon = (node, key, cls) => { node.insertAdjacentHTML('afterbegin', iconHTML(key, cls)); return node; };
   const aiLabelHTML = t => iconHTML('aiCompanion', 'ic-btn') + esc(t);
+
+  // 首頁主圖（觀觀 × 參參，設計文件 2026-12-09-guanguan-sansan-art-design.md §4）：先顯示山徑，GG.ART.delayMs 後
+  // 換成隨機一幅參參的圖（清單與文案在 data/art.js），之後停住。圖先載好才換；載入失敗就留在山徑，不顯示錯誤。
+  // 這次要換的那一幅在進首頁時就選好，說明區先畫好但看不見（visibility），換圖時下方按鈕不會跳動。
+  // 圖用 <img> 載入（SVG 內的 script 不執行）；自動換圖不用 aria-live 播報。
+  let artTimer = 0;    // 換圖計時
+  let artRun = null;   // 這一次首頁的換圖狀態；離開首頁（render）就作廢
+  let artLast = '';    // 同一次開頁上一次換上的那一幅，回首頁不重複
+  function stopArt() {
+    clearTimeout(artTimer);
+    artTimer = 0;
+    if (artRun) artRun.dead = true;
+    artRun = null;
+  }
+  function pickArt() {
+    const all = GG.ART && Array.isArray(GG.ART.items) ? GG.ART.items : [];
+    const rest = all.filter(x => x && x.id !== artLast);
+    const from = rest.length ? rest : all;
+    return from.length ? from[Math.floor(Math.random() * from.length)] : null;
+  }
+  // 主圖的引文要查核過（verified）才顯示文字與出處；策展主題、作品的轉述與靜景照參參的說明顯示；none 只有標題。
+  const artShowsText = it => !!it.text && (it.textKind === 'quote' ? it.verified === true : ['theme', 'paraphrase', 'still'].indexOf(it.textKind) >= 0);
+  function artHTML(it) {
+    const mtn = iconHTML('mountainPath', 'ic-mountain');
+    if (!it) return mtn;
+    const T = GG.ART.text || {};
+    const words = artShowsText(it)
+      ? `<p class="art-text">${esc(it.text)}</p>${it.credit ? `<p class="art-credit">${esc(it.credit)}</p>` : ''}` : '';
+    return `<figure class="art" id="art"><div class="art-frame">${mtn}<img class="art-img" id="art-img" alt="" width="${+it.w}" height="${+it.h}" decoding="async" hidden></div>
+      <figcaption class="art-cap"><p class="art-title">${esc(it.title)}</p>${words}
+        <p class="art-from">${esc(T.credit)}　<a href="${esc(GG.ART.siteUrl)}" target="_blank" rel="noopener">${esc(T.creditLink)}</a></p></figcaption></figure>`;
+  }
+  function startArt(it) {
+    if (!it) return;
+    const run = artRun = { dead: false, ready: false, due: false };
+    const url = 'assets/sansan/' + it.file + '?v=' + IC.v;
+    const swap = () => {
+      if (run.dead || !run.ready || !run.due) return;
+      const fig = by('art'), img = by('art-img');
+      run.dead = true;
+      if (!fig || !img) return;
+      img.src = url;
+      img.alt = it.alt || '';
+      img.hidden = false;
+      fig.classList.add('is-art');
+      artLast = it.id;
+      // 減少動態：直接換，不加淡入淡出。一般：山徑淡出、參參的圖與說明淡入（Web Animations，不寫 inline style）。
+      const ms = Math.max(0, +GG.ART.fadeMs || 0);
+      if (reduceMotion() || !ms || !img.animate) return;
+      fig.classList.add('art-fade');
+      const opt = { duration: ms, easing: 'ease' };
+      const mtn = fig.querySelector('.ic-mountain'), cap = fig.querySelector('.art-cap');
+      if (mtn) mtn.animate([{ opacity: 1 }, { opacity: 0 }], opt);
+      if (cap) cap.animate([{ opacity: 0 }, { opacity: 1 }], opt);
+      img.animate([{ opacity: 0 }, { opacity: 1 }], opt).onfinish = () => fig.classList.remove('art-fade');
+    };
+    const pre = new Image();
+    pre.onload = () => { run.ready = true; swap(); };
+    pre.onerror = () => { run.dead = true; };
+    pre.src = url;
+    artTimer = setTimeout(() => { run.due = true; swap(); }, Math.max(0, +GG.ART.delayMs || 0));
+  }
   function showHome() {
     const E = GG.ENTRY_TEXT || { title: '開始問事', sub: '', desc: '' };
     // 開場文案在資料檔 ENTRY_TEXT（motto、intro：每段一個陣列、一行一個字串）。
@@ -121,8 +185,9 @@
     // 標語依全形逗號切段（逗號留在前一段結尾），每段 inline-block：窄螢幕在逗號後換行、寬螢幕仍一行。
     const mottoHTML = (E.motto || '').split('，').map((s, i, a) => i < a.length - 1 ? s + '，' : s)
       .filter(s => s).map(s => `<span class="motto-seg">${esc(s)}</span>`).join('');
+    const art = pickArt();
     render(`<p class="intro-motto">${mottoHTML}</p>
-      <div class="intro">${iconHTML('mountainPath', 'ic-mountain')}<div class="intro-text">
+      <div class="intro">${artHTML(art)}<div class="intro-text">
         ${intro}
       </div></div>
       ${resumeHTML()}
@@ -132,6 +197,7 @@
         <p class="entry-desc">${esc(E.jieqian.desc)}</p><span class="entry-go">進入 →</span></button>` : ''}
       <button type="button" class="hist-entry-link" id="hist">${iconHTML('journal', 'ic-btn')}我的問事紀錄 →</button>`);
     document.body.classList.add('is-home');
+    startArt(art);
     by('enter').onclick = () => showAsk();
     if (by('enter-jieqian')) by('enter-jieqian').onclick = showJieqian;
     by('hist').onclick = showHistory;

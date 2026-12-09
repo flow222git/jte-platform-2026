@@ -1,0 +1,68 @@
+{
+  "verified": [
+    {
+      "id": "hero-01-clouds",
+      "text": "行到水窮處，坐看雲起時。",
+      "credit": "王維〈終南別業〉",
+      "url": "https://ctext.org/quantangshi/126/zh",
+      "read": "行到水窮處，坐看雲起時。偶然值林叟，談笑無還期。",
+      "checkedAt": "2026-12-09"
+    },
+    {
+      "id": "hero-03-moon",
+      "text": "一切有為法，如夢幻泡影，如露亦如電，應作如是觀。",
+      "credit": "《金剛經》　鳩摩羅什譯",
+      "url": "https://cbdata.dila.edu.tw/stable/juans?work=T0235&juan=1",
+      "read": "一切有為法，如夢、幻、泡、影，如露亦如電，應作如是觀。",
+      "checkedAt": "2026-12-09"
+    },
+    {
+      "id": "hero-04-cypress",
+      "text": "庭前柏樹子。",
+      "credit": "趙州從諗　見《無門關》第三十七則",
+      "url": "https://cbdata.dila.edu.tw/stable/juans?work=T2005&juan=1",
+      "read": "趙州因僧問：「如何是祖師西來意？」州云：「庭前柏樹子。」",
+      "checkedAt": "2026-12-09"
+    },
+    {
+      "id": "hero-05-enso",
+      "text": "圓同太虛，無欠無餘。",
+      "credit": "傳 僧璨《信心銘》",
+      "url": "https://cbdata.dila.edu.tw/stable/juans?work=T2010&juan=1",
+      "read": "圓同太虛，無欠無餘；良由取捨，所以不如。",
+      "checkedAt": "2026-12-09"
+    },
+    {
+      "id": "hero-09-boat",
+      "text": "孤舟蓑笠翁，獨釣寒江雪。",
+      "credit": "柳宗元〈江雪〉",
+      "url": "https://ctext.org/quantangshi/352/zh",
+      "read": "千山鳥飛絕，萬徑人蹤滅。孤舟蓑笠翁，獨釣寒江雪。",
+      "checkedAt": "2026-12-09"
+    },
+    {
+      "id": "hero-10-tile",
+      "text": "坐禪豈得成佛耶？",
+      "credit": "南嶽懷讓　《景德傳燈錄》卷五（大正藏 T51, p. 240c）",
+      "url": "https://cbdata.dila.edu.tw/stable/juans?work=T2076&juan=5",
+      "read": "磨塼豈得成鏡耶。坐禪豈得成佛耶。",
+      "checkedAt": "2026-12-09"
+    },
+    {
+      "id": "hero-11-flower",
+      "text": "世尊拈花示眾，惟迦葉尊者破顏微笑。",
+      "credit": "節自《無門關》第六則",
+      "url": "https://cbdata.dila.edu.tw/stable/juans?work=T2005&juan=1",
+      "read": "世尊昔在靈山會上拈花示眾，是時眾皆默然，惟迦葉尊者破顏微笑。",
+      "checkedAt": "2026-12-09"
+    },
+    {
+      "id": "hero-12-stones",
+      "text": "平常心是道。",
+      "credit": "南泉普願　見《無門關》第十九則",
+      "url": "https://cbdata.dila.edu.tw/stable/juans?work=T2005&juan=1",
+      "read": "南泉因趙州問：「如何是道？」泉云：「平常心是道。」",
+      "checkedAt": "2026-12-09"
+    }
+  ]
+}
