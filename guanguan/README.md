@@ -99,6 +99,8 @@ PYTHONUTF8=1 "$PY" guanguan/tools/build_hexagrams.py
 
 > 2026-12-09 定案：首頁不接參參，只顯示原來的山徑圖。換圖由旗標 `GG.CONFIG.homeArt` 控制，預設關（`data/config.js`），程式保留，改 `true` 即恢復下面的行為。合參贈圖（`aiSynthesisArt`）照舊，不受影響。
 
+> 合參贈圖（按「請 AI 合參」後 AI 另挑一幅圖）：2026-12-09 定案關閉。旗標 `GG.CONFIG.aiSynthesisArt` 預設關，合參請求不帶 `art`、不顯示贈圖；前端程式與 Worker 的支援都保留，改 `true` 即恢復。
+
 設計文件：`docs/superpowers/specs/2026-12-09-guanguan-sansan-art-design.md`。
 
 - 首頁先顯示觀觀自己的山徑圖，5 秒後（`GG.ART.delayMs`）換成隨機一幅參參的圖，之後停住；離開首頁就取消。圖下有標題、文字與出處，最後一行連到參參公開網站。

@@ -31,7 +31,8 @@
     // 合參贈圖（設計文件 2026-12-09-guanguan-sansan-art-design.md §6）：需 Worker 已部署合參贈圖（接受 art:1）。
     // true 時合參請求帶 art:1，AI 從 GG.ART.items 挑一幅、附一句理由，顯示在合參文字之後；
     // false 時合參請求不帶 art、也不顯示贈圖（已存的贈圖也不顯示）。
-    aiSynthesisArt: true,
+    // 2026-12-09 定案關閉，程式保留；改回 true 即恢復（Worker 已支援）。
+    aiSynthesisArt: false,
     // 首頁換圖（設計文件 2026-12-09-guanguan-sansan-art-design.md §4；2026-12-09 定案首頁不接參參，預設關）。
     // false 時首頁只顯示山徑圖：不換圖、不顯示參參的圖文與連結、不載入 assets/sansan/ 的檔。
     // true 時恢復「GG.ART.delayMs（5 秒）後換成一幅參參的圖」。與合參贈圖（aiSynthesisArt）互不影響。
@@ -92,7 +93,7 @@
   // mark 是品牌列的暫用標誌（觀卦），正式標誌未定案；favicon 仍用舊圖（index.html）。
   // v 與 index.html 的 ?v= 發版號一致（page.tests.js 核對）。
   GG.ICONS = {
-    v: '3e9',
+    v: '3e10',
     mark: { file: 'mark.svg', w: 300, h: 300 },
     mountainPath: { file: 'mountain-path.svg', w: 600, h: 400 },
     qianCoins: { file: 'qian-coins.svg', w: 360, h: 360 },
