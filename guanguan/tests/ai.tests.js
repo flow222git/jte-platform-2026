@@ -1000,23 +1000,23 @@ T.suite('ai', async () => {
     });
   });
   await T.check('synthesize 200：回傳文字與模型，送出的是契約 JSON；HTTP 錯誤照舊對應', async () => {
-    await withFlag('aiSynthesis', true, async () => {
+    await withFlag('aiSynthesis', true, () => withFlag('aiSynthesisArt', true, async () => {
       const a = liuyaoRec([9, 7, 7, 7, 7, 7]), b = mkMeihua({ method: 'numbers', numbers: [2, 3] });
       const s = mkSession([{ id: 'liuyao', castOption: 'coins' }, { id: 'meihua', castOption: 'numbers' }]);
       let sent = null;
       const res = await GG.ai.synthesize(s, [a, b], (url, init) => { sent = { url, init }; return resp(200, { reading: '【定錨】\n內容', model: 'claude-x' }); });
       T.deepEq(res, { ok: true, text: '【定錨】\n內容', model: 'claude-x' });
-      // 合參贈圖旗標預設開：請求多帶 art:1，依 Worker 的 ggValidateSynthesisRequest 驗證（其餘欄位仍照 ggValidateSynthesis）。
+      // 合參贈圖旗標開（預設關，這裡明確打開）：請求多帶 art:1，依 Worker 的 ggValidateSynthesisRequest 驗證（其餘欄位仍照 ggValidateSynthesis）。
       const sentBody = JSON.parse(sent.init.body);
       T.eq(sentBody.art, 1, '旗標開：請求帶 art:1');
       T.eq(sent.url, GG.CONFIG.aiEndpoint); T.eq(ggValidateSynthesisRequest(sentBody), null);
       T.eq((await GG.ai.synthesize(s, [a, b], () => resp(400, {}))).error, '資料格式不符');
       T.eq((await GG.ai.synthesize(s, [a, b], () => resp(200, {}))).error, '服務沒有回傳解讀內容');
       T.eq((await GG.ai.synthesize(s, [a, b], () => resp(403, {}))).error, '來源不被允許');
-    });
+    }));
   });
   await T.check('synthesize：najia 被 400 擋下時拿掉 najia 重送一次，結果帶 chartDropped', async () => {
-    await withFlag('aiSynthesis', true, async () => {
+    await withFlag('aiSynthesis', true, () => withFlag('aiSynthesisArt', true, async () => {
       const a = liuyaoRec([9, 7, 7, 7, 7, 7]), b = mkMeihua({ method: 'numbers', numbers: [2, 3] });
       const s = mkSession([{ id: 'liuyao', castOption: 'coins' }, { id: 'meihua', castOption: 'numbers' }]);
       await withNajiaFlag(true, async () => {
@@ -1038,13 +1038,13 @@ T.suite('ai', async () => {
       let n = 0;
       await withNajiaFlag(false, async () => { await GG.ai.synthesize(s, [a, b], () => { n += 1; return resp(400, {}); }); });
       T.eq(n, 1, '沒有 najia 就不重送');
-    });
+    }));
   });
   // ── 合參贈圖（設計文件 2026-12-09-guanguan-sansan-art-design.md §6.3、§6.4）──
   const artId = () => GG.ART.items[5].id;
   const WHY = '畫面裡的留白，和這次合參說的先停一停相應。';
-  await T.check('config：aiSynthesisArt 預設開（需 Worker 已部署合參贈圖）', () => {
-    T.eq(GG.CONFIG.aiSynthesisArt, true);
+  await T.check('config：aiSynthesisArt 預設關（2026-12-09 定案關閉，程式與 Worker 支援保留）', () => {
+    T.eq(GG.CONFIG.aiSynthesisArt, false);
   });
   await T.check('cleanArt：合格才回 { id, why }（why 去頭尾空白），其餘一律回 null', () => {
     const id = artId();
@@ -1910,14 +1910,14 @@ T.suite('ai', async () => {
         res = await GG.ai.synthesize(mkSession([{ id: 'liuyao', castOption: 'coins' }]), [a], f);
         T.eq(res.ok, true, '只有六爻照常'); T.eq(n, 1);
       });
-      await withFlag('aiNewMethods', true, async () => {
+      await withFlag('aiNewMethods', true, () => withFlag('aiSynthesisArt', true, async () => {
         let sent = null;
         res = await GG.ai.synthesize(s1, [a, jbRec()], (url, init) => { sent = init; return resp(200, { reading: '合參', model: 'm' }); });
         T.deepEq(res, { ok: true, text: '合參', model: 'm' });
         const sentBody = JSON.parse(sent.body);
-        T.eq(sentBody.art, 1, '合參贈圖旗標預設開：請求帶 art:1');
+        T.eq(sentBody.art, 1, '合參贈圖旗標開：請求帶 art:1');
         T.eq(ggValidateSynthesisRequest(sentBody), null);
-      });
+      }));
     });
   });
 
