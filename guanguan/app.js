@@ -137,15 +137,36 @@
   }
   // 主圖的引文要查核過（verified）才顯示文字與出處；策展主題、作品的轉述與靜景照參參的說明顯示；none 只有標題。
   const artShowsText = it => !!it.text && (it.textKind === 'quote' ? it.verified === true : ['theme', 'paraphrase', 'still'].indexOf(it.textKind) >= 0);
+  // 圖自己的文字與出處（依 artShowsText），與說明區最後一行「圖與文字來自參參　到參參看看 →」：首頁主圖與合參贈圖共用。
+  const artWordsHTML = it => artShowsText(it)
+    ? `<p class="art-text">${esc(it.text)}</p>${it.credit ? `<p class="art-credit">${esc(it.credit)}</p>` : ''}` : '';
+  const artFromHTML = () => {
+    const T = GG.ART.text || {};
+    return `<p class="art-from">${esc(T.credit)}　<a href="${esc(GG.ART.siteUrl)}" target="_blank" rel="noopener">${esc(T.creditLink)}</a></p>`;
+  };
   function artHTML(it) {
     const mtn = iconHTML('mountainPath', 'ic-mountain');
     if (!it) return mtn;
-    const T = GG.ART.text || {};
-    const words = artShowsText(it)
-      ? `<p class="art-text">${esc(it.text)}</p>${it.credit ? `<p class="art-credit">${esc(it.credit)}</p>` : ''}` : '';
     return `<figure class="art" id="art"><div class="art-frame">${mtn}<img class="art-img" id="art-img" alt="" width="${+it.w}" height="${+it.h}" decoding="async" hidden></div>
-      <figcaption class="art-cap"><p class="art-title">${esc(it.title)}</p>${words}
-        <p class="art-from">${esc(T.credit)}　<a href="${esc(GG.ART.siteUrl)}" target="_blank" rel="noopener">${esc(T.creditLink)}</a></p></figcaption></figure>`;
+      <figcaption class="art-cap"><p class="art-title">${esc(it.title)}</p>${artWordsHTML(it)}
+        ${artFromHTML()}</figcaption></figure>`;
+  }
+  // 合參贈圖（設計文件 §6.4）：這則合參存的 art 在旗標開、而且 id 現在仍在 GG.ART.items 時才顯示，接在合參文字之後。
+  // 依序：小標、圖（alt 取清單、網址帶發版號）、標題、AI 的理由、標籤、圖自己的文字與出處（同首頁規則）、參參連結。
+  // 理由是 AI 寫的字，一律 esc 當純文字。圖載入失敗就整區收起，不留破圖。
+  function artGiftNode(art) {
+    if (!GG.CONFIG || GG.CONFIG.aiSynthesisArt !== true || !art || typeof art.id !== 'string' || typeof art.why !== 'string') return null;
+    const it = GG.ART && Array.isArray(GG.ART.items) ? GG.ART.items.find(x => x && x.id === art.id) : null;
+    if (!it) return null;
+    const T = GG.ART.text || {};
+    const box = el('section', 'art-gift');
+    box.innerHTML = `<p class="art-gift-h">${esc(T.giftTitle)}</p>
+      <figure class="art is-art"><div class="art-frame"><img class="art-img" src="assets/sansan/${esc(it.file)}?v=${esc(IC.v)}" alt="${esc(it.alt || '')}" width="${+it.w}" height="${+it.h}" decoding="async"></div>
+      <figcaption class="art-cap"><p class="art-title">${esc(it.title)}</p><p class="art-why">${esc(art.why)}</p>
+        <p class="art-gift-label">${esc(T.giftLabel)}</p>${artWordsHTML(it)}
+        ${artFromHTML()}</figcaption></figure>`;
+    box.querySelector('img').onerror = () => box.remove();
+    return box;
   }
   function startArt(it) {
     if (!it) return;
@@ -2265,7 +2286,7 @@
   function synthesisSection(s, recs, box) {
     const T = H();
     const items = (Array.isArray(s.synthesis) ? s.synthesis : []).filter(x => x && typeof x.text === 'string' && x.text.trim())
-      .map(x => ({ at: x.at, model: x.model, text: x.text }));
+      .map(x => Object.assign({ at: x.at, model: x.model, text: x.text }, x.art ? { art: x.art } : {}));
     // 席中有 AI 服務還不支援的方法（aiNewMethods 關閉時的擲筊、籤）：不出現按鈕，改說明待開放。
     const aiIds = GG.ai.aiMethodIds ? GG.ai.aiMethodIds() : ['liuyao', 'meihua'];
     const pending = GG.CONFIG.aiSynthesis === true && s.plannedMethods.some(p => aiIds.indexOf(p.id) < 0);
@@ -2283,6 +2304,8 @@
         item.appendChild(el('p', 'when', (x.at ? fmt(x.at) : '') + (x.model ? '・' + x.model : '')));
         item.appendChild(el('p', 'ai-label', GG.CONFIG.aiLabel));
         aiPlainNodes(x.text, GG.ZONE_TEXT.synthesisAi).forEach(n => item.appendChild(n));
+        const gift = artGiftNode(x.art); // 合參贈圖：接在合參文字之後
+        if (gift) item.appendChild(gift);
         if (x.chartDropped) item.appendChild(el('p', 'fine', CHART_DROPPED));
         if (x.unsaved) item.appendChild(el('p', 'notice warn', '這則合參沒有存進紀錄（' + x.unsaved + '）。離開這一頁就會消失，需要的話請先自行複製。'));
         box.appendChild(item);
@@ -2313,6 +2336,7 @@
       const res = await GG.ai.synthesize(s, recs);
       if (res.ok) {
         const entry = { at: new Date().toISOString(), model: res.model, text: res.text };
+        if (res.art) entry.art = res.art; // 合參贈圖（已經 GG.ai.cleanArt 驗過）跟著這則合參存
         const saved = sessions.addSynthesis(s.id, entry);
         if (!saved.ok) entry.unsaved = saved.error === 'not found' ? '這一席沒有存在這台裝置' : saved.error;
         if (res.chartDropped) entry.chartDropped = true; // 只在這次畫面顯示，不存進紀錄

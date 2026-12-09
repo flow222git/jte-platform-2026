@@ -11,7 +11,8 @@ T.suite('art', async () => {
     T.eq(A.siteUrl, 'https://flow222git.github.io/sansan-site/', '參參公開網站');
     T.eq(A.delayMs, 5000, '山徑停留 5 秒');
     T.eq(A.fadeMs, 600, '淡出淡入 600ms');
-    T.deepEq(A.text, { credit: '圖與文字來自參參', creditLink: '到參參看看 →' }, '說明區最後一行的文案');
+    T.deepEq(A.text, { credit: '圖與文字來自參參', creditLink: '到參參看看 →',
+      giftTitle: '送你一幅圖', giftLabel: 'AI 依這次合參挑的圖，不是占斷的一部分。' }, '說明區最後一行與合參贈圖區的文案');
   });
   await T.check('GG.ART.items：70 幅（主圖 14、作品 56），id 與檔名不重複，欄位齊全', () => {
     const L = A.items;

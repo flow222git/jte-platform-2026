@@ -1,7 +1,7 @@
 // 首頁 index.html 的發版檢查：本機 script 與樣式表都要帶同一個 ?v= 版本號，避免瀏覽器快取到新舊混搭的檔案。
 // 注意：這個測試檔用的是真實同源 localStorage（會建立並清掉測試資料），請在乾淨的瀏覽器設定檔（無個人資料）下執行。
 T.suite('page', async () => {
-  const VERSION = '3e7';
+  const VERSION = '3e8';
   const localRefs = async () => {
     const html = await (await fetch('../index.html', { cache: 'no-store' })).text();
     const refs = [];
@@ -3249,6 +3249,188 @@ T.suite('page', async () => {
       await waitFor(f, '#talk-open');
       T.ok(!q(f, '.talk-msg') && q(f, '#talk').textContent.indexOf(TT.resumeNote) < 0, '看完整判讀後回到合參頁，對談已清空');
     } finally {
+      made.forEach(id => rs.remove(id)); sids.forEach(id => ss.remove(id));
+      f.remove();
+    }
+  });
+
+  // ───── 合參贈圖（設計文件 2026-12-09-guanguan-sansan-art-design.md §6.4）─────
+  // 直接改本機存的席（測試存下的 art 不合格、含 HTML 時的顯示端行為；這種資料 addSynthesis 本身存不進去）。
+  const editSeat = (W, sid, fn) => {
+    const key = 'guanguan_sessions_v1', l = JSON.parse(W.localStorage.getItem(key));
+    fn(l.find(x => x && x.id === sid));
+    W.localStorage.setItem(key, JSON.stringify(l));
+  };
+  const synFetch = (W, calls, body) => {
+    W.fetch = (url, init) => {
+      const b = JSON.parse(init.body);
+      calls.push(b);
+      return W.Promise.resolve({ status: 200, json: () => W.Promise.resolve(JSON.parse(JSON.stringify(body))) });
+    };
+  };
+  const askSyn = async (f, want) => {
+    (await waitFor(f, '#syn-go')).click();
+    await until(() => text(f).indexOf(want) >= 0);
+  };
+  await T.check('合參贈圖：合格 art 顯示在合參文字之後（圖、標題、理由、標籤、圖的文字、參參連結）並存進席；重開同一席仍是同一幅；手機不橫向捲動', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, A = GG.ART, rs = GG.store.create(), ss = GG.sessionStore.create(), made = [], sids = [];
+    try {
+      T.eq(GG.CONFIG.aiSynthesisArt, true, '設定檔 aiSynthesisArt 預設開');
+      T.eq(A.text.giftTitle, '送你一幅圖'); T.eq(A.text.giftLabel, 'AI 依這次合參挑的圖，不是占斷的一部分。');
+      const it = A.items.find(x => x.textKind === 'quote' && x.verified === true && x.credit);
+      const why = '畫面裡雲慢慢升起，和這次合參說的先停一停相應。';
+      const seat = talkSeat(GG, rs, ss, made, sids);
+      const calls = [];
+      synFetch(W, calls, { reading: '贈圖測試的合參正文', model: 'syn', art: { id: it.id, why: '  ' + why + ' ' } });
+      openSeat(f, seat.id);
+      await askSyn(f, '贈圖測試的合參正文');
+      T.eq(calls.length, 1); T.eq(calls[0].mode, 'synthesis'); T.eq(calls[0].art, 1, '請求帶 art:1');
+      const checkGift = where => {
+        const g = q(f, '#syn .art-gift');
+        T.ok(g, where + '：要有贈圖區');
+        if (!g) return;
+        const item = g.closest('.ai-item');
+        T.ok(item && item.textContent.indexOf('贈圖測試的合參正文') >= 0, where + '：贈圖在這則合參裡');
+        const body = [...item.querySelectorAll('p')].find(p => p.textContent.indexOf('贈圖測試的合參正文') >= 0);
+        T.ok(body && (body.compareDocumentPosition(g) & 4), where + '：贈圖在合參文字之後');
+        const img = g.querySelector('img');
+        T.ok(img, where + '：要有圖');
+        T.eq(img.getAttribute('src'), 'assets/sansan/' + it.file + '?v=' + GG.ICONS.v, where + '：圖的網址帶發版號');
+        T.eq(img.getAttribute('alt'), it.alt, where + '：alt 取清單');
+        const t = g.textContent;
+        T.ok(t.indexOf(A.text.giftTitle) >= 0, where + '：小標');
+        T.eq(g.querySelector('.art-title').textContent, it.title, where + '：標題');
+        T.eq(g.querySelector('.art-why').textContent, why, where + '：AI 的理由（去頭尾空白）');
+        T.eq(g.querySelector('.art-gift-label').textContent, A.text.giftLabel, where + '：標籤');
+        T.eq(g.querySelector('.art-text').textContent, it.text, where + '：查核過的引文照首頁規則顯示');
+        T.eq(g.querySelector('.art-credit').textContent, it.credit, where + '：出處');
+        const order = ['.art-title', '.art-why', '.art-gift-label', '.art-text', '.art-from'].map(s => g.querySelector(s));
+        order.slice(1).forEach((x, i) => T.ok(order[i].compareDocumentPosition(x) & 4, where + '：順序第 ' + (i + 2) + ' 項'));
+        const a = g.querySelector('.art-from a');
+        T.ok(g.querySelector('.art-from').textContent.indexOf(A.text.credit) >= 0, where + '：圖與文字來自參參');
+        T.ok(a && a.getAttribute('href') === A.siteUrl && a.target === '_blank' && a.rel === 'noopener', where + '：到參參看看連結');
+        T.eq(a && a.textContent, A.text.creditLink);
+      };
+      checkGift('剛取得');
+      const saved = ss.get(seat.id).synthesis;
+      T.eq(saved.length, 1);
+      T.deepEq(saved[0].art, { id: it.id, why }, '存進席的是整理後的 art');
+      await until(() => { const i = q(f, '#syn .art-gift img'); return i && i.complete && i.naturalWidth > 0; });
+      noHScroll(f, '合參贈圖');
+      // 離開再回到同一席：同一幅
+      q(f, '[data-open]').click();
+      await waitFor(f, '#zone-plain');
+      openSeat(f, seat.id);
+      await waitFor(f, '#syn .art-gift');
+      checkGift('重開同一席');
+      T.eq(W.document.querySelectorAll('#syn .art-gift').length, 1, '只有一幅');
+      await until(() => { const i = q(f, '#syn .art-gift img'); return i && i.complete && i.naturalWidth > 0; });
+      noHScroll(f, '重開的合參贈圖');
+      // 沒有引文的作品：只顯示標題（不出現 art-text）時也照首頁規則
+      const none = A.items.find(x => x.textKind === 'quote' && x.verified !== true);
+      if (none) {
+        editSeat(W, seat.id, s => { s.synthesis[0].art.id = none.id; });
+        openSeat(f, seat.id);
+        await waitFor(f, '#syn .art-gift');
+        T.eq(q(f, '#syn .art-gift .art-title').textContent, none.title);
+        T.ok(!q(f, '#syn .art-gift .art-text') && !q(f, '#syn .art-gift .art-credit'), '未查核的引文不顯示文字與出處（同首頁）');
+      }
+    } finally {
+      made.forEach(id => rs.remove(id)); sids.forEach(id => ss.remove(id));
+      f.remove();
+    }
+  });
+  await T.check('合參贈圖：回應沒有 art 或 art 不合格 → 不顯示也不存；旗標關 → 請求不帶 art、不顯示；addSynthesis 丟掉不合格的 art 但合參照存', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, A = GG.ART, rs = GG.store.create(), ss = GG.sessionStore.create(), made = [], sids = [];
+    try {
+      const it = A.items[10];
+      const why = '畫面裡的留白，和這次合參說的先停一停相應。';
+      // 回應沒有 art
+      const s1 = talkSeat(GG, rs, ss, made, sids);
+      let calls = [];
+      synFetch(W, calls, { reading: '沒有贈圖的合參正文', model: 'syn' });
+      openSeat(f, s1.id);
+      await askSyn(f, '沒有贈圖的合參正文');
+      T.eq(calls[0].art, 1, '旗標開仍帶 art:1');
+      T.ok(!q(f, '.art-gift'), '回應沒有 art：不顯示');
+      T.ok(!('art' in ss.get(s1.id).synthesis[0]), '回應沒有 art：不存');
+      // 回應的 art 不合格
+      const s2 = talkSeat(GG, rs, ss, made, sids);
+      calls = [];
+      synFetch(W, calls, { reading: '贈圖不合格的合參正文', model: 'syn', art: { id: 'no-such-art', why } });
+      openSeat(f, s2.id);
+      await askSyn(f, '贈圖不合格的合參正文');
+      T.ok(!q(f, '.art-gift'), 'art 不合格：不顯示');
+      T.ok(!('art' in ss.get(s2.id).synthesis[0]), 'art 不合格：不存');
+      // 旗標關：請求不帶 art，回應帶了合格 art 也不顯示、不存；已存 art 的席也不顯示
+      const s3 = talkSeat(GG, rs, ss, made, sids);
+      T.ok(ss.addSynthesis(s3.id, { text: '先存的合參', model: 'm', art: { id: it.id, why } }).ok);
+      T.deepEq(ss.get(s3.id).synthesis[0].art, { id: it.id, why }, 'addSynthesis 存下合格的 art');
+      GG.CONFIG.aiSynthesisArt = false; // 只改 iframe 內的記憶體
+      calls = [];
+      synFetch(W, calls, { reading: '旗標關的合參正文', model: 'syn', art: { id: it.id, why } });
+      openSeat(f, s3.id);
+      await waitFor(f, '#syn-go');
+      T.ok(!q(f, '.art-gift'), '旗標關：已存的 art 不顯示');
+      await askSyn(f, '旗標關的合參正文');
+      T.ok(!('art' in calls[0]), '旗標關：請求不帶 art');
+      T.ok(!q(f, '.art-gift'), '旗標關：不顯示');
+      T.ok(!('art' in ss.get(s3.id).synthesis[1]), '旗標關：不存');
+      GG.CONFIG.aiSynthesisArt = true;
+      openSeat(f, s3.id);
+      await waitFor(f, '#syn .art-gift');
+      T.eq(W.document.querySelectorAll('#syn .art-gift').length, 1, '旗標開回來：先存的那則顯示');
+      // addSynthesis：不合格的 art 丟掉，合參照存
+      const s4 = talkSeat(GG, rs, ss, made, sids);
+      const bads = [{ id: 'no-such-art', why }, { id: it.id, why: '太短' }, { id: it.id, why: '<b>' + why + '</b>' }, 'x', null, [it.id, why]];
+      bads.forEach((art, i) => {
+        T.ok(ss.addSynthesis(s4.id, { text: '第 ' + i + ' 則', model: 'm', art }).ok, '第 ' + i + ' 則照存');
+        const last = ss.get(s4.id).synthesis.slice(-1)[0];
+        T.eq(last.text, '第 ' + i + ' 則'); T.ok(!('art' in last), '第 ' + i + ' 種不合格的 art 不存：' + JSON.stringify(art));
+      });
+      T.ok(ss.addSynthesis(s4.id, { text: '沒有 art', model: 'm' }).ok);
+      T.ok(!('art' in ss.get(s4.id).synthesis.slice(-1)[0]), '沒有 art 就不寫這個鍵');
+    } finally {
+      made.forEach(id => rs.remove(id)); sids.forEach(id => ss.remove(id));
+      f.remove();
+    }
+  });
+  await T.check('合參贈圖：存下的 id 不在清單不顯示；理由含 HTML 字樣照字面顯示不變成元素；圖載入失敗整區收起', async () => {
+    const f = await openApp();
+    const W = f.contentWindow, GG = W.GG, A = GG.ART, rs = GG.store.create(), ss = GG.sessionStore.create(), made = [], sids = [];
+    const itIdx = 12, file0 = A.items[itIdx].file;
+    try {
+      const it = A.items[itIdx];
+      const why = '畫面裡的留白，和這次合參說的先停一停相應。';
+      const seat = talkSeat(GG, rs, ss, made, sids);
+      T.ok(ss.addSynthesis(seat.id, { text: '存好的合參正文', model: 'm', art: { id: it.id, why } }).ok);
+      openSeat(f, seat.id);
+      await waitFor(f, '#syn .art-gift');
+      // id 不在清單
+      editSeat(W, seat.id, s => { s.synthesis[0].art.id = 'gone-from-list'; });
+      openSeat(f, seat.id);
+      await waitFor(f, '#syn .ai-item');
+      T.ok(text(f).indexOf('存好的合參正文') >= 0, '合參文字照常');
+      T.ok(!q(f, '.art-gift'), 'id 不在清單：不顯示');
+      // 理由含 HTML 字樣：照字面
+      const evil = '<b id="gg-evil-b">粗</b><img id="gg-evil-img" src="x" onerror="window.ggEvil=1">';
+      editSeat(W, seat.id, s => { s.synthesis[0].art = { id: it.id, why: evil }; });
+      openSeat(f, seat.id);
+      await waitFor(f, '#syn .art-gift');
+      T.ok(!q(f, '#gg-evil-b') && !q(f, '#gg-evil-img'), '理由裡的 HTML 不可變成元素');
+      T.eq(q(f, '#syn .art-gift .art-why').textContent, evil, '照字面顯示');
+      T.eq(q(f, '#syn .art-gift .art-why').children.length, 0);
+      // 圖載入失敗：整區收起，不留破圖（只改 iframe 內記憶體的檔名）
+      editSeat(W, seat.id, s => { s.synthesis[0].art = { id: it.id, why }; });
+      it.file = 'no-such-file-for-test.svg';
+      openSeat(f, seat.id);
+      await waitFor(f, '#syn .ai-item');
+      await until(() => !q(f, '.art-gift'));
+      T.ok(!q(f, '.art-gift') && text(f).indexOf('存好的合參正文') >= 0, '圖載入失敗：整區收起，合參文字照常');
+    } finally {
+      A.items[itIdx].file = file0;
       made.forEach(id => rs.remove(id)); sids.forEach(id => ss.remove(id));
       f.remove();
     }
