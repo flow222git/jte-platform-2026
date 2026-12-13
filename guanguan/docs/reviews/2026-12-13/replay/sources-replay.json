@@ -1,0 +1,98 @@
+{
+  "evidence/v3config.js": {
+    "repo": "jte-platform-2026",
+    "revision": "232e67d918528bc9c0dca58a78be119597e87a31",
+    "file": "guanguan/data/config.js",
+    "sha256": "bb41bc04270873b3f420be3eac8fec7c3ed8ce4e0d90a9aa45e2086b86a69c78"
+  },
+  "evidence/guanguan__data__sources.js": {
+    "repo": "jte-platform-2026",
+    "revision": "08ffdde14c8dea437259be294074ac707c7a1584",
+    "file": "guanguan/data/sources.js",
+    "sha256": "c13e0f363d2fd2b6c1e2b42193e849f98a5e8dc4a5e508069424b9109892a2e2"
+  },
+  "evidence/guanguan__data__hexagrams.js": {
+    "repo": "jte-platform-2026",
+    "revision": "08ffdde14c8dea437259be294074ac707c7a1584",
+    "file": "guanguan/data/hexagrams.js",
+    "sha256": "c71d83bb150a2257346745a0be7debf85832b0d8da86d27cba1badf86f24cf84"
+  },
+  "evidence/guanguan__data__jieqi.js": {
+    "repo": "jte-platform-2026",
+    "revision": "08ffdde14c8dea437259be294074ac707c7a1584",
+    "file": "guanguan/data/jieqi.js",
+    "sha256": "b1e18c46287f8eabcbf1f9e55eadf6af0f88208f7b39f9d8453366a71857b503"
+  },
+  "evidence/guanguan__data__lunar.js": {
+    "repo": "jte-platform-2026",
+    "revision": "08ffdde14c8dea437259be294074ac707c7a1584",
+    "file": "guanguan/data/lunar.js",
+    "sha256": "5a30448726f7be05cd663cb2534f21e6daab10f30d42a823bb39297d595a67c5"
+  },
+  "evidence/guanguan__data__najia-tables.js": {
+    "repo": "jte-platform-2026",
+    "revision": "08ffdde14c8dea437259be294074ac707c7a1584",
+    "file": "guanguan/data/najia-tables.js",
+    "sha256": "c4795a6334597b9b218806fdf5d94934933223a2bedfadb42437c29b2cded25a"
+  },
+  "evidence/guanguan__core__calendar.js": {
+    "repo": "jte-platform-2026",
+    "revision": "08ffdde14c8dea437259be294074ac707c7a1584",
+    "file": "guanguan/core/calendar.js",
+    "sha256": "d90073865f6b3613399fb06d6a3349b64dd537cf1d5ba7ffe31abcc0c14bdd53"
+  },
+  "evidence/guanguan__core__hexagram.js": {
+    "repo": "jte-platform-2026",
+    "revision": "08ffdde14c8dea437259be294074ac707c7a1584",
+    "file": "guanguan/core/hexagram.js",
+    "sha256": "ae1f0b671d2209ba0551e83de5dd8805071d93d52cba4b108a1661336101d483"
+  },
+  "evidence/guanguan__core__najia.js": {
+    "repo": "jte-platform-2026",
+    "revision": "08ffdde14c8dea437259be294074ac707c7a1584",
+    "file": "guanguan/core/najia.js",
+    "sha256": "876bfcda8eaaebcebde751c26951c547ed97ce1fe249cd295e402c09cb22e115"
+  },
+  "evidence/guanguan__core__yongshen.js": {
+    "repo": "jte-platform-2026",
+    "revision": "08ffdde14c8dea437259be294074ac707c7a1584",
+    "file": "guanguan/core/yongshen.js",
+    "sha256": "cd47a659b76d019e79584a23390368d7a2203d5eb74419a4830633385d580801"
+  },
+  "evidence/rules.js": {
+    "repo": "jte-platform-2026",
+    "revision": "232e67d918528bc9c0dca58a78be119597e87a31",
+    "file": "guanguan/core/rules-zhuxi-v1.js",
+    "sha256": "b9c5afecbb95ed59f4f4d5e3ed755883f9fda0ba8da19e68e36bcdd09f96348d"
+  },
+  "evidence/risk.js": {
+    "repo": "jte-platform-2026",
+    "revision": "232e67d918528bc9c0dca58a78be119597e87a31",
+    "file": "guanguan/core/risk.js",
+    "sha256": "9a2bb97d2520713d5c7065ddeb9451a9db9108d3870c3712a4aadcc5484b5d9d"
+  },
+  "evidence/v3ys.js": {
+    "repo": "jte-platform-2026",
+    "revision": "232e67d918528bc9c0dca58a78be119597e87a31",
+    "file": "guanguan/data/yongshen.js",
+    "sha256": "b8e243bd4f7098bd329c01c5d06f7974e389e9ebdcbc78c4ec91caa940e2043e"
+  },
+  "evidence/v3ai.js": {
+    "repo": "jte-platform-2026",
+    "revision": "232e67d918528bc9c0dca58a78be119597e87a31",
+    "file": "guanguan/core/ai.js",
+    "sha256": "adbf9f99a2d9723947f06c179ed6a6b5a3927475f87255e9f8b4dc101e417b22"
+  },
+  "evidence/v3worker.js": {
+    "repo": "jte-platform-2026",
+    "revision": "232e67d918528bc9c0dca58a78be119597e87a31",
+    "file": "ven-i/worker.js",
+    "sha256": "0fa1798dd8cdf510956696ddff465757cb4f2fa0adc7d0cd39d2740cd7a31d5e"
+  },
+  "evidence/ven-i__worker.js": {
+    "repo": "jte-platform-2026",
+    "revision": "08ffdde14c8dea437259be294074ac707c7a1584",
+    "file": "ven-i/worker.js",
+    "sha256": "c29077fce5173408a83d8e652248ddb5dd7f97e0e03df5f639eb4a79890fbf49"
+  }
+}

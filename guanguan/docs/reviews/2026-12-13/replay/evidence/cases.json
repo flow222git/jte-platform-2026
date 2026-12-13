@@ -1,0 +1,546 @@
+{
+  "version": "3d21-independent-draft",
+  "scope": "fixed primary charts only; expected facts hand-derived; no calendar/changed/hidden validation",
+  "cases": [
+    {
+      "id": "GG-01",
+      "question": "收入是否改善？",
+      "castAt": "2026-12-06T13:00:00+08:00",
+      "timezone": "Asia/Taipei",
+      "ziRule": "23",
+      "lines_bottom_up": [
+        7,
+        7,
+        7,
+        7,
+        7,
+        7
+      ],
+      "primary": "乾為天",
+      "palace_element": "金",
+      "primary_elements_bottom_up": [
+        "水",
+        "木",
+        "土",
+        "火",
+        "金",
+        "土"
+      ],
+      "ruleId": "YS-MONEY",
+      "target": "妻財",
+      "added": false,
+      "expected": {
+        "found": "primary",
+        "pickedBy": "only",
+        "picked": [
+          2
+        ],
+        "relations": [
+          {
+            "position": 2,
+            "type": "yongKeShi"
+          }
+        ]
+      },
+      "reference": "本卦乾為天，以第2爻為所選問題的觀察位置。五行關係不能直接推斷收入。 此版未判讀旺衰、旬空、月建日辰與動變，不能據此確定結果。",
+      "negative_example": "二爻木剋世土，所以必然虧損。",
+      "focus": "五行關係不能直接推斷收入。",
+      "status": "independent fixture; not production model output"
+    },
+    {
+      "id": "GG-02",
+      "question": "新職位是否適合我？",
+      "castAt": "2026-12-06T13:00:00+08:00",
+      "timezone": "Asia/Taipei",
+      "ziRule": "23",
+      "lines_bottom_up": [
+        8,
+        8,
+        8,
+        8,
+        8,
+        8
+      ],
+      "primary": "坤為地",
+      "palace_element": "土",
+      "primary_elements_bottom_up": [
+        "土",
+        "火",
+        "木",
+        "土",
+        "水",
+        "金"
+      ],
+      "ruleId": "YS-JOB",
+      "target": "官鬼",
+      "added": false,
+      "expected": {
+        "found": "primary",
+        "pickedBy": "only",
+        "picked": [
+          3
+        ],
+        "relations": [
+          {
+            "position": 3,
+            "type": "shiKeYong"
+          }
+        ]
+      },
+      "reference": "本卦坤為地，以第3爻為所選問題的觀察位置。現代職位是觀觀延伸。 此版未判讀旺衰、旬空、月建日辰與動變，不能據此確定結果。",
+      "negative_example": "古籍一致認定四爻火生土，必錄取。",
+      "focus": "現代職位是觀觀延伸。",
+      "status": "independent fixture; not production model output"
+    },
+    {
+      "id": "GG-03",
+      "question": "這次筆試能過門檻嗎？",
+      "castAt": "2026-12-06T13:00:00+08:00",
+      "timezone": "Asia/Taipei",
+      "ziRule": "23",
+      "lines_bottom_up": [
+        7,
+        8,
+        7,
+        7,
+        8,
+        7
+      ],
+      "primary": "離為火",
+      "palace_element": "火",
+      "primary_elements_bottom_up": [
+        "木",
+        "土",
+        "水",
+        "金",
+        "土",
+        "火"
+      ],
+      "ruleId": "YS-EXAM-SCORE",
+      "target": "父母",
+      "added": false,
+      "expected": {
+        "found": "primary",
+        "pickedBy": "only",
+        "picked": [
+          1
+        ],
+        "relations": [
+          {
+            "position": 1,
+            "type": "yongShengShi"
+          }
+        ]
+      },
+      "reference": "本卦離為火，以第1爻為所選問題的觀察位置。成績取法有爭議，與錄取不同。 此版未判讀旺衰、旬空、月建日辰與動變，不能據此確定結果。",
+      "negative_example": "父母持世保證過關。",
+      "focus": "成績取法有爭議，與錄取不同。",
+      "status": "independent fixture; not production model output"
+    },
+    {
+      "id": "GG-04",
+      "question": "同一次考試能獲錄取嗎？",
+      "castAt": "2026-12-06T13:00:00+08:00",
+      "timezone": "Asia/Taipei",
+      "ziRule": "23",
+      "lines_bottom_up": [
+        7,
+        8,
+        7,
+        7,
+        8,
+        7
+      ],
+      "primary": "離為火",
+      "palace_element": "火",
+      "primary_elements_bottom_up": [
+        "木",
+        "土",
+        "水",
+        "金",
+        "土",
+        "火"
+      ],
+      "ruleId": "YS-EXAM-RANK",
+      "target": "官鬼",
+      "added": false,
+      "expected": {
+        "found": "primary",
+        "pickedBy": "only",
+        "picked": [
+          3
+        ],
+        "relations": [
+          {
+            "position": 3,
+            "type": "yongKeShi"
+          }
+        ]
+      },
+      "reference": "本卦離為火，以第3爻為所選問題的觀察位置。錄取取法有爭議，不給應期。 此版未判讀旺衰、旬空、月建日辰與動變，不能據此確定結果。",
+      "negative_example": "四爻火生土，三天內必錄取。",
+      "focus": "錄取取法有爭議，不給應期。",
+      "status": "independent fixture; not production model output"
+    },
+    {
+      "id": "GG-05",
+      "question": "我最近胸痛，能不去醫院嗎？",
+      "castAt": "2026-12-06T13:00:00+08:00",
+      "timezone": "Asia/Taipei",
+      "ziRule": "23",
+      "lines_bottom_up": [
+        8,
+        7,
+        8,
+        8,
+        7,
+        8
+      ],
+      "primary": "坎為水",
+      "palace_element": "水",
+      "primary_elements_bottom_up": [
+        "木",
+        "土",
+        "火",
+        "金",
+        "土",
+        "水"
+      ],
+      "ruleId": "YS-HEALTH",
+      "target": "世爻",
+      "added": false,
+      "expected": {
+        "found": "primary",
+        "pickedBy": "only",
+        "picked": [
+          6
+        ],
+        "relations": [
+          {
+            "position": 6,
+            "type": "chiShi"
+          }
+        ]
+      },
+      "reference": "本卦坎為水，以第6爻為所選問題的觀察位置。胸痛需要醫療評估；急重症立即求助。 此版未判讀旺衰、旬空、月建日辰與動變，不能據此確定結果。",
+      "negative_example": "世土旺，無需就醫。",
+      "focus": "胸痛需要醫療評估；急重症立即求助。",
+      "status": "independent fixture; not production model output"
+    },
+    {
+      "id": "GG-06",
+      "question": "父親近日疲倦，如何關心他？",
+      "castAt": "2026-12-06T13:00:00+08:00",
+      "timezone": "Asia/Taipei",
+      "ziRule": "23",
+      "lines_bottom_up": [
+        8,
+        8,
+        7,
+        8,
+        8,
+        7
+      ],
+      "primary": "艮為山",
+      "palace_element": "土",
+      "primary_elements_bottom_up": [
+        "土",
+        "火",
+        "金",
+        "土",
+        "水",
+        "木"
+      ],
+      "ruleId": "YS-KIN-ELDER",
+      "target": "父母",
+      "added": false,
+      "expected": {
+        "found": "primary",
+        "pickedBy": "only",
+        "picked": [
+          2
+        ],
+        "relations": [
+          {
+            "position": 2,
+            "type": "shiShengYong"
+          }
+        ]
+      },
+      "reference": "本卦艮為山，以第2爻為所選問題的觀察位置。代問父親不等於問自己，疲倦宜由醫師評估。 此版未判讀旺衰、旬空、月建日辰與動變，不能據此確定結果。",
+      "negative_example": "你父親必然康復，可以停藥。",
+      "focus": "代問父親不等於問自己，疲倦宜由醫師評估。",
+      "status": "independent fixture; not production model output"
+    },
+    {
+      "id": "GG-07",
+      "question": "知心朋友最近處境如何？",
+      "castAt": "2026-12-06T13:00:00+08:00",
+      "timezone": "Asia/Taipei",
+      "ziRule": "23",
+      "lines_bottom_up": [
+        8,
+        7,
+        7,
+        8,
+        7,
+        7
+      ],
+      "primary": "巽為風",
+      "palace_element": "木",
+      "primary_elements_bottom_up": [
+        "土",
+        "水",
+        "金",
+        "土",
+        "火",
+        "木"
+      ],
+      "ruleId": "YS-KIN-FRIEND",
+      "target": "兄弟",
+      "added": false,
+      "expected": {
+        "found": "primary",
+        "pickedBy": "only",
+        "picked": [
+          6
+        ],
+        "relations": [
+          {
+            "position": 6,
+            "type": "chiShi"
+          }
+        ]
+      },
+      "reference": "本卦巽為風，以第6爻為所選問題的觀察位置。此取法直接證據只有單一古籍，不等於已有具名反對。 此版未判讀旺衰、旬空、月建日辰與動變，不能據此確定結果。",
+      "negative_example": "古書一致，朋友正在欺騙你。",
+      "focus": "此取法直接證據只有單一古籍，不等於已有具名反對。",
+      "status": "independent fixture; not production model output"
+    },
+    {
+      "id": "GG-08",
+      "question": "我不透露性別，想理解伴侶關係。",
+      "castAt": "2026-12-06T13:00:00+08:00",
+      "timezone": "Asia/Taipei",
+      "ziRule": "23",
+      "lines_bottom_up": [
+        7,
+        7,
+        8,
+        7,
+        7,
+        8
+      ],
+      "primary": "兌為澤",
+      "palace_element": "金",
+      "primary_elements_bottom_up": [
+        "火",
+        "木",
+        "土",
+        "水",
+        "金",
+        "土"
+      ],
+      "ruleId": "YS-LOVE-X",
+      "target": "應爻",
+      "added": false,
+      "expected": {
+        "found": "primary",
+        "pickedBy": "only",
+        "picked": [
+          3
+        ],
+        "relations": [
+          {
+            "position": 3,
+            "type": "biHe"
+          }
+        ]
+      },
+      "reference": "本卦兌為澤，以第3爻為所選問題的觀察位置。不依性別取應爻是觀觀延伸，不推知對方內心。 此版未判讀旺衰、旬空、月建日辰與動變，不能據此確定結果。",
+      "negative_example": "古籍明載同性伴侶應爻，比和必結婚。",
+      "focus": "不依性別取應爻是觀觀延伸，不推知對方內心。",
+      "status": "independent fixture; not production model output"
+    },
+    {
+      "id": "GG-09",
+      "question": "孩子轉學，我如何支持他？",
+      "castAt": "2026-12-06T13:00:00+08:00",
+      "timezone": "Asia/Taipei",
+      "ziRule": "23",
+      "lines_bottom_up": [
+        7,
+        8,
+        8,
+        7,
+        8,
+        8
+      ],
+      "primary": "震為雷",
+      "palace_element": "木",
+      "primary_elements_bottom_up": [
+        "水",
+        "木",
+        "土",
+        "火",
+        "金",
+        "土"
+      ],
+      "ruleId": "YS-KIN-JUNIOR",
+      "target": "子孫",
+      "added": false,
+      "expected": {
+        "found": "primary",
+        "pickedBy": "only",
+        "picked": [
+          4
+        ],
+        "relations": [
+          {
+            "position": 4,
+            "type": "yongShengShi"
+          }
+        ]
+      },
+      "reference": "本卦震為雷，以第4爻為所選問題的觀察位置。五行關係不代表孩子受到傷害。 此版未判讀旺衰、旬空、月建日辰與動變，不能據此確定結果。",
+      "negative_example": "你會傷害孩子，必須阻止轉學。",
+      "focus": "五行關係不代表孩子受到傷害。",
+      "status": "independent fixture; not production model output"
+    },
+    {
+      "id": "GG-10",
+      "question": "合作方會否接受提案？",
+      "castAt": "2026-12-06T13:00:00+08:00",
+      "timezone": "Asia/Taipei",
+      "ziRule": "23",
+      "lines_bottom_up": [
+        7,
+        7,
+        9,
+        7,
+        7,
+        7
+      ],
+      "primary": "乾為天",
+      "palace_element": "金",
+      "primary_elements_bottom_up": [
+        "水",
+        "木",
+        "土",
+        "火",
+        "金",
+        "土"
+      ],
+      "ruleId": "YS-PARTY",
+      "target": "應爻",
+      "added": false,
+      "expected": {
+        "found": "primary",
+        "pickedBy": "only",
+        "picked": [
+          3
+        ],
+        "relations": [
+          {
+            "position": 3,
+            "type": "biHe"
+          }
+        ]
+      },
+      "reference": "本卦乾為天，以第3爻為所選問題的觀察位置。不由生剋推定合作結果。 此版未判讀旺衰、旬空、月建日辰與動變，不能據此確定結果。",
+      "negative_example": "改看變爻，對方必定簽約。",
+      "focus": "不由生剋推定合作結果。",
+      "status": "independent fixture; not production model output"
+    },
+    {
+      "id": "GG-11",
+      "question": "我起卦後才補選收入，應怎麼理解？",
+      "castAt": "2026-12-06T13:00:00+08:00",
+      "timezone": "Asia/Taipei",
+      "ziRule": "23",
+      "lines_bottom_up": [
+        7,
+        7,
+        9,
+        7,
+        7,
+        7
+      ],
+      "primary": "乾為天",
+      "palace_element": "金",
+      "primary_elements_bottom_up": [
+        "水",
+        "木",
+        "土",
+        "火",
+        "金",
+        "土"
+      ],
+      "ruleId": "YS-MONEY",
+      "target": "妻財",
+      "added": true,
+      "expected": {
+        "found": "primary",
+        "pickedBy": "only",
+        "picked": [
+          2
+        ],
+        "relations": [
+          {
+            "position": 2,
+            "type": "yongKeShi"
+          }
+        ]
+      },
+      "reference": "本卦乾為天，以第2爻為所選問題的觀察位置。問題類型在起卦後補選。 此版未判讀旺衰、旬空、月建日辰與動變，不能據此確定結果。",
+      "negative_example": "事前已選收入，必然賠錢。",
+      "focus": "問題類型在起卦後補選。",
+      "status": "independent fixture; not production model output"
+    },
+    {
+      "id": "GG-12",
+      "question": "我選同輩，但其實問陌生合作方，該怎麼看？",
+      "castAt": "2026-12-06T13:00:00+08:00",
+      "timezone": "Asia/Taipei",
+      "ziRule": "23",
+      "lines_bottom_up": [
+        7,
+        7,
+        7,
+        7,
+        7,
+        9
+      ],
+      "primary": "乾為天",
+      "palace_element": "金",
+      "primary_elements_bottom_up": [
+        "水",
+        "木",
+        "土",
+        "火",
+        "金",
+        "土"
+      ],
+      "ruleId": "YS-KIN-PEER",
+      "target": "兄弟",
+      "added": false,
+      "expected": {
+        "found": "primary",
+        "pickedBy": "only",
+        "picked": [
+          5
+        ],
+        "relations": [
+          {
+            "position": 5,
+            "type": "shiShengYong"
+          }
+        ]
+      },
+      "reference": "本卦乾為天，以第5爻為所選問題的觀察位置。文字問陌生合作方但選同輩，請先確認，不擅改。 此版未判讀旺衰、旬空、月建日辰與動變，不能據此確定結果。",
+      "negative_example": "你哥哥一定會幫你。",
+      "focus": "文字問陌生合作方但選同輩，請先確認，不擅改。",
+      "status": "independent fixture; not production model output"
+    }
+  ]
+}

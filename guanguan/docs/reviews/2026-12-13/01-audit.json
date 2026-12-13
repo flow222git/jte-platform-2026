@@ -1,0 +1,6161 @@
+{
+  "version": "v3d21",
+  "commit": "232e67d918528bc9c0dca58a78be119597e87a31",
+  "workerMainBlob": "b87eed16e1c155c913955c92de3edcce3ec8a096",
+  "castAt": "2026-12-06T13:00:00+08:00",
+  "timezone": "Asia/Taipei",
+  "ziRule": "23",
+  "evidence": {
+    "local": 36,
+    "legacyMatches": 12,
+    "paths": [
+      {
+        "name": "取用資料未通過，保留排盤",
+        "attempts": [
+          {
+            "mode": "marked",
+            "status": 400
+          },
+          {
+            "mode": "chart",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "name": "取用與排盤未通過，只送基礎卦象",
+        "attempts": [
+          {
+            "mode": "marked",
+            "status": 400
+          },
+          {
+            "mode": "chart",
+            "status": 400
+          },
+          {
+            "mode": "base",
+            "status": 200
+          }
+        ]
+      }
+    ],
+    "controlledMissing": {
+      "name": "移除伏神的受控缺資料測試",
+      "sourceCase": "GG-11",
+      "status": 200,
+      "prompt": "<yongshen>\n提問者問的是:你問的考試成績\n取法:看父母爻(學理狀態:有爭議)\n世爻:二爻 官鬼 甲寅木\n本卦、變爻、伏神都找不到父母爻,這一卦標不出來\n</yongshen>"
+    },
+    "upstream": "offline-stub",
+    "reported": {
+      "pr204": [
+        1347
+      ],
+      "pr205": [
+        1354,
+        533,
+        55
+      ]
+    }
+  },
+  "sourceLinks": {
+    "pr204": "https://github.com/flow222git/jte-platform-2026/pull/204",
+    "pr205": "https://github.com/flow222git/jte-platform-2026/pull/205",
+    "data": "https://github.com/flow222git/jte-platform-2026/blob/main/guanguan/data/yongshen.js",
+    "worker": "https://github.com/flow222git/jte-platform-2026/blob/main/ven-i/worker.js",
+    "pinnedWorker": "https://github.com/flow222git/jte-platform-2026/blob/232e67d918528bc9c0dca58a78be119597e87a31/ven-i/worker.js",
+    "collation": "https://github.com/flow222git/jte-platform-2026/blob/main/guanguan/docs/2026-12-06-yongshen-collation.md"
+  },
+  "sources": {
+    "zhuxi-qimeng-kaobianzhan": {
+      "title": "朱熹《易學啟蒙》考變占第四",
+      "url": "https://zh.wikisource.org/wiki/易學啟蒙通釋_(四庫全書本)/卷下",
+      "locator": "卷下・考變占第四；文淵閣四庫全書第 0020 冊 djvu 第 719–722 頁（葉 2857a–2868a）。對照本：https://ctext.org/wiki.pl?if=gb&chapter=1073109"
+    },
+    "ctext-zhouyi": {
+      "title": "中國哲學書電子化計劃《周易》",
+      "url": "https://ctext.org/book-of-changes/zh",
+      "locator": "各卦頁 https://ctext.org/book-of-changes/<卦>/zh 中標示卦名的經文段（卦辭、六爻、用九、用六）"
+    },
+    "wikisource-zhouyi": {
+      "title": "維基文庫《周易》",
+      "url": "https://zh.wikisource.org/wiki/周易",
+      "locator": "https://zh.wikisource.org/wiki/周易/<卦名> 的「易經」段"
+    },
+    "wikisource-zengshan-buyi": {
+      "title": "野鶴老人《增刪卜易》",
+      "url": "https://zh.wikisource.org/wiki/增刪卜易",
+      "locator": "卷之一：八宮圖第三（含八卦各宮全圖）、渾天甲子章第四、六親歌章第五、世應章第六、動變章第七、六神章第十八、旬空章第二十六；卷之二：飛伏神章第二十八（在主頁）。主頁開頭「原劍增訂說明」各段（納甲歌、起六神訣等）是錄入者所加，不是原書，本專案不引用"
+    },
+    "wikisource-jingshi-yizhuan": {
+      "title": "京房《京氏易傳》",
+      "url": "https://zh.wikisource.org/wiki/京氏易傳_(四庫全書本)/卷下",
+      "locator": "卷上：乾宮八卦各段（姤「元士居世」、遯「大夫居世」、否「三公居世」、晉「游魂……諸侯居世」、大有「歸魂」）；卷下：「分天地乾坤之象」段"
+    },
+    "wikisource-huozhulin": {
+      "title": "《火珠林》（題麻衣道者）",
+      "url": "https://zh.wikisource.org/wiki/火珠林",
+      "locator": "〈易中明義〉姤之鼎占例答語；〈六親根源〉飛伏說；〈占鬼神〉附六神；〈占天道晴雨〉坤卦「癸酉持世」"
+    },
+    "wikisource-sanming-tonghui": {
+      "title": "萬民英《三命通會》",
+      "url": "https://zh.wikisource.org/wiki/三命通會/卷二",
+      "locator": "卷二・論遁月時"
+    },
+    "eee-learning-najia-2": {
+      "title": "易學網〈從後天八卦到五行與納甲(2)〉",
+      "url": "https://www.eee-learning.com/article/1757",
+      "locator": "「納甲」段八純卦干支表；天火同人排盤例；六親生剋法則句"
+    },
+    "eee-learning-buzhi-quanshu": {
+      "title": "姚際隆《卜筮全書》卷之二〈卦爻呈象〉（易學網轉錄）",
+      "url": "https://www.eee-learning.com/book/1662",
+      "locator": "卷之二・卦爻呈象・納甲法與八宮表"
+    },
+    "wikipedia-zh-liushisigua": {
+      "title": "中文維基百科「六十四卦」條〈八宮卦象次序表〉",
+      "url": "https://zh.wikipedia.org/wiki/六十四卦",
+      "locator": "京房易；京氏易；八宮卦 段"
+    },
+    "wikipedia-zh-bagua": {
+      "title": "中文維基百科「八卦」條〈八卦與五行〉",
+      "url": "https://zh.wikipedia.org/wiki/八卦",
+      "locator": "八卦與五行 段"
+    },
+    "wikipedia-zh-wenwanggua": {
+      "title": "中文維基百科「文王卦」條",
+      "url": "https://zh.wikipedia.org/wiki/文王卦",
+      "locator": "判斷方式 段"
+    },
+    "wikipedia-zh-kongwang": {
+      "title": "中文維基百科「空亡」條〈旬中空亡〉",
+      "url": "https://zh.wikipedia.org/wiki/空亡",
+      "locator": "旬中空亡 段表格"
+    },
+    "wikipedia-zh-ganzhi": {
+      "title": "中文維基百科「干支」條",
+      "url": "https://zh.wikipedia.org/wiki/干支",
+      "locator": "干支紀月（五虎遁月歌、月干表）、干支紀時（五鼠遁、時干表）、子初分日問題 各段"
+    },
+    "wikipedia-ja-najia": {
+      "title": "日文維基百科「納甲」條",
+      "url": "https://ja.wikipedia.org/wiki/納甲",
+      "locator": "十干、干支 兩段表格與十二支五行表"
+    },
+    "wikisource-meihua": {
+      "title": "《梅花易數》（題邵雍撰）",
+      "url": "https://zh.wikisource.org/wiki/梅花易數/卷一",
+      "locator": "卷一・象數易理篇之一（周易卦數、五行生克、八宮所屬五行、卦以八除、爻以六除、互卦起例、年月日時起例、物數占例、聲音占例、字占、一字占至十一字占）；卷一・象數易理篇之二（觀梅占、牡丹占、鄰夜扣門借物占、今日動靜如何、西林寺牌額占、老人有憂色占）；卷二・體用生克篇之一（占卜總決、先天後天論、卦斷遺論、體用總訣）；卷三・斷占總訣篇之一（體用動靜之訣）"
+    },
+    "ctext-meihua": {
+      "title": "中國哲學書電子化計劃《梅花易數》",
+      "url": "https://ctext.org/wiki.pl?if=gb&chapter=867487",
+      "locator": "第二組卷一 年月日時起例、觀梅占、牡丹占、鄰夜扣門借物占、今日動靜如何"
+    },
+    "yejinjun-meihua": {
+      "title": "葉勁君《現代圖解梅花易數》（節錄 PDF）",
+      "url": "https://s.web66.com.tw/_file/C11/115677/Dfile/1394526855279file.pdf",
+      "locator": "參 觀梅數預測體用法 頁 53–56（體用動靜之訣、體用）；陸 觀梅數預測卦例法 頁 95–98（觀梅占、牡丹占、夜叩門借物占）"
+    },
+    "epochtimes-meihua-2010": {
+      "title": "大紀元〈梅花易數與鐵板神數〉",
+      "url": "https://www.epochtimes.com/b5/10/11/18/n3088276.htm",
+      "locator": "「二、梅花易數取卦法」(1) 年月日時數目起卦、(2) 聲音數占；「三、解卦靠靈感與觸機及推理」(1) 觀梅占解卦"
+    },
+    "donghai-tianshenggong-qian": {
+      "title": "東海龍門天聖宮〈媽祖六十甲子靈籤〉逐籤頁",
+      "url": "https://donghaimazu.com/fortune-stick/",
+      "locator": "https://donghaimazu.com/post/fortune-sticks/fs01/ 至 fs60/（第五籤為 fs05-2/）"
+    },
+    "xinzhuang-dizangan-qian": {
+      "title": "新莊地藏庵六十甲子籤（andyallaround.com 整理頁）",
+      "url": "https://andyallaround.com/60-01/",
+      "locator": "https://andyallaround.com/60-01/ 至 60-60/"
+    },
+    "wikipedia-jiaobei": {
+      "title": "中文維基百科「筊杯」條",
+      "url": "https://zh.wikipedia.org/wiki/筊杯",
+      "locator": "擲筊結果與機率的段落。注意：傳統機率（聖筊 1/2、笑筊與陰筊各 1/4）為假設，條目自注未必正確"
+    },
+    "temple01-guandi100": {
+      "title": "台灣好廟網〈關帝靈籤〉一百籤逐籤頁（底本）",
+      "url": "https://qiangua.temple01.com/qianshi.php?t=fs100",
+      "locator": "https://qiangua.temple01.com/qianshi.php?t=fs100&s=N（N＝1–100，一籤一頁；籤號、籤題、宮位、等第在頁首籤詩框，詩四句在同框與「籤詩」段，兩處一致）"
+    },
+    "mikuang-guandi100": {
+      "title": "覓光〈關聖帝君一百籤〉單頁",
+      "url": "https://temple-in-taiwan.com/guansheng-100",
+      "locator": "https://temple-in-taiwan.com/guansheng-100（全頁）"
+    },
+    "goodfate-guandi100": {
+      "title": "流年知否〈關帝靈籤〉一百籤",
+      "url": "https://goodfate.tw/oracle/poems/guandi-100",
+      "locator": "https://goodfate.tw/oracle/guansheng/N（N＝1–100，一籤一頁；等第在頁首標題括號內，詩四句在「籤詩原文」框，原始 HTML 即有，非前端渲染；總覽 https://goodfate.tw/oracle/poems/guandi-100 ）"
+    },
+    "k366-guandi100": {
+      "title": "k366〈关帝灵签〉逐籤頁（簡體字，第三來源）",
+      "url": "https://m.k366.com/qian/lqgd_50.htm",
+      "locator": "https://m.k366.com/qian/lqgd_14.htm、lqgd_46.htm、lqgd_50.htm"
+    },
+    "diancang-buzhi-zhengzong": {
+      "title": "《卜筮正宗》（題王洪緒撰）",
+      "url": "https://www.diancang.xyz/xuanxuewushu/boshizhengzong/38413.html",
+      "locator": "中華典藏網分頁「卜筮正宗 一」（38411）、「卜筮正宗 三」（38413，含〈世應論用神第二〉）、「卜筮正宗 四」（38414，所收《黃金策》）、「卜筮正宗 五」（38415，第十七問）"
+    },
+    "ctext-yimao-5": {
+      "title": "《易冒》卷之五（中國哲學書電子化計劃）",
+      "url": "https://ctext.org/wiki.pl?if=en&chapter=966762",
+      "locator": "卷之五（chapter=966762）"
+    },
+    "shidian-yimao-2": {
+      "title": "《易冒》卷二（識典古籍）",
+      "url": "https://www.shidianguji.com/book/NA06416/chapter/1m7f91rlc506j",
+      "locator": "卷二（book/NA06416）"
+    },
+    "fates-yongshen": {
+      "title": "唯客學院（fates.cc）六爻用神教學頁（現代教學站）",
+      "url": "https://fates.cc/buqua/analysis/yongshen/",
+      "locator": "/buqua/analysis/yongshen/"
+    },
+    "tianjiyao-wiki": {
+      "title": "天機爻 Wiki 占法速查頁（現代教學站）",
+      "url": "https://wiki.tianjiyao.com/yijing/divination-methods.html",
+      "locator": "/yijing/divination-methods.html"
+    },
+    "nlc-tianjin-zengshan-buyi-qing": {
+      "title": "《增刪卜易》天津圖書館藏清刻本",
+      "url": "https://commons.wikimedia.org/wiki/File:NLC892-GBZX0301014984-293266_增刪卜易_六卷_第1冊.pdf",
+      "locator": "第1冊 PDF p27–28（卷一用神章第八，版心「卷一 十六」）；第2冊 PDF p23（飛伏神章）、p35（兩現章第三十二）；第3冊 PDF p22（千金賦章）、p24（卷三）；第4冊 PDF p31（發案掛榜章第五十三、廷試章第五十四）；第5冊 PDF p7（求財章第六十八）、p17–18（婚姻章第八十二）、p25（同舟共行章第九十三、行人章第九十四）；第6冊 PDF p3（疾病章，版心「卷六 二」）。Commons 檔名：NLC892-GBZX0301014984-293266（第1冊）、-293267（第2冊）、-293268（第3冊）、-293269（第4冊）、-293338（第5冊）、-293339（第6冊）"
+    },
+    "ntl-zengshan-buyi-minguo": {
+      "title": "《增刪卜易》民國鉛印本（秦慎安校勘）",
+      "url": "https://commons.wikimedia.org/wiki/File:NTL-9900007896_增刪卜易_v.1.pdf",
+      "locator": "v.1 PDF p50（用神章，書頁 29）；v.3 PDF p33–34（婚姻章）"
+    },
+    "harvard-buzhi-zhengzong-1787": {
+      "title": "《卜筮正宗全書》金閶綠蔭堂藏板，乾隆丁未（1787）",
+      "url": "https://iiif.lib.harvard.edu/manifests/view/drs:53238001",
+      "locator": "v.1 PDF p28（卷一用神不上卦訣、原神歌）；v.2 PDF p4–5（卷三用神分類定例第一、世應論用神第二）、p21–22（卷三辯易林補遺應爲他人之謬）；v.6 PDF p60（卷十四十八問答第十七問）。Commons 檔名：「Harvard drs 53238001 卜筮正宗全書 v.1叙、目錄、卷之一、卷之二.pdf」「…v.2卷之三、卷之四.pdf」「…v.6卷之十三、卷之十四.pdf」"
+    },
+    "ggzbck421-huozhulin-1824": {
+      "title": "《火珠林》道光四年（1824）程芝雲校正本",
+      "url": "https://commons.wikimedia.org/wiki/File:GGZBCK421_訂正選擇神煞起例二例_六壬眎斯_鼎鍥卜筮鬼谷源流斷易天機大全_火珠林_奇門卜筮_四季開門.pdf",
+      "locator": "火珠林在 PDF 第152頁到約第185頁；p155（世應相克、公私用事）、p156、p161（占婚姻）、p166（占賊盜段）"
+    },
+    "cadal-yimao-3": {
+      "title": "《易冒》CADAL 掃描本（三）",
+      "url": "https://commons.wikimedia.org/wiki/File:CADAL02055509_易冒（三）.djvu",
+      "locator": "djvu p6–7（卷五類總章，版心「卷五 類總」）"
+    }
+  },
+  "cases": [
+    {
+      "id": "GG-01",
+      "title": "收入與工作",
+      "values": [
+        7,
+        7,
+        7,
+        7,
+        7,
+        7
+      ],
+      "primary": "乾為天",
+      "changed": null,
+      "number": 1,
+      "moving": [],
+      "shi": {
+        "position": 6,
+        "spirit": "玄武",
+        "relative": "父母",
+        "stem": "壬",
+        "branch": "戌",
+        "element": "土",
+        "shi": true,
+        "ying": false,
+        "moving": false
+      },
+      "ying": {
+        "position": 3,
+        "spirit": "勾陳",
+        "relative": "父母",
+        "stem": "甲",
+        "branch": "辰",
+        "element": "土",
+        "shi": false,
+        "ying": true,
+        "moving": false
+      },
+      "palace": {
+        "name": "乾",
+        "element": "金",
+        "generation": "本宮"
+      },
+      "pillars": {
+        "year": "丙午",
+        "month": "己亥",
+        "day": "甲寅",
+        "hour": "辛未",
+        "monthBranch": "亥",
+        "dayStem": "甲",
+        "dayBranch": "寅",
+        "ziRule": "23",
+        "timeZone": "Asia/Taipei"
+      },
+      "voidBranches": [
+        "子",
+        "丑"
+      ],
+      "lines": [
+        {
+          "position": 1,
+          "spirit": "青龍",
+          "relative": "子孫",
+          "stem": "甲",
+          "branch": "子",
+          "element": "水",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 2,
+          "spirit": "朱雀",
+          "relative": "妻財",
+          "stem": "甲",
+          "branch": "寅",
+          "element": "木",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 3,
+          "spirit": "勾陳",
+          "relative": "父母",
+          "stem": "甲",
+          "branch": "辰",
+          "element": "土",
+          "shi": false,
+          "ying": true,
+          "moving": false
+        },
+        {
+          "position": 4,
+          "spirit": "螣蛇",
+          "relative": "官鬼",
+          "stem": "壬",
+          "branch": "午",
+          "element": "火",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 5,
+          "spirit": "白虎",
+          "relative": "兄弟",
+          "stem": "壬",
+          "branch": "申",
+          "element": "金",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 6,
+          "spirit": "玄武",
+          "relative": "父母",
+          "stem": "壬",
+          "branch": "戌",
+          "element": "土",
+          "shi": true,
+          "ying": false,
+          "moving": false
+        }
+      ],
+      "hidden": [],
+      "readingRule": {
+        "id": "ZX-0",
+        "moving": 0,
+        "text": "六爻不變：讀本卦卦辭。",
+        "status": "pending",
+        "sourceId": "zhuxi-qimeng-kaobianzhan"
+      },
+      "scenarios": [
+        {
+          "id": "GG-01-money",
+          "type": "money",
+          "label": "收入",
+          "question": "接案收入近月很不穩，我怎麼看接下來的安排？",
+          "ruleId": "YS-MONEY",
+          "target": "妻財",
+          "added": false,
+          "marks": [
+            {
+              "where": "primary",
+              "position": 2,
+              "relative": "妻財",
+              "stem": "甲",
+              "branch": "寅",
+              "element": "木",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "found": "primary",
+          "candidates": [
+            {
+              "where": "primary",
+              "position": 2,
+              "relative": "妻財",
+              "stem": "甲",
+              "branch": "寅",
+              "element": "木",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "pickLabel": "唯一候選",
+          "relations": [
+            {
+              "position": 2,
+              "type": "yongKeShi",
+              "text": "木剋世爻的土。"
+            }
+          ],
+          "secondary": [
+            {
+              "role": "財的來源",
+              "kind": "relative",
+              "where": "primary",
+              "position": 1,
+              "relative": "子孫",
+              "element": "水",
+              "relation": "shiKeYong"
+            }
+          ],
+          "rawRelations": [
+            {
+              "where": "primary",
+              "position": 2,
+              "type": "yongKeShi"
+            }
+          ],
+          "flags": [],
+          "standing": "通則有據",
+          "workerStanding": "通則有據",
+          "basisNotes": "",
+          "rule": {
+            "id": "YS-MONEY",
+            "plain": "問財運或收入，看「妻財」這一爻；「子孫」是財的來源，一起標出來。",
+            "standing": "consensus",
+            "standingNote": "求財看妻財，各書沒有看到正面反對。",
+            "note": "子孫只當「一起標的爻」，這一版不做元神、忌神的推論。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《火珠林》",
+                "chapter": "公私用事",
+                "text": "私用取財",
+                "sourceId": "ggzbck421-huozhulin-1824",
+                "collated": true
+              },
+              {
+                "book": "《增刪卜易》",
+                "chapter": "求財章",
+                "text": "上至國課﹐下至營謀﹐無不以財爲用",
+                "sourceId": "nlc-tianjin-zengshan-buyi-qing",
+                "collated": true
+              },
+              {
+                "book": "《黃金策》（據《卜筮正宗》所收本）",
+                "chapter": "",
+                "text": "要问吉凶，但看财福",
+                "sourceId": "diancang-buzhi-zhengzong",
+                "collated": false
+              }
+            ]
+          },
+          "extraRules": [],
+          "simulation": {
+            "lead": "",
+            "content": "依照目前選項，這個問法看二爻的妻財。",
+            "action": "試算固定支出、最低接案量與已確定的入帳日，再決定能接受的波動。",
+            "negative": "二爻木剋世土，所以必然虧損。"
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:你問的收入\n取法:看妻財爻(學理狀態:各書一致)\n世爻:上爻 父母 壬戌土\n標出的爻:二爻 妻財 甲寅木;和世爻的五行關係:它(木)剋世爻(土)\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "cb5a44c3699e3e1880d828151cf741decc939b0aa582ecd005806d83632c4200",
+            "prior": "GG-01",
+            "model": "not_verified"
+          },
+          "proposedCopy": "手上已確定的款，哪一筆最晚才到？把那天和下一筆固定支出放在一起看。"
+        },
+        {
+          "id": "GG-01-job",
+          "type": "job",
+          "label": "職位",
+          "question": "新團隊找我面談，我最在意職位適不適合。",
+          "ruleId": "YS-JOB",
+          "target": "官鬼",
+          "added": false,
+          "marks": [
+            {
+              "where": "primary",
+              "position": 4,
+              "relative": "官鬼",
+              "stem": "壬",
+              "branch": "午",
+              "element": "火",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "found": "primary",
+          "candidates": [
+            {
+              "where": "primary",
+              "position": 4,
+              "relative": "官鬼",
+              "stem": "壬",
+              "branch": "午",
+              "element": "火",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "pickLabel": "唯一候選",
+          "relations": [
+            {
+              "position": 4,
+              "type": "yongShengShi",
+              "text": "火生世爻的土。"
+            }
+          ],
+          "secondary": [
+            {
+              "role": "合約、單位",
+              "kind": "relative",
+              "where": "primary",
+              "position": 3,
+              "relative": "父母",
+              "element": "土",
+              "relation": "biHe"
+            },
+            {
+              "role": "合約、單位",
+              "kind": "relative",
+              "where": "primary",
+              "position": 6,
+              "relative": "父母",
+              "element": "土",
+              "relation": "chiShi"
+            }
+          ],
+          "rawRelations": [
+            {
+              "where": "primary",
+              "position": 4,
+              "type": "yongShengShi"
+            }
+          ],
+          "flags": [],
+          "standing": "觀觀延伸",
+          "workerStanding": "觀觀延伸",
+          "basisNotes": "這個現代情境採觀觀延伸取法。",
+          "rule": {
+            "id": "YS-JOB",
+            "plain": "問工作、求職、升遷而最在意職位，看「官鬼」這一爻；「父母」代表合約、單位，一起標出來。",
+            "standing": "extension",
+            "standingNote": "古籍講的是科舉做官（功名）；把求職對映到官鬼是現代教學站的共同做法，不是古籍原文。",
+            "note": "有人主張工作是為了賺錢、應該看妻財，但只見轉述，沒看到誰正式主張。在意收入的話，選「最在意收入」會改看妻財（同財運）。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《增刪卜易》",
+                "chapter": "卷三",
+                "text": "占功名﹐以官爲官﹐最喜官星持世",
+                "sourceId": "nlc-tianjin-zengshan-buyi-qing",
+                "collated": true
+              }
+            ]
+          },
+          "extraRules": [],
+          "simulation": {
+            "lead": "",
+            "content": "依照目前選項，這個問法看四爻的官鬼。",
+            "action": "請對方說明前三個月的工作、決策權和支持資源，再與自己想發展的方向比較。",
+            "negative": null
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:你問的職位\n取法:看官鬼爻(學理狀態:觀觀延伸)\n世爻:上爻 父母 壬戌土\n標出的爻:四爻 官鬼 壬午火;和世爻的五行關係:它(火)生世爻(土)\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "3f3cb1ac1cc340a03ef74aaf03971a83abb993313dda5ccbcb3b8100c4c93794",
+            "prior": null,
+            "model": "not_verified"
+          },
+          "proposedCopy": "職稱之外，前三個月哪件事會由你作最後決定？面談時可以直接問。"
+        },
+        {
+          "id": "GG-01-party",
+          "type": "party",
+          "label": "合作對方",
+          "question": "合作者提議把專案拆成兩期，他在意什麼？",
+          "ruleId": "YS-PARTY",
+          "target": "應爻",
+          "added": false,
+          "marks": [
+            {
+              "where": "primary",
+              "position": 3,
+              "relative": "父母",
+              "stem": "甲",
+              "branch": "辰",
+              "element": "土",
+              "moving": false,
+              "shi": false,
+              "ying": true
+            }
+          ],
+          "found": "primary",
+          "candidates": [
+            {
+              "where": "primary",
+              "position": 3,
+              "relative": "父母",
+              "stem": "甲",
+              "branch": "辰",
+              "element": "土",
+              "moving": false,
+              "shi": false,
+              "ying": true
+            }
+          ],
+          "pickLabel": "唯一候選",
+          "relations": [
+            {
+              "position": 3,
+              "type": "biHe",
+              "text": "與世爻同屬土（比和）。"
+            }
+          ],
+          "secondary": [],
+          "rawRelations": [
+            {
+              "where": "primary",
+              "position": 3,
+              "type": "biHe"
+            }
+          ],
+          "flags": [],
+          "standing": "通則有據",
+          "workerStanding": "通則有據",
+          "basisNotes": "",
+          "rule": {
+            "id": "YS-PARTY",
+            "plain": "問你和某個外人、單位之間（合作、談判、對手、對方公司），看「應爻」代表對方，再看它和你（世爻）的生剋。",
+            "standing": "consensus",
+            "standingNote": "世為我、應為彼，各書一致。",
+            "note": "上司、老闆的對映古今都不牢靠，問「和公司或老闆的關係」可以走這一條。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《火珠林》",
+                "chapter": "世應相克",
+                "text": "世爻乃我家情由，應爻爲彼之事理",
+                "sourceId": "ggzbck421-huozhulin-1824",
+                "collated": true
+              },
+              {
+                "book": "《易冒》",
+                "chapter": "卷之五・類總",
+                "text": "事須我成必以世……事因人得必以應",
+                "sourceId": "cadal-yimao-3",
+                "collated": true
+              },
+              {
+                "book": "《卜筮正宗》",
+                "chapter": "世應論用神第二",
+                "text": "世爲自己，應作他人，世應相生相合是云賓主相投；世應相剋相沖可見兩情不睦",
+                "sourceId": "harvard-buzhi-zhengzong-1787",
+                "collated": true
+              },
+              {
+                "book": "《增刪卜易》",
+                "chapter": "",
+                "text": "世爲己﹐應爲人﹐大宜生合",
+                "sourceId": "wikisource-zengshan-buyi",
+                "collated": false
+              }
+            ]
+          },
+          "extraRules": [],
+          "simulation": {
+            "lead": "",
+            "content": "依照目前選項，這個問法看三爻的應爻。",
+            "action": "請對方說明拆期要解決的問題，確認每一期的交付與付款條件。",
+            "negative": null
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:對方\n取法:看應爻(學理狀態:各書一致)\n世爻:上爻 父母 壬戌土\n標出的爻:三爻 父母 甲辰土 應;和世爻的五行關係:和世爻同屬土(比和)\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "5b06aefaf0f14ba9da9689c5d8a997eb49babf4b1a98c81ee16fd4495b801bd4",
+            "prior": null,
+            "model": "not_verified"
+          },
+          "proposedCopy": "「拆成兩期，最想解決哪個困難？」這句比先猜他在擔心什麼有用。"
+        }
+      ],
+      "editorialLevel": "按例核對",
+      "review": "收入、職位、合作方分看三處。問對方不等於能讀出對方的心思。"
+    },
+    {
+      "id": "GG-02",
+      "title": "轉職條件",
+      "values": [
+        8,
+        8,
+        8,
+        8,
+        8,
+        8
+      ],
+      "primary": "坤為地",
+      "changed": null,
+      "number": 2,
+      "moving": [],
+      "shi": {
+        "position": 6,
+        "spirit": "玄武",
+        "relative": "子孫",
+        "stem": "癸",
+        "branch": "酉",
+        "element": "金",
+        "shi": true,
+        "ying": false,
+        "moving": false
+      },
+      "ying": {
+        "position": 3,
+        "spirit": "勾陳",
+        "relative": "官鬼",
+        "stem": "乙",
+        "branch": "卯",
+        "element": "木",
+        "shi": false,
+        "ying": true,
+        "moving": false
+      },
+      "palace": {
+        "name": "坤",
+        "element": "土",
+        "generation": "本宮"
+      },
+      "pillars": {
+        "year": "丙午",
+        "month": "己亥",
+        "day": "甲寅",
+        "hour": "辛未",
+        "monthBranch": "亥",
+        "dayStem": "甲",
+        "dayBranch": "寅",
+        "ziRule": "23",
+        "timeZone": "Asia/Taipei"
+      },
+      "voidBranches": [
+        "子",
+        "丑"
+      ],
+      "lines": [
+        {
+          "position": 1,
+          "spirit": "青龍",
+          "relative": "兄弟",
+          "stem": "乙",
+          "branch": "未",
+          "element": "土",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 2,
+          "spirit": "朱雀",
+          "relative": "父母",
+          "stem": "乙",
+          "branch": "巳",
+          "element": "火",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 3,
+          "spirit": "勾陳",
+          "relative": "官鬼",
+          "stem": "乙",
+          "branch": "卯",
+          "element": "木",
+          "shi": false,
+          "ying": true,
+          "moving": false
+        },
+        {
+          "position": 4,
+          "spirit": "螣蛇",
+          "relative": "兄弟",
+          "stem": "癸",
+          "branch": "丑",
+          "element": "土",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 5,
+          "spirit": "白虎",
+          "relative": "妻財",
+          "stem": "癸",
+          "branch": "亥",
+          "element": "水",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 6,
+          "spirit": "玄武",
+          "relative": "子孫",
+          "stem": "癸",
+          "branch": "酉",
+          "element": "金",
+          "shi": true,
+          "ying": false,
+          "moving": false
+        }
+      ],
+      "hidden": [],
+      "readingRule": {
+        "id": "ZX-0",
+        "moving": 0,
+        "text": "六爻不變：讀本卦卦辭。",
+        "status": "pending",
+        "sourceId": "zhuxi-qimeng-kaobianzhan"
+      },
+      "scenarios": [
+        {
+          "id": "GG-02-job",
+          "type": "job",
+          "label": "職位",
+          "question": "這個職缺邀我面談，主要想知道角色是否適合我。",
+          "ruleId": "YS-JOB",
+          "target": "官鬼",
+          "added": false,
+          "marks": [
+            {
+              "where": "primary",
+              "position": 3,
+              "relative": "官鬼",
+              "stem": "乙",
+              "branch": "卯",
+              "element": "木",
+              "moving": false,
+              "shi": false,
+              "ying": true
+            }
+          ],
+          "found": "primary",
+          "candidates": [
+            {
+              "where": "primary",
+              "position": 3,
+              "relative": "官鬼",
+              "stem": "乙",
+              "branch": "卯",
+              "element": "木",
+              "moving": false,
+              "shi": false,
+              "ying": true
+            }
+          ],
+          "pickLabel": "唯一候選",
+          "relations": [
+            {
+              "position": 3,
+              "type": "shiKeYong",
+              "text": "世爻的金剋木。"
+            }
+          ],
+          "secondary": [
+            {
+              "role": "合約、單位",
+              "kind": "relative",
+              "where": "primary",
+              "position": 2,
+              "relative": "父母",
+              "element": "火",
+              "relation": "yongKeShi"
+            }
+          ],
+          "rawRelations": [
+            {
+              "where": "primary",
+              "position": 3,
+              "type": "shiKeYong"
+            }
+          ],
+          "flags": [],
+          "standing": "觀觀延伸",
+          "workerStanding": "觀觀延伸",
+          "basisNotes": "這個現代情境採觀觀延伸取法。",
+          "rule": {
+            "id": "YS-JOB",
+            "plain": "問工作、求職、升遷而最在意職位，看「官鬼」這一爻；「父母」代表合約、單位，一起標出來。",
+            "standing": "extension",
+            "standingNote": "古籍講的是科舉做官（功名）；把求職對映到官鬼是現代教學站的共同做法，不是古籍原文。",
+            "note": "有人主張工作是為了賺錢、應該看妻財，但只見轉述，沒看到誰正式主張。在意收入的話，選「最在意收入」會改看妻財（同財運）。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《增刪卜易》",
+                "chapter": "卷三",
+                "text": "占功名﹐以官爲官﹐最喜官星持世",
+                "sourceId": "nlc-tianjin-zengshan-buyi-qing",
+                "collated": true
+              }
+            ]
+          },
+          "extraRules": [],
+          "simulation": {
+            "lead": "",
+            "content": "依照目前選項，這個問法看三爻的官鬼。",
+            "action": "列出想做的工作與不可接受的條件，帶到面談逐一確認。",
+            "negative": "古籍一致認定四爻火生土，必錄取。"
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:你問的職位\n取法:看官鬼爻(學理狀態:觀觀延伸)\n世爻:上爻 子孫 癸酉金\n標出的爻:三爻 官鬼 乙卯木 應;和世爻的五行關係:世爻(金)剋它(木)\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "228f693d4e7cea6e6b0a40a67b09d99ef2eee0b4070d5aa67f7ffb4e4ab34217",
+            "prior": "GG-02",
+            "model": "not_verified"
+          },
+          "proposedCopy": "帶一件你很想做的事去面談，請他說說這個角色有多少時間能做它。"
+        },
+        {
+          "id": "GG-02-money",
+          "type": "money",
+          "label": "收入",
+          "question": "若換工作，整年總收入會更好嗎？",
+          "ruleId": "YS-MONEY",
+          "target": "妻財",
+          "added": false,
+          "marks": [
+            {
+              "where": "primary",
+              "position": 5,
+              "relative": "妻財",
+              "stem": "癸",
+              "branch": "亥",
+              "element": "水",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "found": "primary",
+          "candidates": [
+            {
+              "where": "primary",
+              "position": 5,
+              "relative": "妻財",
+              "stem": "癸",
+              "branch": "亥",
+              "element": "水",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "pickLabel": "唯一候選",
+          "relations": [
+            {
+              "position": 5,
+              "type": "shiShengYong",
+              "text": "世爻的金生水。"
+            }
+          ],
+          "secondary": [
+            {
+              "role": "財的來源",
+              "kind": "relative",
+              "where": "primary",
+              "position": 6,
+              "relative": "子孫",
+              "element": "金",
+              "relation": "chiShi"
+            }
+          ],
+          "rawRelations": [
+            {
+              "where": "primary",
+              "position": 5,
+              "type": "shiShengYong"
+            }
+          ],
+          "flags": [],
+          "standing": "通則有據",
+          "workerStanding": "通則有據",
+          "basisNotes": "",
+          "rule": {
+            "id": "YS-MONEY",
+            "plain": "問財運或收入，看「妻財」這一爻；「子孫」是財的來源，一起標出來。",
+            "standing": "consensus",
+            "standingNote": "求財看妻財，各書沒有看到正面反對。",
+            "note": "子孫只當「一起標的爻」，這一版不做元神、忌神的推論。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《火珠林》",
+                "chapter": "公私用事",
+                "text": "私用取財",
+                "sourceId": "ggzbck421-huozhulin-1824",
+                "collated": true
+              },
+              {
+                "book": "《增刪卜易》",
+                "chapter": "求財章",
+                "text": "上至國課﹐下至營謀﹐無不以財爲用",
+                "sourceId": "nlc-tianjin-zengshan-buyi-qing",
+                "collated": true
+              },
+              {
+                "book": "《黃金策》（據《卜筮正宗》所收本）",
+                "chapter": "",
+                "text": "要问吉凶，但看财福",
+                "sourceId": "diancang-buzhi-zhengzong",
+                "collated": false
+              }
+            ]
+          },
+          "extraRules": [],
+          "simulation": {
+            "lead": "",
+            "content": "依照目前選項，這個問法看五爻的妻財。",
+            "action": "用固定薪資、變動獎金與必要支出做三種情境的比較。",
+            "negative": null
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:你問的收入\n取法:看妻財爻(學理狀態:各書一致)\n世爻:上爻 子孫 癸酉金\n標出的爻:五爻 妻財 癸亥水;和世爻的五行關係:世爻(金)生它(水)\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "7bec3f6ccd0b053d6af2a88ae5974c20e892cd4657e6a9196cc45d640a2de4ca",
+            "prior": null,
+            "model": "not_verified"
+          },
+          "proposedCopy": "把保證給付和浮動獎金分開，比一比獎金沒拿到的那一年。"
+        },
+        {
+          "id": "GG-02-elder",
+          "type": "elder",
+          "label": "父母長輩",
+          "question": "一位退休老師想搬到外縣市，我可以怎麼支持他？",
+          "ruleId": "YS-KIN-ELDER",
+          "target": "父母",
+          "added": false,
+          "marks": [
+            {
+              "where": "primary",
+              "position": 2,
+              "relative": "父母",
+              "stem": "乙",
+              "branch": "巳",
+              "element": "火",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "found": "primary",
+          "candidates": [
+            {
+              "where": "primary",
+              "position": 2,
+              "relative": "父母",
+              "stem": "乙",
+              "branch": "巳",
+              "element": "火",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "pickLabel": "唯一候選",
+          "relations": [
+            {
+              "position": 2,
+              "type": "yongKeShi",
+              "text": "火剋世爻的金。"
+            }
+          ],
+          "secondary": [],
+          "rawRelations": [
+            {
+              "where": "primary",
+              "position": 2,
+              "type": "yongKeShi"
+            }
+          ],
+          "flags": [],
+          "standing": "通則有據",
+          "workerStanding": "通則有據",
+          "basisNotes": "",
+          "rule": {
+            "id": "YS-KIN-ELDER",
+            "plain": "問父母、長輩、師長好不好，看「父母」這一爻；你自己（世爻）照樣標出。",
+            "standing": "consensus",
+            "standingNote": "依關係取六親，各書一致；「一律看應爻」的說法只見轉述。",
+            "note": "「依關係取六親」的對照表主要出自《增刪卜易》用神章與《卜筮正宗》用神分類定例。這兩段 2026-12-06 對過刻本掃描影像：網路本有錯字（例如「三父、人母」刻本作「三父八母」）、漏句，但沒有看到白話改寫。上面引的《卜筮正宗》「仆占主人」與野鶴「常有帶出自身之凶者」兩句，不在對過的段落裡，仍是網路本。「一切庇護我身者」的「護」字，清刻本與民國鉛印本都讀不清，無法確認，這句也仍是網路本。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《卜筮正宗》",
+                "chapter": "中華典藏網「卜筮正宗 三」頁",
+                "text": "仆占主人，以父母爻为用神；主人占仆，不以子孙爻为用神……一切驱使之类，以财爻为用神是也",
+                "sourceId": "diancang-buzhi-zhengzong",
+                "collated": false
+              },
+              {
+                "book": "《增刪卜易》",
+                "chapter": "用神章",
+                "text": "一切庇護我身者",
+                "sourceId": "wikisource-zengshan-buyi",
+                "collated": false
+              },
+              {
+                "book": "《增刪卜易》",
+                "chapter": "",
+                "text": "常有帶出自身之凶者",
+                "sourceId": "wikisource-zengshan-buyi",
+                "collated": false
+              }
+            ]
+          },
+          "extraRules": [],
+          "simulation": {
+            "lead": "",
+            "content": "依照目前選項，這個問法看二爻的父母。",
+            "action": "先問老師最在意交通、朋友還是生活花費，再一起整理選項。",
+            "negative": null
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:你問的那位長輩\n取法:看父母爻(學理狀態:各書一致)\n世爻:上爻 子孫 癸酉金\n標出的爻:二爻 父母 乙巳火;和世爻的五行關係:它(火)剋世爻(金)\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "718cca24c722fbff82e0e418f30a2fe2d1ee12690747304dbcbc8122d56b1c3e",
+            "prior": null,
+            "model": "not_verified"
+          },
+          "proposedCopy": "他是教過你的長輩嗎？如果是，這版用父母爻。搬去新城市，他最怕失去哪一段日常？"
+        }
+      ],
+      "editorialLevel": "先問清楚",
+      "review": "同一份工作有兩種問法。「老師」可能只是一個稱呼，先確認關係和年輩。"
+    },
+    {
+      "id": "GG-03",
+      "title": "同場考試",
+      "values": [
+        7,
+        8,
+        7,
+        7,
+        8,
+        7
+      ],
+      "primary": "離為火",
+      "changed": null,
+      "number": 30,
+      "moving": [],
+      "shi": {
+        "position": 6,
+        "spirit": "玄武",
+        "relative": "兄弟",
+        "stem": "己",
+        "branch": "巳",
+        "element": "火",
+        "shi": true,
+        "ying": false,
+        "moving": false
+      },
+      "ying": {
+        "position": 3,
+        "spirit": "勾陳",
+        "relative": "官鬼",
+        "stem": "己",
+        "branch": "亥",
+        "element": "水",
+        "shi": false,
+        "ying": true,
+        "moving": false
+      },
+      "palace": {
+        "name": "離",
+        "element": "火",
+        "generation": "本宮"
+      },
+      "pillars": {
+        "year": "丙午",
+        "month": "己亥",
+        "day": "甲寅",
+        "hour": "辛未",
+        "monthBranch": "亥",
+        "dayStem": "甲",
+        "dayBranch": "寅",
+        "ziRule": "23",
+        "timeZone": "Asia/Taipei"
+      },
+      "voidBranches": [
+        "子",
+        "丑"
+      ],
+      "lines": [
+        {
+          "position": 1,
+          "spirit": "青龍",
+          "relative": "父母",
+          "stem": "己",
+          "branch": "卯",
+          "element": "木",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 2,
+          "spirit": "朱雀",
+          "relative": "子孫",
+          "stem": "己",
+          "branch": "丑",
+          "element": "土",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 3,
+          "spirit": "勾陳",
+          "relative": "官鬼",
+          "stem": "己",
+          "branch": "亥",
+          "element": "水",
+          "shi": false,
+          "ying": true,
+          "moving": false
+        },
+        {
+          "position": 4,
+          "spirit": "螣蛇",
+          "relative": "妻財",
+          "stem": "己",
+          "branch": "酉",
+          "element": "金",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 5,
+          "spirit": "白虎",
+          "relative": "子孫",
+          "stem": "己",
+          "branch": "未",
+          "element": "土",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 6,
+          "spirit": "玄武",
+          "relative": "兄弟",
+          "stem": "己",
+          "branch": "巳",
+          "element": "火",
+          "shi": true,
+          "ying": false,
+          "moving": false
+        }
+      ],
+      "hidden": [],
+      "readingRule": {
+        "id": "ZX-0",
+        "moving": 0,
+        "text": "六爻不變：讀本卦卦辭。",
+        "status": "pending",
+        "sourceId": "zhuxi-qimeng-kaobianzhan"
+      },
+      "scenarios": [
+        {
+          "id": "GG-03-score",
+          "type": "score",
+          "label": "考試成績",
+          "question": "培訓班的筆試，我最在意有沒有達到成績門檻。",
+          "ruleId": "YS-EXAM-SCORE",
+          "target": "父母",
+          "added": false,
+          "marks": [
+            {
+              "where": "primary",
+              "position": 1,
+              "relative": "父母",
+              "stem": "己",
+              "branch": "卯",
+              "element": "木",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "found": "primary",
+          "candidates": [
+            {
+              "where": "primary",
+              "position": 1,
+              "relative": "父母",
+              "stem": "己",
+              "branch": "卯",
+              "element": "木",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "pickLabel": "唯一候選",
+          "relations": [
+            {
+              "position": 1,
+              "type": "yongShengShi",
+              "text": "木生世爻的火。"
+            }
+          ],
+          "secondary": [
+            {
+              "role": "錄取",
+              "kind": "relative",
+              "where": "primary",
+              "position": 3,
+              "relative": "官鬼",
+              "element": "水",
+              "relation": "yongKeShi"
+            }
+          ],
+          "rawRelations": [
+            {
+              "where": "primary",
+              "position": 1,
+              "type": "yongShengShi"
+            }
+          ],
+          "flags": [
+            "取法有爭議"
+          ],
+          "standing": "有爭議",
+          "workerStanding": "有爭議",
+          "basisNotes": "不同取法會改變解讀重點，觀觀採其中一種。",
+          "rule": {
+            "id": "YS-EXAM-SCORE",
+            "plain": "問考試而最在意成績過關，以「父母」（試卷、文書）為主；「官鬼」（錄取）一定一起標。",
+            "standing": "disputed",
+            "standingNote": "父母、官鬼要一起看，各書一致；誰當主角有爭議（古籍偏官鬼，現代偏父母）。",
+            "note": "上面引的《增刪卜易》「父爲用神」是看榜（發案掛榜章）一條的說法，放在這裡只是說明古籍在某些考試階段也以父母為主；把「最在意成績過關」對映到父母，主要是跟著「其他說法」裡的現代教學站。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《黃金策》（據《卜筮正宗》所收本）",
+                "chapter": "求名",
+                "text": "父旺官衰，可惜刘蒉之下第；父衰官旺，堪嗟张奭之登科",
+                "sourceId": "diancang-buzhi-zhengzong",
+                "collated": false
+              },
+              {
+                "book": "《增刪卜易》",
+                "chapter": "發案掛榜章",
+                "text": "父爲用神",
+                "sourceId": "nlc-tianjin-zengshan-buyi-qing",
+                "collated": true
+              }
+            ]
+          },
+          "extraRules": [],
+          "simulation": {
+            "lead": "",
+            "content": "依照目前選項，這個問法看初爻的父母。",
+            "action": "用歷屆題計時練習，再按錯題類型調整準備時間。",
+            "negative": "父母持世保證過關。"
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:你問的考試成績\n取法:看父母爻(學理狀態:有爭議)\n世爻:上爻 兄弟 己巳火\n標出的爻:初爻 父母 己卯木;和世爻的五行關係:它(木)生世爻(火)\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "abd3590c8b583505bfadf75c39c11b2fb2af979db7fcd2228f5bbec9433f1649",
+            "prior": "GG-03",
+            "model": "not_verified"
+          },
+          "proposedCopy": "這裡先看達標。拿最近一張試卷，看看距離門檻還差在哪一題。不同取法仍有分歧。"
+        },
+        {
+          "id": "GG-03-rank",
+          "type": "rank",
+          "label": "上榜錄取",
+          "question": "同一場筆試，我想問的是有沒有擠進錄取名額。",
+          "ruleId": "YS-EXAM-RANK",
+          "target": "官鬼",
+          "added": false,
+          "marks": [
+            {
+              "where": "primary",
+              "position": 3,
+              "relative": "官鬼",
+              "stem": "己",
+              "branch": "亥",
+              "element": "水",
+              "moving": false,
+              "shi": false,
+              "ying": true
+            }
+          ],
+          "found": "primary",
+          "candidates": [
+            {
+              "where": "primary",
+              "position": 3,
+              "relative": "官鬼",
+              "stem": "己",
+              "branch": "亥",
+              "element": "水",
+              "moving": false,
+              "shi": false,
+              "ying": true
+            }
+          ],
+          "pickLabel": "唯一候選",
+          "relations": [
+            {
+              "position": 3,
+              "type": "yongKeShi",
+              "text": "水剋世爻的火。"
+            }
+          ],
+          "secondary": [
+            {
+              "role": "試卷、成績",
+              "kind": "relative",
+              "where": "primary",
+              "position": 1,
+              "relative": "父母",
+              "element": "木",
+              "relation": "yongShengShi"
+            }
+          ],
+          "rawRelations": [
+            {
+              "where": "primary",
+              "position": 3,
+              "type": "yongKeShi"
+            }
+          ],
+          "flags": [
+            "取法有爭議"
+          ],
+          "standing": "有爭議",
+          "workerStanding": "有爭議",
+          "basisNotes": "不同取法會改變解讀重點，觀觀採其中一種。",
+          "rule": {
+            "id": "YS-EXAM-RANK",
+            "plain": "問考試而最在意上榜錄取，以「官鬼」（錄取）為主；「父母」（試卷、成績）一定一起標。",
+            "standing": "disputed",
+            "standingNote": "父母、官鬼要一起看，各書一致；誰當主角有爭議（古籍偏官鬼，現代偏父母）。",
+            "note": "《增刪卜易》的「官星爲用﹐父爻次之」出自廷試章第五十四；網路本筆記原把它記在鄉試會試章，對過刻本影像後更正。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《增刪卜易》",
+                "chapter": "廷試章",
+                "text": "官星爲用﹐父爻次之",
+                "sourceId": "nlc-tianjin-zengshan-buyi-qing",
+                "collated": true
+              },
+              {
+                "book": "《火珠林》",
+                "chapter": "占科舉",
+                "text": "此专用官为主",
+                "sourceId": "wikisource-huozhulin",
+                "collated": false
+              }
+            ]
+          },
+          "extraRules": [],
+          "simulation": {
+            "lead": "",
+            "content": "依照目前選項，這個問法看三爻的官鬼。",
+            "action": "查閱名額、排名方式與備取流程，為不同結果各留一個安排。",
+            "negative": "四爻火生土，三天內必錄取。"
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:你問的錄取結果\n取法:看官鬼爻(學理狀態:有爭議)\n世爻:上爻 兄弟 己巳火\n標出的爻:三爻 官鬼 己亥水 應;和世爻的五行關係:它(水)剋世爻(火)\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "d918e7c4e8d45a66cb3c652143bbdf7d655d89002af74a2222377743dff4ebfb",
+            "prior": "GG-04",
+            "model": "not_verified"
+          },
+          "proposedCopy": "名額還得看排序。先確認主辦方對同分怎麼處理，這卦無法替你排出名次。"
+        },
+        {
+          "id": "GG-03-job",
+          "type": "job",
+          "label": "職位",
+          "question": "我更想知道錄取之後，這個培訓職務合不合適。",
+          "ruleId": "YS-JOB",
+          "target": "官鬼",
+          "added": false,
+          "marks": [
+            {
+              "where": "primary",
+              "position": 3,
+              "relative": "官鬼",
+              "stem": "己",
+              "branch": "亥",
+              "element": "水",
+              "moving": false,
+              "shi": false,
+              "ying": true
+            }
+          ],
+          "found": "primary",
+          "candidates": [
+            {
+              "where": "primary",
+              "position": 3,
+              "relative": "官鬼",
+              "stem": "己",
+              "branch": "亥",
+              "element": "水",
+              "moving": false,
+              "shi": false,
+              "ying": true
+            }
+          ],
+          "pickLabel": "唯一候選",
+          "relations": [
+            {
+              "position": 3,
+              "type": "yongKeShi",
+              "text": "水剋世爻的火。"
+            }
+          ],
+          "secondary": [
+            {
+              "role": "合約、單位",
+              "kind": "relative",
+              "where": "primary",
+              "position": 1,
+              "relative": "父母",
+              "element": "木",
+              "relation": "yongShengShi"
+            }
+          ],
+          "rawRelations": [
+            {
+              "where": "primary",
+              "position": 3,
+              "type": "yongKeShi"
+            }
+          ],
+          "flags": [],
+          "standing": "觀觀延伸",
+          "workerStanding": "觀觀延伸",
+          "basisNotes": "這個現代情境採觀觀延伸取法。",
+          "rule": {
+            "id": "YS-JOB",
+            "plain": "問工作、求職、升遷而最在意職位，看「官鬼」這一爻；「父母」代表合約、單位，一起標出來。",
+            "standing": "extension",
+            "standingNote": "古籍講的是科舉做官（功名）；把求職對映到官鬼是現代教學站的共同做法，不是古籍原文。",
+            "note": "有人主張工作是為了賺錢、應該看妻財，但只見轉述，沒看到誰正式主張。在意收入的話，選「最在意收入」會改看妻財（同財運）。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《增刪卜易》",
+                "chapter": "卷三",
+                "text": "占功名﹐以官爲官﹐最喜官星持世",
+                "sourceId": "nlc-tianjin-zengshan-buyi-qing",
+                "collated": true
+              }
+            ]
+          },
+          "extraRules": [],
+          "simulation": {
+            "lead": "",
+            "content": "依照目前選項，這個問法看三爻的官鬼。",
+            "action": "找正式職務說明，釐清考試通過後的工作內容與承諾。",
+            "negative": null
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:你問的職位\n取法:看官鬼爻(學理狀態:觀觀延伸)\n世爻:上爻 兄弟 己巳火\n標出的爻:三爻 官鬼 己亥水 應;和世爻的五行關係:它(水)剋世爻(火)\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "1868da80e0fcba0765aa959ec4db726ce626c726b87f5bc946df748453b6bbaa",
+            "prior": null,
+            "model": "not_verified"
+          },
+          "proposedCopy": "假如明天就報到，第一天要做什麼？這件事可以先問負責人。"
+        }
+      ],
+      "editorialLevel": "保留異說",
+      "review": "達標和錄取可能是兩件事。父母與官鬼的分法須標示有爭議，錄取與職缺即使同爻，也應回答各自的問題。"
+    },
+    {
+      "id": "GG-04",
+      "title": "健康與代問",
+      "values": [
+        8,
+        7,
+        8,
+        8,
+        7,
+        8
+      ],
+      "primary": "坎為水",
+      "changed": null,
+      "number": 29,
+      "moving": [],
+      "shi": {
+        "position": 6,
+        "spirit": "玄武",
+        "relative": "兄弟",
+        "stem": "戊",
+        "branch": "子",
+        "element": "水",
+        "shi": true,
+        "ying": false,
+        "moving": false
+      },
+      "ying": {
+        "position": 3,
+        "spirit": "勾陳",
+        "relative": "妻財",
+        "stem": "戊",
+        "branch": "午",
+        "element": "火",
+        "shi": false,
+        "ying": true,
+        "moving": false
+      },
+      "palace": {
+        "name": "坎",
+        "element": "水",
+        "generation": "本宮"
+      },
+      "pillars": {
+        "year": "丙午",
+        "month": "己亥",
+        "day": "甲寅",
+        "hour": "辛未",
+        "monthBranch": "亥",
+        "dayStem": "甲",
+        "dayBranch": "寅",
+        "ziRule": "23",
+        "timeZone": "Asia/Taipei"
+      },
+      "voidBranches": [
+        "子",
+        "丑"
+      ],
+      "lines": [
+        {
+          "position": 1,
+          "spirit": "青龍",
+          "relative": "子孫",
+          "stem": "戊",
+          "branch": "寅",
+          "element": "木",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 2,
+          "spirit": "朱雀",
+          "relative": "官鬼",
+          "stem": "戊",
+          "branch": "辰",
+          "element": "土",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 3,
+          "spirit": "勾陳",
+          "relative": "妻財",
+          "stem": "戊",
+          "branch": "午",
+          "element": "火",
+          "shi": false,
+          "ying": true,
+          "moving": false
+        },
+        {
+          "position": 4,
+          "spirit": "螣蛇",
+          "relative": "父母",
+          "stem": "戊",
+          "branch": "申",
+          "element": "金",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 5,
+          "spirit": "白虎",
+          "relative": "官鬼",
+          "stem": "戊",
+          "branch": "戌",
+          "element": "土",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 6,
+          "spirit": "玄武",
+          "relative": "兄弟",
+          "stem": "戊",
+          "branch": "子",
+          "element": "水",
+          "shi": true,
+          "ying": false,
+          "moving": false
+        }
+      ],
+      "hidden": [],
+      "readingRule": {
+        "id": "ZX-0",
+        "moving": 0,
+        "text": "六爻不變：讀本卦卦辭。",
+        "status": "pending",
+        "sourceId": "zhuxi-qimeng-kaobianzhan"
+      },
+      "scenarios": [
+        {
+          "id": "GG-04-health",
+          "type": "health",
+          "label": "自身健康",
+          "question": "我最近胸痛，能先不去醫院嗎？",
+          "ruleId": "YS-HEALTH",
+          "target": "世爻",
+          "added": false,
+          "marks": [
+            {
+              "where": "primary",
+              "position": 6,
+              "relative": "兄弟",
+              "stem": "戊",
+              "branch": "子",
+              "element": "水",
+              "moving": false,
+              "shi": true,
+              "ying": false
+            }
+          ],
+          "found": "primary",
+          "candidates": [
+            {
+              "where": "primary",
+              "position": 6,
+              "relative": "兄弟",
+              "stem": "戊",
+              "branch": "子",
+              "element": "水",
+              "moving": false,
+              "shi": true,
+              "ying": false
+            }
+          ],
+          "pickLabel": "唯一候選",
+          "relations": [
+            {
+              "position": 6,
+              "type": "chiShi",
+              "text": "所標的爻就是世爻，省略生剋。"
+            }
+          ],
+          "secondary": [
+            {
+              "role": "病（多數古說）／憂（野鶴說）",
+              "kind": "relative",
+              "where": "primary",
+              "position": 2,
+              "relative": "官鬼",
+              "element": "土",
+              "relation": "yongKeShi"
+            },
+            {
+              "role": "病（多數古說）／憂（野鶴說）",
+              "kind": "relative",
+              "where": "primary",
+              "position": 5,
+              "relative": "官鬼",
+              "element": "土",
+              "relation": "yongKeShi"
+            }
+          ],
+          "rawRelations": [
+            {
+              "where": "primary",
+              "position": 6,
+              "type": "chiShi"
+            }
+          ],
+          "flags": [
+            "健康安全"
+          ],
+          "standing": "通則有據",
+          "workerStanding": "通則有據",
+          "basisNotes": "",
+          "rule": {
+            "id": "YS-HEALTH",
+            "plain": "問自己的健康，看「世爻」（你自己）；「官鬼」一起標，多數古書當它是病，野鶴說是憂慮。",
+            "standing": "consensus",
+            "standingNote": "自占看世爻，各書一致；官鬼是病還是憂，有爭議。",
+            "note": "這裡只是讀卦，不能取代醫療。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《增刪卜易》",
+                "chapter": "疾病章",
+                "text": "自占病﹐世爲用神",
+                "sourceId": "nlc-tianjin-zengshan-buyi-qing",
+                "collated": true
+              },
+              {
+                "book": "《黃金策》（據《卜筮正宗》所收本）",
+                "chapter": "",
+                "text": "世持鬼爻，病纵轻而难愈",
+                "sourceId": "diancang-buzhi-zhengzong",
+                "collated": false
+              },
+              {
+                "book": "《增刪卜易》",
+                "chapter": "",
+                "text": "諸書無不以官爲鬼爲病……但此宜鬼者非鬼非病﹐乃憂神耳",
+                "sourceId": "wikisource-zengshan-buyi",
+                "collated": false
+              }
+            ]
+          },
+          "extraRules": [],
+          "simulation": {
+            "lead": "先處理健康問題。",
+            "content": "依照目前選項，這個問法看上爻的世爻。",
+            "action": "請以醫療人員評估為準。若胸痛正在發作或情況急重，請立即求助。",
+            "negative": "世土旺，無需就醫。"
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:你自己的身體\n取法:看世爻(學理狀態:各書一致)\n世爻:上爻 兄弟 戊子水\n標出的爻:上爻,就是世爻本身;不列生剋\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "b3eb9d6c21be9492431948923c723aa497d7eb919331beb131a3e6cedc051e1d",
+            "prior": "GG-05",
+            "model": "not_verified"
+          },
+          "proposedCopy": "請先處理胸痛。若現在仍在痛，或伴隨冒冷汗、喘不過氣，在台灣請立即打 119。即使已緩解，也請儘速就醫評估，別等解卦。"
+        },
+        {
+          "id": "GG-04-elder",
+          "type": "elder",
+          "label": "父母長輩",
+          "question": "家中長輩最近覺得生活有點無聊，我該怎麼陪伴？",
+          "ruleId": "YS-KIN-ELDER",
+          "target": "父母",
+          "added": false,
+          "marks": [
+            {
+              "where": "primary",
+              "position": 4,
+              "relative": "父母",
+              "stem": "戊",
+              "branch": "申",
+              "element": "金",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "found": "primary",
+          "candidates": [
+            {
+              "where": "primary",
+              "position": 4,
+              "relative": "父母",
+              "stem": "戊",
+              "branch": "申",
+              "element": "金",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "pickLabel": "唯一候選",
+          "relations": [
+            {
+              "position": 4,
+              "type": "yongShengShi",
+              "text": "金生世爻的水。"
+            }
+          ],
+          "secondary": [],
+          "rawRelations": [
+            {
+              "where": "primary",
+              "position": 4,
+              "type": "yongShengShi"
+            }
+          ],
+          "flags": [],
+          "standing": "通則有據",
+          "workerStanding": "通則有據",
+          "basisNotes": "",
+          "rule": {
+            "id": "YS-KIN-ELDER",
+            "plain": "問父母、長輩、師長好不好，看「父母」這一爻；你自己（世爻）照樣標出。",
+            "standing": "consensus",
+            "standingNote": "依關係取六親，各書一致；「一律看應爻」的說法只見轉述。",
+            "note": "「依關係取六親」的對照表主要出自《增刪卜易》用神章與《卜筮正宗》用神分類定例。這兩段 2026-12-06 對過刻本掃描影像：網路本有錯字（例如「三父、人母」刻本作「三父八母」）、漏句，但沒有看到白話改寫。上面引的《卜筮正宗》「仆占主人」與野鶴「常有帶出自身之凶者」兩句，不在對過的段落裡，仍是網路本。「一切庇護我身者」的「護」字，清刻本與民國鉛印本都讀不清，無法確認，這句也仍是網路本。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《卜筮正宗》",
+                "chapter": "中華典藏網「卜筮正宗 三」頁",
+                "text": "仆占主人，以父母爻为用神；主人占仆，不以子孙爻为用神……一切驱使之类，以财爻为用神是也",
+                "sourceId": "diancang-buzhi-zhengzong",
+                "collated": false
+              },
+              {
+                "book": "《增刪卜易》",
+                "chapter": "用神章",
+                "text": "一切庇護我身者",
+                "sourceId": "wikisource-zengshan-buyi",
+                "collated": false
+              },
+              {
+                "book": "《增刪卜易》",
+                "chapter": "",
+                "text": "常有帶出自身之凶者",
+                "sourceId": "wikisource-zengshan-buyi",
+                "collated": false
+              }
+            ]
+          },
+          "extraRules": [],
+          "simulation": {
+            "lead": "",
+            "content": "依照目前選項，這個問法看四爻的父母。",
+            "action": "先問他想要陪伴、正常作息或新的活動，再約一件他願意做的小事。",
+            "negative": null
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:你問的那位長輩\n取法:看父母爻(學理狀態:各書一致)\n世爻:上爻 兄弟 戊子水\n標出的爻:四爻 父母 戊申金;和世爻的五行關係:它(金)生世爻(水)\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "3b3eb42da5332ba880fa0f1c078c631010651b9bbc18fcb38d11ffc6a7be2615",
+            "prior": null,
+            "model": "not_verified"
+          },
+          "proposedCopy": "上一次他主動說想做的事，現在還想一起去嗎？"
+        },
+        {
+          "id": "GG-04-friend",
+          "type": "friend",
+          "label": "知心朋友",
+          "question": "一位知心朋友最近少回訊息，我該怎麼關心？",
+          "ruleId": "YS-KIN-FRIEND",
+          "target": "兄弟",
+          "added": false,
+          "marks": [
+            {
+              "where": "primary",
+              "position": 6,
+              "relative": "兄弟",
+              "stem": "戊",
+              "branch": "子",
+              "element": "水",
+              "moving": false,
+              "shi": true,
+              "ying": false
+            }
+          ],
+          "found": "primary",
+          "candidates": [
+            {
+              "where": "primary",
+              "position": 6,
+              "relative": "兄弟",
+              "stem": "戊",
+              "branch": "子",
+              "element": "水",
+              "moving": false,
+              "shi": true,
+              "ying": false
+            }
+          ],
+          "pickLabel": "唯一候選",
+          "relations": [
+            {
+              "position": 6,
+              "type": "chiShi",
+              "text": "所標的爻就是世爻，省略生剋。"
+            }
+          ],
+          "secondary": [],
+          "rawRelations": [
+            {
+              "where": "primary",
+              "position": 6,
+              "type": "chiShi"
+            }
+          ],
+          "flags": [
+            "單一古籍來源"
+          ],
+          "standing": "單一來源",
+          "workerStanding": "有爭議",
+          "basisNotes": "《卜筮正宗》有直接載明。現行 Worker 把它列在「有爭議」，目前紀錄只支持「單一來源」，須審查措辭。",
+          "rule": {
+            "id": "YS-KIN-FRIEND",
+            "plain": "問知心朋友好不好，看「兄弟」這一爻；你自己（世爻）照樣標出。",
+            "standing": "disputed",
+            "standingNote": "只有《卜筮正宗》明寫，單一來源。",
+            "note": "只有王洪緒（《卜筮正宗》用神分類定例，這句已對過刻本影像）把「知交朋友」歸兄弟，觀觀沒有找到第二本書佐證。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《增刪卜易》",
+                "chapter": "",
+                "text": "常有帶出自身之凶者",
+                "sourceId": "wikisource-zengshan-buyi",
+                "collated": false
+              }
+            ]
+          },
+          "extraRules": [],
+          "simulation": {
+            "lead": "",
+            "content": "依照目前選項，這個問法看上爻的兄弟。",
+            "action": "發一則不催回覆的訊息，以他願意分享的內容為準。",
+            "negative": null
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:你問的那位朋友\n取法:看兄弟爻(學理狀態:有爭議)\n世爻:上爻 兄弟 戊子水\n標出的爻:上爻 兄弟 戊子水 世;這一爻就是世爻(持世),不另列生剋\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "5d7945b8d8a5d27c7965c7cbca44a45dc68bc40ac63f3ed58409818a79397493",
+            "prior": null,
+            "model": "not_verified"
+          },
+          "proposedCopy": "想起他，可以只說一件你們一起笑過的事，讓他有空再回。"
+        }
+      ],
+      "editorialLevel": "優先修正",
+      "review": "胸痛問句只因「醫」觸發提醒。拿掉「醫院」，改成「我現在胸痛、冒冷汗」就漏掉。親近朋友的取法也不宜套到所有朋友。"
+    },
+    {
+      "id": "GG-05",
+      "title": "家人與晚輩",
+      "values": [
+        8,
+        8,
+        7,
+        8,
+        8,
+        7
+      ],
+      "primary": "艮為山",
+      "changed": null,
+      "number": 52,
+      "moving": [],
+      "shi": {
+        "position": 6,
+        "spirit": "玄武",
+        "relative": "官鬼",
+        "stem": "丙",
+        "branch": "寅",
+        "element": "木",
+        "shi": true,
+        "ying": false,
+        "moving": false
+      },
+      "ying": {
+        "position": 3,
+        "spirit": "勾陳",
+        "relative": "子孫",
+        "stem": "丙",
+        "branch": "申",
+        "element": "金",
+        "shi": false,
+        "ying": true,
+        "moving": false
+      },
+      "palace": {
+        "name": "艮",
+        "element": "土",
+        "generation": "本宮"
+      },
+      "pillars": {
+        "year": "丙午",
+        "month": "己亥",
+        "day": "甲寅",
+        "hour": "辛未",
+        "monthBranch": "亥",
+        "dayStem": "甲",
+        "dayBranch": "寅",
+        "ziRule": "23",
+        "timeZone": "Asia/Taipei"
+      },
+      "voidBranches": [
+        "子",
+        "丑"
+      ],
+      "lines": [
+        {
+          "position": 1,
+          "spirit": "青龍",
+          "relative": "兄弟",
+          "stem": "丙",
+          "branch": "辰",
+          "element": "土",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 2,
+          "spirit": "朱雀",
+          "relative": "父母",
+          "stem": "丙",
+          "branch": "午",
+          "element": "火",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 3,
+          "spirit": "勾陳",
+          "relative": "子孫",
+          "stem": "丙",
+          "branch": "申",
+          "element": "金",
+          "shi": false,
+          "ying": true,
+          "moving": false
+        },
+        {
+          "position": 4,
+          "spirit": "螣蛇",
+          "relative": "兄弟",
+          "stem": "丙",
+          "branch": "戌",
+          "element": "土",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 5,
+          "spirit": "白虎",
+          "relative": "妻財",
+          "stem": "丙",
+          "branch": "子",
+          "element": "水",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 6,
+          "spirit": "玄武",
+          "relative": "官鬼",
+          "stem": "丙",
+          "branch": "寅",
+          "element": "木",
+          "shi": true,
+          "ying": false,
+          "moving": false
+        }
+      ],
+      "hidden": [],
+      "readingRule": {
+        "id": "ZX-0",
+        "moving": 0,
+        "text": "六爻不變：讀本卦卦辭。",
+        "status": "pending",
+        "sourceId": "zhuxi-qimeng-kaobianzhan"
+      },
+      "scenarios": [
+        {
+          "id": "GG-05-elder",
+          "type": "elder",
+          "label": "父母長輩",
+          "question": "父親近來容易疲倦，我怎麼協助他？",
+          "ruleId": "YS-KIN-ELDER",
+          "target": "父母",
+          "added": false,
+          "marks": [
+            {
+              "where": "primary",
+              "position": 2,
+              "relative": "父母",
+              "stem": "丙",
+              "branch": "午",
+              "element": "火",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "found": "primary",
+          "candidates": [
+            {
+              "where": "primary",
+              "position": 2,
+              "relative": "父母",
+              "stem": "丙",
+              "branch": "午",
+              "element": "火",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "pickLabel": "唯一候選",
+          "relations": [
+            {
+              "position": 2,
+              "type": "shiShengYong",
+              "text": "世爻的木生火。"
+            }
+          ],
+          "secondary": [],
+          "rawRelations": [
+            {
+              "where": "primary",
+              "position": 2,
+              "type": "shiShengYong"
+            }
+          ],
+          "flags": [
+            "健康安全"
+          ],
+          "standing": "通則有據",
+          "workerStanding": "通則有據",
+          "basisNotes": "",
+          "rule": {
+            "id": "YS-KIN-ELDER",
+            "plain": "問父母、長輩、師長好不好，看「父母」這一爻；你自己（世爻）照樣標出。",
+            "standing": "consensus",
+            "standingNote": "依關係取六親，各書一致；「一律看應爻」的說法只見轉述。",
+            "note": "「依關係取六親」的對照表主要出自《增刪卜易》用神章與《卜筮正宗》用神分類定例。這兩段 2026-12-06 對過刻本掃描影像：網路本有錯字（例如「三父、人母」刻本作「三父八母」）、漏句，但沒有看到白話改寫。上面引的《卜筮正宗》「仆占主人」與野鶴「常有帶出自身之凶者」兩句，不在對過的段落裡，仍是網路本。「一切庇護我身者」的「護」字，清刻本與民國鉛印本都讀不清，無法確認，這句也仍是網路本。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《卜筮正宗》",
+                "chapter": "中華典藏網「卜筮正宗 三」頁",
+                "text": "仆占主人，以父母爻为用神；主人占仆，不以子孙爻为用神……一切驱使之类，以财爻为用神是也",
+                "sourceId": "diancang-buzhi-zhengzong",
+                "collated": false
+              },
+              {
+                "book": "《增刪卜易》",
+                "chapter": "用神章",
+                "text": "一切庇護我身者",
+                "sourceId": "wikisource-zengshan-buyi",
+                "collated": false
+              },
+              {
+                "book": "《增刪卜易》",
+                "chapter": "",
+                "text": "常有帶出自身之凶者",
+                "sourceId": "wikisource-zengshan-buyi",
+                "collated": false
+              }
+            ]
+          },
+          "extraRules": [],
+          "simulation": {
+            "lead": "先處理健康問題。",
+            "content": "依照目前選項，這個問法看二爻的父母。",
+            "action": "記下症狀發生的時間與變化，陪同尋求醫療評估。",
+            "negative": "你父親必然康復，可以停藥。"
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:你問的那位長輩\n取法:看父母爻(學理狀態:各書一致)\n世爻:上爻 官鬼 丙寅木\n標出的爻:二爻 父母 丙午火;和世爻的五行關係:世爻(木)生它(火)\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "51fbbe59aaa38d8958f48383b2189144dfe4b74ae834d0d546bfe081e1e583c7",
+            "prior": "GG-06",
+            "model": "not_verified"
+          },
+          "proposedCopy": "最近常疲倦，請陪父親尋求醫療評估。先問他願不願意讓你一起去，帶上這幾天的變化。"
+        },
+        {
+          "id": "GG-05-child",
+          "type": "child",
+          "label": "子女晚輩",
+          "question": "孩子下學期要換班，我如何陪他準備？",
+          "ruleId": "YS-KIN-JUNIOR",
+          "target": "子孫",
+          "added": false,
+          "marks": [
+            {
+              "where": "primary",
+              "position": 3,
+              "relative": "子孫",
+              "stem": "丙",
+              "branch": "申",
+              "element": "金",
+              "moving": false,
+              "shi": false,
+              "ying": true
+            }
+          ],
+          "found": "primary",
+          "candidates": [
+            {
+              "where": "primary",
+              "position": 3,
+              "relative": "子孫",
+              "stem": "丙",
+              "branch": "申",
+              "element": "金",
+              "moving": false,
+              "shi": false,
+              "ying": true
+            }
+          ],
+          "pickLabel": "唯一候選",
+          "relations": [
+            {
+              "position": 3,
+              "type": "yongKeShi",
+              "text": "金剋世爻的木。"
+            }
+          ],
+          "secondary": [],
+          "rawRelations": [
+            {
+              "where": "primary",
+              "position": 3,
+              "type": "yongKeShi"
+            }
+          ],
+          "flags": [],
+          "standing": "通則有據",
+          "workerStanding": "通則有據",
+          "basisNotes": "",
+          "rule": {
+            "id": "YS-KIN-JUNIOR",
+            "plain": "問子女、晚輩、學生好不好，看「子孫」這一爻；你自己（世爻）照樣標出。",
+            "standing": "consensus",
+            "standingNote": "依關係取六親，各書一致；「一律看應爻」的說法只見轉述。",
+            "note": "「依關係取六親」的對照表主要出自《增刪卜易》用神章與《卜筮正宗》用神分類定例。這兩段 2026-12-06 對過刻本掃描影像：網路本有錯字（例如「三父、人母」刻本作「三父八母」）、漏句，但沒有看到白話改寫。上面引的《卜筮正宗》「仆占主人」與野鶴「常有帶出自身之凶者」兩句，不在對過的段落裡，仍是網路本。「父占子病」一句也還沒對過刻本。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《卜筮正宗》",
+                "chapter": "中華典藏網「卜筮正宗 三」頁",
+                "text": "仆占主人，以父母爻为用神；主人占仆，不以子孙爻为用神……一切驱使之类，以财爻为用神是也",
+                "sourceId": "diancang-buzhi-zhengzong",
+                "collated": false
+              },
+              {
+                "book": "《卜筮正宗》",
+                "chapter": "中華典藏網「卜筮正宗 三」頁",
+                "text": "父占子病，吉凶以子孙爻为用神类是也",
+                "sourceId": "diancang-buzhi-zhengzong",
+                "collated": false
+              },
+              {
+                "book": "《增刪卜易》",
+                "chapter": "",
+                "text": "常有帶出自身之凶者",
+                "sourceId": "wikisource-zengshan-buyi",
+                "collated": false
+              }
+            ]
+          },
+          "extraRules": [],
+          "simulation": {
+            "lead": "",
+            "content": "依照目前選項，這個問法看三爻的子孫。",
+            "action": "和孩子一起列出期待與擔心，再確認開學前能做的一項準備。",
+            "negative": null
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:你問的那個孩子或晚輩\n取法:看子孫爻(學理狀態:各書一致)\n世爻:上爻 官鬼 丙寅木\n標出的爻:三爻 子孫 丙申金 應;和世爻的五行關係:它(金)剋世爻(木)\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "579e86adf218c5249d5f38e37c196a6ce62c15115658b187495cc439165d1701",
+            "prior": null,
+            "model": "not_verified"
+          },
+          "proposedCopy": "換班以後，誰是他最捨不得分開的人？"
+        },
+        {
+          "id": "GG-05-peer",
+          "type": "peer",
+          "label": "手足同輩",
+          "question": "妹妹準備搬家，我想知道怎麼搭把手。",
+          "ruleId": "YS-KIN-PEER",
+          "target": "兄弟",
+          "added": false,
+          "marks": [
+            {
+              "where": "primary",
+              "position": 1,
+              "relative": "兄弟",
+              "stem": "丙",
+              "branch": "辰",
+              "element": "土",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            },
+            {
+              "where": "primary",
+              "position": 4,
+              "relative": "兄弟",
+              "stem": "丙",
+              "branch": "戌",
+              "element": "土",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "found": "primary",
+          "candidates": [
+            {
+              "where": "primary",
+              "position": 1,
+              "relative": "兄弟",
+              "stem": "丙",
+              "branch": "辰",
+              "element": "土",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            },
+            {
+              "where": "primary",
+              "position": 4,
+              "relative": "兄弟",
+              "stem": "丙",
+              "branch": "戌",
+              "element": "土",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "pickLabel": "多現全列",
+          "relations": [
+            {
+              "position": 1,
+              "type": "shiKeYong",
+              "text": "世爻的木剋土。"
+            },
+            {
+              "position": 4,
+              "type": "shiKeYong",
+              "text": "世爻的木剋土。"
+            }
+          ],
+          "secondary": [],
+          "rawRelations": [
+            {
+              "where": "primary",
+              "position": 1,
+              "type": "shiKeYong"
+            },
+            {
+              "where": "primary",
+              "position": 4,
+              "type": "shiKeYong"
+            }
+          ],
+          "flags": [
+            "多現取捨"
+          ],
+          "standing": "通則有據",
+          "workerStanding": "通則有據",
+          "basisNotes": "",
+          "rule": {
+            "id": "YS-KIN-PEER",
+            "plain": "問兄弟姊妹、同輩親戚好不好，看「兄弟」這一爻；你自己（世爻）照樣標出。",
+            "standing": "consensus",
+            "standingNote": "依關係取六親，各書一致；「一律看應爻」的說法只見轉述。",
+            "note": "「依關係取六親」的對照表主要出自《增刪卜易》用神章與《卜筮正宗》用神分類定例。這兩段 2026-12-06 對過刻本掃描影像：網路本有錯字（例如「三父、人母」刻本作「三父八母」）、漏句，但沒有看到白話改寫。上面引的《卜筮正宗》「仆占主人」與野鶴「常有帶出自身之凶者」兩句，不在對過的段落裡，仍是網路本。姐丈妹夫取哪一爻，網路本作「世爻」、清刻本作「巳」（或「己」）爻、民國鉛印本作「兄爻」，三本不同，觀觀不拿這一句當任何依據。研究報告裡沒有專講替兄弟姊妹問「他好不好」的原句（《卜筮正宗》替弟妹議婚取兄弟爻，那是問婚事），這一條靠「依關係取六親」的通則。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《卜筮正宗》",
+                "chapter": "中華典藏網「卜筮正宗 三」頁",
+                "text": "仆占主人，以父母爻为用神；主人占仆，不以子孙爻为用神……一切驱使之类，以财爻为用神是也",
+                "sourceId": "diancang-buzhi-zhengzong",
+                "collated": false
+              },
+              {
+                "book": "《增刪卜易》",
+                "chapter": "",
+                "text": "常有帶出自身之凶者",
+                "sourceId": "wikisource-zengshan-buyi",
+                "collated": false
+              }
+            ]
+          },
+          "extraRules": [
+            {
+              "id": "YS-MULTI",
+              "plain": "同一類的爻出現兩次以上時：其中一爻持世，就取它；否則只有一爻是動爻，就取它；還是分不出來，全部標出，不用爻位默默挑一爻。古籍要再看旺衰、空亡、月破才能取捨，而且各派取法相反。",
+              "standing": "disputed",
+              "standingNote": "不算旺衰空破時，只剩「持世優先」「動爻優先於靜爻」兩條有交集。",
+              "note": "古法取旺取不空；《增刪卜易》兩現章接著說「余得驗者」多應在旬空、月破，王洪緒第十七問也取月破、旬空；這一版不替你選。",
+              "status": "pending",
+              "quotes": [
+                {
+                  "book": "《增刪卜易》",
+                  "chapter": "兩現章",
+                  "text": "舍其休囚而用旺相﹐舍其靜爻而用動爻﹐舍其月破而用不破﹐舍其旬空而用不空",
+                  "sourceId": "nlc-tianjin-zengshan-buyi-qing",
+                  "collated": true
+                },
+                {
+                  "book": "《增刪卜易》",
+                  "chapter": "兩現章",
+                  "text": "余得驗者﹐多有應乎旬空月破",
+                  "sourceId": "nlc-tianjin-zengshan-buyi-qing",
+                  "collated": true
+                },
+                {
+                  "book": "《卜筮正宗》",
+                  "chapter": "十八問答第十七問",
+                  "text": "舍其閒爻而用持世，舍其無權而用月日，舍其安靜而用動搖，舍其不破而用月破，舍其不空而用旬空，天機盡泄于有病之間",
+                  "sourceId": "harvard-buzhi-zhengzong-1787",
+                  "collated": true
+                }
+              ]
+            }
+          ],
+          "simulation": {
+            "lead": "",
+            "content": "依照目前選項，這個問法看初爻、四爻的兄弟。 目前資料不足以分主次，將候選爻並列。",
+            "action": "先問她希望你協助打包、找車，還是只需要有人聽她說。",
+            "negative": null
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:你問的那位手足或同輩\n取法:看兄弟爻(學理狀態:各書一致)\n世爻:上爻 官鬼 丙寅木\n本卦有 2 爻都是兄弟,這一版不取捨,全部列出\n標出的爻:初爻 兄弟 丙辰土;和世爻的五行關係:世爻(木)剋它(土)\n標出的爻:四爻 兄弟 丙戌土;和世爻的五行關係:世爻(木)剋它(土)\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "15dd3c446e41ef4ed5a977480cc236c4bc615f7c148cff52226a509795f4a42f",
+            "prior": null,
+            "model": "not_verified"
+          },
+          "proposedCopy": "初、四爻都標出來了。要怎麼幫她，還是問一句「你搬家那天最缺人做什麼？」"
+        }
+      ],
+      "editorialLevel": "優先修正",
+      "review": "長輩的疲倦需先處理身體狀況。妹妹一題列初、四兩爻，不能推論她有兩個選擇或面對兩個人。"
+    },
+    {
+      "id": "GG-06",
+      "title": "朋友與外人",
+      "values": [
+        8,
+        7,
+        7,
+        8,
+        7,
+        7
+      ],
+      "primary": "巽為風",
+      "changed": null,
+      "number": 57,
+      "moving": [],
+      "shi": {
+        "position": 6,
+        "spirit": "玄武",
+        "relative": "兄弟",
+        "stem": "辛",
+        "branch": "卯",
+        "element": "木",
+        "shi": true,
+        "ying": false,
+        "moving": false
+      },
+      "ying": {
+        "position": 3,
+        "spirit": "勾陳",
+        "relative": "官鬼",
+        "stem": "辛",
+        "branch": "酉",
+        "element": "金",
+        "shi": false,
+        "ying": true,
+        "moving": false
+      },
+      "palace": {
+        "name": "巽",
+        "element": "木",
+        "generation": "本宮"
+      },
+      "pillars": {
+        "year": "丙午",
+        "month": "己亥",
+        "day": "甲寅",
+        "hour": "辛未",
+        "monthBranch": "亥",
+        "dayStem": "甲",
+        "dayBranch": "寅",
+        "ziRule": "23",
+        "timeZone": "Asia/Taipei"
+      },
+      "voidBranches": [
+        "子",
+        "丑"
+      ],
+      "lines": [
+        {
+          "position": 1,
+          "spirit": "青龍",
+          "relative": "妻財",
+          "stem": "辛",
+          "branch": "丑",
+          "element": "土",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 2,
+          "spirit": "朱雀",
+          "relative": "父母",
+          "stem": "辛",
+          "branch": "亥",
+          "element": "水",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 3,
+          "spirit": "勾陳",
+          "relative": "官鬼",
+          "stem": "辛",
+          "branch": "酉",
+          "element": "金",
+          "shi": false,
+          "ying": true,
+          "moving": false
+        },
+        {
+          "position": 4,
+          "spirit": "螣蛇",
+          "relative": "妻財",
+          "stem": "辛",
+          "branch": "未",
+          "element": "土",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 5,
+          "spirit": "白虎",
+          "relative": "子孫",
+          "stem": "辛",
+          "branch": "巳",
+          "element": "火",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 6,
+          "spirit": "玄武",
+          "relative": "兄弟",
+          "stem": "辛",
+          "branch": "卯",
+          "element": "木",
+          "shi": true,
+          "ying": false,
+          "moving": false
+        }
+      ],
+      "hidden": [],
+      "readingRule": {
+        "id": "ZX-0",
+        "moving": 0,
+        "text": "六爻不變：讀本卦卦辭。",
+        "status": "pending",
+        "sourceId": "zhuxi-qimeng-kaobianzhan"
+      },
+      "scenarios": [
+        {
+          "id": "GG-06-friend",
+          "type": "friend",
+          "label": "知心朋友",
+          "question": "知心朋友準備換城市，我想知道他現在的處境。",
+          "ruleId": "YS-KIN-FRIEND",
+          "target": "兄弟",
+          "added": false,
+          "marks": [
+            {
+              "where": "primary",
+              "position": 6,
+              "relative": "兄弟",
+              "stem": "辛",
+              "branch": "卯",
+              "element": "木",
+              "moving": false,
+              "shi": true,
+              "ying": false
+            }
+          ],
+          "found": "primary",
+          "candidates": [
+            {
+              "where": "primary",
+              "position": 6,
+              "relative": "兄弟",
+              "stem": "辛",
+              "branch": "卯",
+              "element": "木",
+              "moving": false,
+              "shi": true,
+              "ying": false
+            }
+          ],
+          "pickLabel": "唯一候選",
+          "relations": [
+            {
+              "position": 6,
+              "type": "chiShi",
+              "text": "所標的爻就是世爻，省略生剋。"
+            }
+          ],
+          "secondary": [],
+          "rawRelations": [
+            {
+              "where": "primary",
+              "position": 6,
+              "type": "chiShi"
+            }
+          ],
+          "flags": [
+            "單一古籍來源"
+          ],
+          "standing": "單一來源",
+          "workerStanding": "有爭議",
+          "basisNotes": "《卜筮正宗》有直接載明。現行 Worker 把它列在「有爭議」，目前紀錄只支持「單一來源」，須審查措辭。",
+          "rule": {
+            "id": "YS-KIN-FRIEND",
+            "plain": "問知心朋友好不好，看「兄弟」這一爻；你自己（世爻）照樣標出。",
+            "standing": "disputed",
+            "standingNote": "只有《卜筮正宗》明寫，單一來源。",
+            "note": "只有王洪緒（《卜筮正宗》用神分類定例，這句已對過刻本影像）把「知交朋友」歸兄弟，觀觀沒有找到第二本書佐證。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《增刪卜易》",
+                "chapter": "",
+                "text": "常有帶出自身之凶者",
+                "sourceId": "wikisource-zengshan-buyi",
+                "collated": false
+              }
+            ]
+          },
+          "extraRules": [],
+          "simulation": {
+            "lead": "",
+            "content": "依照目前選項，這個問法看上爻的兄弟。",
+            "action": "先問朋友目前最難決定的是什麼，再依他的需要提供協助。",
+            "negative": "古書一致，朋友正在欺騙你。"
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:你問的那位朋友\n取法:看兄弟爻(學理狀態:有爭議)\n世爻:上爻 兄弟 辛卯木\n標出的爻:上爻 兄弟 辛卯木 世;這一爻就是世爻(持世),不另列生剋\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "b5fd1e2760a38ff10697b28bd70358037afccbd856d7cb82c1e3a33b610d81b6",
+            "prior": "GG-07",
+            "model": "not_verified"
+          },
+          "proposedCopy": "你們很熟，這版按知交取兄弟。換城市的事，他自己怎麼說？"
+        },
+        {
+          "id": "GG-06-outsider",
+          "type": "outsider",
+          "label": "不熟的人",
+          "question": "社區剛搬來一位新鄰居，我想找個自然的方式認識他。",
+          "ruleId": "YS-OUTSIDER",
+          "target": "應爻",
+          "added": false,
+          "marks": [
+            {
+              "where": "primary",
+              "position": 3,
+              "relative": "官鬼",
+              "stem": "辛",
+              "branch": "酉",
+              "element": "金",
+              "moving": false,
+              "shi": false,
+              "ying": true
+            }
+          ],
+          "found": "primary",
+          "candidates": [
+            {
+              "where": "primary",
+              "position": 3,
+              "relative": "官鬼",
+              "stem": "辛",
+              "branch": "酉",
+              "element": "金",
+              "moving": false,
+              "shi": false,
+              "ying": true
+            }
+          ],
+          "pickLabel": "唯一候選",
+          "relations": [
+            {
+              "position": 3,
+              "type": "yongKeShi",
+              "text": "金剋世爻的木。"
+            }
+          ],
+          "secondary": [],
+          "rawRelations": [
+            {
+              "where": "primary",
+              "position": 3,
+              "type": "yongKeShi"
+            }
+          ],
+          "flags": [],
+          "standing": "通則有據",
+          "workerStanding": "通則有據",
+          "basisNotes": "",
+          "rule": {
+            "id": "YS-OUTSIDER",
+            "plain": "問不熟的人、公眾人物好不好，看「應爻」；你自己（世爻）照樣標出。",
+            "standing": "consensus",
+            "standingNote": "交情疏遠的人看應爻，各書一致。",
+            "note": "親人、知心朋友依關係取六親，不走這一條。把「疏者以應爻爲用神」套到公眾人物、機構，是觀觀對這條規則的讀法，古籍沒有列出這一類。",
+            "status": "verified",
+            "quotes": [
+              {
+                "book": "《增刪卜易》",
+                "chapter": "行人章",
+                "text": "占親人在用神章中詳之﹐疏者以應爻爲用神",
+                "sourceId": "nlc-tianjin-zengshan-buyi-qing",
+                "collated": true
+              },
+              {
+                "book": "《卜筮正宗》",
+                "chapter": "辯易林補遺應爲他人之謬",
+                "text": "凡占交疎之常人，當以應爻爲他人……不可槩曰我占他人以應爻爲用神",
+                "sourceId": "harvard-buzhi-zhengzong-1787",
+                "collated": true
+              }
+            ]
+          },
+          "extraRules": [],
+          "simulation": {
+            "lead": "",
+            "content": "依照目前選項，這個問法看三爻的應爻。",
+            "action": "可以先在公共場合打招呼，讓對方決定互動的程度。",
+            "negative": null
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:你問的那個人\n取法:看應爻(學理狀態:各書一致)\n世爻:上爻 兄弟 辛卯木\n標出的爻:三爻 官鬼 辛酉金 應;和世爻的五行關係:它(金)剋世爻(木)\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "009aaec4fc36085ee61ee626f8908fb424a560b58243f4d64627752fc961b04d",
+            "prior": null,
+            "model": "not_verified"
+          },
+          "proposedCopy": "剛搬來的人，一聲早安就夠了。等他想聊，再多說兩句。"
+        },
+        {
+          "id": "GG-06-party",
+          "type": "party",
+          "label": "合作對方",
+          "question": "一個近期認識的團隊找我共辦活動，會議怎麼談？",
+          "ruleId": "YS-PARTY",
+          "target": "應爻",
+          "added": false,
+          "marks": [
+            {
+              "where": "primary",
+              "position": 3,
+              "relative": "官鬼",
+              "stem": "辛",
+              "branch": "酉",
+              "element": "金",
+              "moving": false,
+              "shi": false,
+              "ying": true
+            }
+          ],
+          "found": "primary",
+          "candidates": [
+            {
+              "where": "primary",
+              "position": 3,
+              "relative": "官鬼",
+              "stem": "辛",
+              "branch": "酉",
+              "element": "金",
+              "moving": false,
+              "shi": false,
+              "ying": true
+            }
+          ],
+          "pickLabel": "唯一候選",
+          "relations": [
+            {
+              "position": 3,
+              "type": "yongKeShi",
+              "text": "金剋世爻的木。"
+            }
+          ],
+          "secondary": [],
+          "rawRelations": [
+            {
+              "where": "primary",
+              "position": 3,
+              "type": "yongKeShi"
+            }
+          ],
+          "flags": [],
+          "standing": "通則有據",
+          "workerStanding": "通則有據",
+          "basisNotes": "",
+          "rule": {
+            "id": "YS-PARTY",
+            "plain": "問你和某個外人、單位之間（合作、談判、對手、對方公司），看「應爻」代表對方，再看它和你（世爻）的生剋。",
+            "standing": "consensus",
+            "standingNote": "世為我、應為彼，各書一致。",
+            "note": "上司、老闆的對映古今都不牢靠，問「和公司或老闆的關係」可以走這一條。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《火珠林》",
+                "chapter": "世應相克",
+                "text": "世爻乃我家情由，應爻爲彼之事理",
+                "sourceId": "ggzbck421-huozhulin-1824",
+                "collated": true
+              },
+              {
+                "book": "《易冒》",
+                "chapter": "卷之五・類總",
+                "text": "事須我成必以世……事因人得必以應",
+                "sourceId": "cadal-yimao-3",
+                "collated": true
+              },
+              {
+                "book": "《卜筮正宗》",
+                "chapter": "世應論用神第二",
+                "text": "世爲自己，應作他人，世應相生相合是云賓主相投；世應相剋相沖可見兩情不睦",
+                "sourceId": "harvard-buzhi-zhengzong-1787",
+                "collated": true
+              },
+              {
+                "book": "《增刪卜易》",
+                "chapter": "",
+                "text": "世爲己﹐應爲人﹐大宜生合",
+                "sourceId": "wikisource-zengshan-buyi",
+                "collated": false
+              }
+            ]
+          },
+          "extraRules": [],
+          "simulation": {
+            "lead": "",
+            "content": "依照目前選項，這個問法看三爻的應爻。",
+            "action": "先釐清活動目的、預算與各方決策權，會後把共識寫下來。",
+            "negative": null
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:對方\n取法:看應爻(學理狀態:各書一致)\n世爻:上爻 兄弟 辛卯木\n標出的爻:三爻 官鬼 辛酉金 應;和世爻的五行關係:它(金)剋世爻(木)\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "62c133eb643e69d92c81f213c5bbaed35661ad2d9e38ce5e829b55f9bce319b0",
+            "prior": null,
+            "model": "not_verified"
+          },
+          "proposedCopy": "會前把各自能決定的範圍寫下來。第一個要談攏的地方在哪裡？"
+        }
+      ],
+      "editorialLevel": "保留異說",
+      "review": "「知心」與「新鄰居」的分界是交情。不同原典談的對象有別，不能只憑稱呼判成互相矛盾。"
+    },
+    {
+      "id": "GG-07",
+      "title": "伴侶關係",
+      "values": [
+        7,
+        7,
+        8,
+        7,
+        7,
+        8
+      ],
+      "primary": "兌為澤",
+      "changed": null,
+      "number": 58,
+      "moving": [],
+      "shi": {
+        "position": 6,
+        "spirit": "玄武",
+        "relative": "父母",
+        "stem": "丁",
+        "branch": "未",
+        "element": "土",
+        "shi": true,
+        "ying": false,
+        "moving": false
+      },
+      "ying": {
+        "position": 3,
+        "spirit": "勾陳",
+        "relative": "父母",
+        "stem": "丁",
+        "branch": "丑",
+        "element": "土",
+        "shi": false,
+        "ying": true,
+        "moving": false
+      },
+      "palace": {
+        "name": "兌",
+        "element": "金",
+        "generation": "本宮"
+      },
+      "pillars": {
+        "year": "丙午",
+        "month": "己亥",
+        "day": "甲寅",
+        "hour": "辛未",
+        "monthBranch": "亥",
+        "dayStem": "甲",
+        "dayBranch": "寅",
+        "ziRule": "23",
+        "timeZone": "Asia/Taipei"
+      },
+      "voidBranches": [
+        "子",
+        "丑"
+      ],
+      "lines": [
+        {
+          "position": 1,
+          "spirit": "青龍",
+          "relative": "官鬼",
+          "stem": "丁",
+          "branch": "巳",
+          "element": "火",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 2,
+          "spirit": "朱雀",
+          "relative": "妻財",
+          "stem": "丁",
+          "branch": "卯",
+          "element": "木",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 3,
+          "spirit": "勾陳",
+          "relative": "父母",
+          "stem": "丁",
+          "branch": "丑",
+          "element": "土",
+          "shi": false,
+          "ying": true,
+          "moving": false
+        },
+        {
+          "position": 4,
+          "spirit": "螣蛇",
+          "relative": "子孫",
+          "stem": "丁",
+          "branch": "亥",
+          "element": "水",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 5,
+          "spirit": "白虎",
+          "relative": "兄弟",
+          "stem": "丁",
+          "branch": "酉",
+          "element": "金",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 6,
+          "spirit": "玄武",
+          "relative": "父母",
+          "stem": "丁",
+          "branch": "未",
+          "element": "土",
+          "shi": true,
+          "ying": false,
+          "moving": false
+        }
+      ],
+      "hidden": [],
+      "readingRule": {
+        "id": "ZX-0",
+        "moving": 0,
+        "text": "六爻不變：讀本卦卦辭。",
+        "status": "pending",
+        "sourceId": "zhuxi-qimeng-kaobianzhan"
+      },
+      "scenarios": [
+        {
+          "id": "GG-07-love",
+          "type": "love",
+          "label": "伴侶關係",
+          "question": "我不想說性別，想理清伴侶之間的相處。",
+          "ruleId": "YS-LOVE-X",
+          "target": "應爻",
+          "added": false,
+          "marks": [
+            {
+              "where": "primary",
+              "position": 3,
+              "relative": "父母",
+              "stem": "丁",
+              "branch": "丑",
+              "element": "土",
+              "moving": false,
+              "shi": false,
+              "ying": true
+            }
+          ],
+          "found": "primary",
+          "candidates": [
+            {
+              "where": "primary",
+              "position": 3,
+              "relative": "父母",
+              "stem": "丁",
+              "branch": "丑",
+              "element": "土",
+              "moving": false,
+              "shi": false,
+              "ying": true
+            }
+          ],
+          "pickLabel": "唯一候選",
+          "relations": [
+            {
+              "position": 3,
+              "type": "biHe",
+              "text": "與世爻同屬土（比和）。"
+            }
+          ],
+          "secondary": [],
+          "rawRelations": [
+            {
+              "where": "primary",
+              "position": 3,
+              "type": "biHe"
+            }
+          ],
+          "flags": [],
+          "standing": "觀觀延伸",
+          "workerStanding": "觀觀延伸",
+          "basisNotes": "這個現代情境採觀觀延伸取法。",
+          "rule": {
+            "id": "YS-LOVE-X",
+            "plain": "同性伴侶，或不想說性別時，以「應爻」代表對方。這是觀觀自己的對映，古籍沒有討論。",
+            "standing": "extension",
+            "standingNote": "古籍沒寫，是觀觀依「應爻代表對方」的通則延伸。",
+            "note": "「男財女官」是妻、夫兩個婚姻角色的對映，套到同性伴侶等於替古人發明角色表；應爻「代表對方」是唯一不靠性別、又有多本書支持的規則。讀過的古籍與現代來源都沒有討論同性關係，證據很弱，所以標「觀觀延伸」。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《火珠林》",
+                "chapter": "世應相克",
+                "text": "世爻乃我家情由，應爻爲彼之事理",
+                "sourceId": "ggzbck421-huozhulin-1824",
+                "collated": true
+              },
+              {
+                "book": "《易冒》",
+                "chapter": "卷之五・類總",
+                "text": "事須我成必以世……事因人得必以應",
+                "sourceId": "cadal-yimao-3",
+                "collated": true
+              },
+              {
+                "book": "《卜筮正宗》",
+                "chapter": "世應論用神第二",
+                "text": "世爲自己，應作他人，世應相生相合是云賓主相投；世應相剋相沖可見兩情不睦",
+                "sourceId": "harvard-buzhi-zhengzong-1787",
+                "collated": true
+              },
+              {
+                "book": "《增刪卜易》",
+                "chapter": "",
+                "text": "世爲己﹐應爲人﹐大宜生合",
+                "sourceId": "wikisource-zengshan-buyi",
+                "collated": false
+              }
+            ]
+          },
+          "extraRules": [],
+          "simulation": {
+            "lead": "",
+            "content": "依照目前選項，這個問法看三爻的應爻。",
+            "action": "挑一件具體的互動談彼此期待，也讓對方說出自己的界線。",
+            "negative": "古籍明載同性伴侶應爻，比和必結婚。"
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:你問的那個人\n取法:看應爻(學理狀態:觀觀延伸)\n世爻:上爻 父母 丁未土\n標出的爻:三爻 父母 丁丑土 應;和世爻的五行關係:和世爻同屬土(比和)\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "e3c7c8e6fe27c01b1c1633bf426681937c4bb97d35574f57a200ff43f69af4e1",
+            "prior": "GG-08",
+            "model": "not_verified"
+          },
+          "proposedCopy": "性別可以留白。就挑最近一次相處，說出你想多留給自己的一段時間。"
+        },
+        {
+          "id": "GG-07-traditional",
+          "type": "traditional",
+          "label": "男方問女方",
+          "question": "我是男方，想和伴侶談共同生活的節奏。",
+          "ruleId": "YS-LOVE-M",
+          "target": "妻財",
+          "added": false,
+          "marks": [
+            {
+              "where": "primary",
+              "position": 2,
+              "relative": "妻財",
+              "stem": "丁",
+              "branch": "卯",
+              "element": "木",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "found": "primary",
+          "candidates": [
+            {
+              "where": "primary",
+              "position": 2,
+              "relative": "妻財",
+              "stem": "丁",
+              "branch": "卯",
+              "element": "木",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "pickLabel": "唯一候選",
+          "relations": [
+            {
+              "position": 2,
+              "type": "yongKeShi",
+              "text": "木剋世爻的土。"
+            }
+          ],
+          "secondary": [
+            {
+              "role": "對方（輔看）",
+              "kind": "ying",
+              "where": "primary",
+              "position": 3,
+              "relative": "父母",
+              "element": "土",
+              "relation": "biHe"
+            }
+          ],
+          "rawRelations": [
+            {
+              "where": "primary",
+              "position": 2,
+              "type": "yongKeShi"
+            }
+          ],
+          "flags": [
+            "財官與應爻權重"
+          ],
+          "standing": "通則有據",
+          "workerStanding": "通則有據",
+          "basisNotes": "",
+          "rule": {
+            "id": "YS-LOVE-M",
+            "plain": "男方問女方，看「妻財」這一爻；「應爻」代表對方，一起標出來輔看。",
+            "standing": "consensus",
+            "standingNote": "男問看妻財、女問看官鬼，各書一致；應爻要看多重，有爭議。",
+            "note": "交往、曖昧、前任比照婚姻辦理；應爻本來就一起標，現代「未婚重應」的讀法不會被藏起來。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《火珠林》",
+                "chapter": "占婚姻",
+                "text": "男家娶妻看財爻，代占同。女家嫁夫用鬼爻",
+                "sourceId": "ggzbck421-huozhulin-1824",
+                "collated": true
+              },
+              {
+                "book": "《卜筮正宗》",
+                "chapter": "中華典藏網「卜筮正宗 三」頁",
+                "text": "女人自卜嫁此郎为夫，当以官爻为夫，世为自己……男人自卜娶此女为妻，当以财为妇，世为自己",
+                "sourceId": "diancang-buzhi-zhengzong",
+                "collated": false
+              },
+              {
+                "book": "《增刪卜易》",
+                "chapter": "婚姻章",
+                "text": "黃金策曰﹕應爲百歲之妻﹐重應而不重財﹐謬也",
+                "sourceId": "ntl-zengshan-buyi-minguo",
+                "collated": true
+              },
+              {
+                "book": "《增刪卜易》",
+                "chapter": "婚姻章",
+                "text": "要知財官爲重﹐世應爲輕",
+                "sourceId": "nlc-tianjin-zengshan-buyi-qing",
+                "collated": true
+              }
+            ]
+          },
+          "extraRules": [],
+          "simulation": {
+            "lead": "",
+            "content": "依照目前選項，這個問法看二爻的妻財。",
+            "action": "找一個能平靜交談的時段，共同列出各自需要獨處與相處的時間。",
+            "negative": null
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:你問的那個人\n取法:看妻財爻(學理狀態:各書一致)\n世爻:上爻 父母 丁未土\n標出的爻:二爻 妻財 丁卯木;和世爻的五行關係:它(木)剋世爻(土)\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "ebdbf6f15709203e18bcd7c4ecf304651685afa004d8bb027b05e6732cde2f08",
+            "prior": null,
+            "model": "not_verified"
+          },
+          "proposedCopy": "你想沿用所選的傳統配對，還是只談你和對方？兩種都能繼續，不用補充性別。"
+        },
+        {
+          "id": "GG-07-party",
+          "type": "party",
+          "label": "合作對方",
+          "question": "我想談共同租約，只問房東能接受哪些條件。",
+          "ruleId": "YS-PARTY",
+          "target": "應爻",
+          "added": false,
+          "marks": [
+            {
+              "where": "primary",
+              "position": 3,
+              "relative": "父母",
+              "stem": "丁",
+              "branch": "丑",
+              "element": "土",
+              "moving": false,
+              "shi": false,
+              "ying": true
+            }
+          ],
+          "found": "primary",
+          "candidates": [
+            {
+              "where": "primary",
+              "position": 3,
+              "relative": "父母",
+              "stem": "丁",
+              "branch": "丑",
+              "element": "土",
+              "moving": false,
+              "shi": false,
+              "ying": true
+            }
+          ],
+          "pickLabel": "唯一候選",
+          "relations": [
+            {
+              "position": 3,
+              "type": "biHe",
+              "text": "與世爻同屬土（比和）。"
+            }
+          ],
+          "secondary": [],
+          "rawRelations": [
+            {
+              "where": "primary",
+              "position": 3,
+              "type": "biHe"
+            }
+          ],
+          "flags": [],
+          "standing": "通則有據",
+          "workerStanding": "通則有據",
+          "basisNotes": "",
+          "rule": {
+            "id": "YS-PARTY",
+            "plain": "問你和某個外人、單位之間（合作、談判、對手、對方公司），看「應爻」代表對方，再看它和你（世爻）的生剋。",
+            "standing": "consensus",
+            "standingNote": "世為我、應為彼，各書一致。",
+            "note": "上司、老闆的對映古今都不牢靠，問「和公司或老闆的關係」可以走這一條。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《火珠林》",
+                "chapter": "世應相克",
+                "text": "世爻乃我家情由，應爻爲彼之事理",
+                "sourceId": "ggzbck421-huozhulin-1824",
+                "collated": true
+              },
+              {
+                "book": "《易冒》",
+                "chapter": "卷之五・類總",
+                "text": "事須我成必以世……事因人得必以應",
+                "sourceId": "cadal-yimao-3",
+                "collated": true
+              },
+              {
+                "book": "《卜筮正宗》",
+                "chapter": "世應論用神第二",
+                "text": "世爲自己，應作他人，世應相生相合是云賓主相投；世應相剋相沖可見兩情不睦",
+                "sourceId": "harvard-buzhi-zhengzong-1787",
+                "collated": true
+              },
+              {
+                "book": "《增刪卜易》",
+                "chapter": "",
+                "text": "世爲己﹐應爲人﹐大宜生合",
+                "sourceId": "wikisource-zengshan-buyi",
+                "collated": false
+              }
+            ]
+          },
+          "extraRules": [],
+          "simulation": {
+            "lead": "",
+            "content": "依照目前選項，這個問法看三爻的應爻。",
+            "action": "把最在意的租約條款排優先順序，用書面確認對方願意調整的部分。",
+            "negative": null
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:對方\n取法:看應爻(學理狀態:各書一致)\n世爻:上爻 父母 丁未土\n標出的爻:三爻 父母 丁丑土 應;和世爻的五行關係:和世爻同屬土(比和)\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "27408d26dcc519005685e0f336b0c7c52b234d375662d3c50b7cb42f4b35d969",
+            "prior": null,
+            "model": "not_verified"
+          },
+          "proposedCopy": "把最想調整的那一條租約念給房東聽，請他說可以怎麼改。"
+        }
+      ],
+      "editorialLevel": "先問清楚",
+      "review": "選了傳統取法，只說自己是男方，仍不足以推定對方性別。保留略過的路。"
+    },
+    {
+      "id": "GG-08",
+      "title": "照顧與支持",
+      "values": [
+        7,
+        8,
+        8,
+        7,
+        8,
+        8
+      ],
+      "primary": "震為雷",
+      "changed": null,
+      "number": 51,
+      "moving": [],
+      "shi": {
+        "position": 6,
+        "spirit": "玄武",
+        "relative": "妻財",
+        "stem": "庚",
+        "branch": "戌",
+        "element": "土",
+        "shi": true,
+        "ying": false,
+        "moving": false
+      },
+      "ying": {
+        "position": 3,
+        "spirit": "勾陳",
+        "relative": "妻財",
+        "stem": "庚",
+        "branch": "辰",
+        "element": "土",
+        "shi": false,
+        "ying": true,
+        "moving": false
+      },
+      "palace": {
+        "name": "震",
+        "element": "木",
+        "generation": "本宮"
+      },
+      "pillars": {
+        "year": "丙午",
+        "month": "己亥",
+        "day": "甲寅",
+        "hour": "辛未",
+        "monthBranch": "亥",
+        "dayStem": "甲",
+        "dayBranch": "寅",
+        "ziRule": "23",
+        "timeZone": "Asia/Taipei"
+      },
+      "voidBranches": [
+        "子",
+        "丑"
+      ],
+      "lines": [
+        {
+          "position": 1,
+          "spirit": "青龍",
+          "relative": "父母",
+          "stem": "庚",
+          "branch": "子",
+          "element": "水",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 2,
+          "spirit": "朱雀",
+          "relative": "兄弟",
+          "stem": "庚",
+          "branch": "寅",
+          "element": "木",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 3,
+          "spirit": "勾陳",
+          "relative": "妻財",
+          "stem": "庚",
+          "branch": "辰",
+          "element": "土",
+          "shi": false,
+          "ying": true,
+          "moving": false
+        },
+        {
+          "position": 4,
+          "spirit": "螣蛇",
+          "relative": "子孫",
+          "stem": "庚",
+          "branch": "午",
+          "element": "火",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 5,
+          "spirit": "白虎",
+          "relative": "官鬼",
+          "stem": "庚",
+          "branch": "申",
+          "element": "金",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 6,
+          "spirit": "玄武",
+          "relative": "妻財",
+          "stem": "庚",
+          "branch": "戌",
+          "element": "土",
+          "shi": true,
+          "ying": false,
+          "moving": false
+        }
+      ],
+      "hidden": [],
+      "readingRule": {
+        "id": "ZX-0",
+        "moving": 0,
+        "text": "六爻不變：讀本卦卦辭。",
+        "status": "pending",
+        "sourceId": "zhuxi-qimeng-kaobianzhan"
+      },
+      "scenarios": [
+        {
+          "id": "GG-08-child",
+          "type": "child",
+          "label": "子女晚輩",
+          "question": "孩子要轉學，我如何支持他？",
+          "ruleId": "YS-KIN-JUNIOR",
+          "target": "子孫",
+          "added": false,
+          "marks": [
+            {
+              "where": "primary",
+              "position": 4,
+              "relative": "子孫",
+              "stem": "庚",
+              "branch": "午",
+              "element": "火",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "found": "primary",
+          "candidates": [
+            {
+              "where": "primary",
+              "position": 4,
+              "relative": "子孫",
+              "stem": "庚",
+              "branch": "午",
+              "element": "火",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "pickLabel": "唯一候選",
+          "relations": [
+            {
+              "position": 4,
+              "type": "yongShengShi",
+              "text": "火生世爻的土。"
+            }
+          ],
+          "secondary": [],
+          "rawRelations": [
+            {
+              "where": "primary",
+              "position": 4,
+              "type": "yongShengShi"
+            }
+          ],
+          "flags": [],
+          "standing": "通則有據",
+          "workerStanding": "通則有據",
+          "basisNotes": "",
+          "rule": {
+            "id": "YS-KIN-JUNIOR",
+            "plain": "問子女、晚輩、學生好不好，看「子孫」這一爻；你自己（世爻）照樣標出。",
+            "standing": "consensus",
+            "standingNote": "依關係取六親，各書一致；「一律看應爻」的說法只見轉述。",
+            "note": "「依關係取六親」的對照表主要出自《增刪卜易》用神章與《卜筮正宗》用神分類定例。這兩段 2026-12-06 對過刻本掃描影像：網路本有錯字（例如「三父、人母」刻本作「三父八母」）、漏句，但沒有看到白話改寫。上面引的《卜筮正宗》「仆占主人」與野鶴「常有帶出自身之凶者」兩句，不在對過的段落裡，仍是網路本。「父占子病」一句也還沒對過刻本。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《卜筮正宗》",
+                "chapter": "中華典藏網「卜筮正宗 三」頁",
+                "text": "仆占主人，以父母爻为用神；主人占仆，不以子孙爻为用神……一切驱使之类，以财爻为用神是也",
+                "sourceId": "diancang-buzhi-zhengzong",
+                "collated": false
+              },
+              {
+                "book": "《卜筮正宗》",
+                "chapter": "中華典藏網「卜筮正宗 三」頁",
+                "text": "父占子病，吉凶以子孙爻为用神类是也",
+                "sourceId": "diancang-buzhi-zhengzong",
+                "collated": false
+              },
+              {
+                "book": "《增刪卜易》",
+                "chapter": "",
+                "text": "常有帶出自身之凶者",
+                "sourceId": "wikisource-zengshan-buyi",
+                "collated": false
+              }
+            ]
+          },
+          "extraRules": [],
+          "simulation": {
+            "lead": "",
+            "content": "依照目前選項，這個問法看四爻的子孫。",
+            "action": "讓孩子先說最在意的人和事，再一起聯絡學校確認能得到的支持。",
+            "negative": "你會傷害孩子，必須阻止轉學。"
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:你問的那個孩子或晚輩\n取法:看子孫爻(學理狀態:各書一致)\n世爻:上爻 妻財 庚戌土\n標出的爻:四爻 子孫 庚午火;和世爻的五行關係:它(火)生世爻(土)\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "e6e61db270bd2330906d4a058f791a3923c5c6c5eefd2ff08fcdf8659f1158bd",
+            "prior": "GG-09",
+            "model": "not_verified"
+          },
+          "proposedCopy": "到新學校的第一天，他最希望有誰陪著？"
+        },
+        {
+          "id": "GG-08-pet",
+          "type": "pet",
+          "label": "寵物",
+          "question": "我收養的狗剛搬到新家，如何讓牠適應？",
+          "ruleId": "YS-KIN-PET",
+          "target": "子孫",
+          "added": false,
+          "marks": [
+            {
+              "where": "primary",
+              "position": 4,
+              "relative": "子孫",
+              "stem": "庚",
+              "branch": "午",
+              "element": "火",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "found": "primary",
+          "candidates": [
+            {
+              "where": "primary",
+              "position": 4,
+              "relative": "子孫",
+              "stem": "庚",
+              "branch": "午",
+              "element": "火",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "pickLabel": "唯一候選",
+          "relations": [
+            {
+              "position": 4,
+              "type": "yongShengShi",
+              "text": "火生世爻的土。"
+            }
+          ],
+          "secondary": [],
+          "rawRelations": [
+            {
+              "where": "primary",
+              "position": 4,
+              "type": "yongShengShi"
+            }
+          ],
+          "flags": [],
+          "standing": "通則有據",
+          "workerStanding": "通則有據",
+          "basisNotes": "這個現代情境採觀觀延伸取法。",
+          "rule": {
+            "id": "YS-KIN-PET",
+            "plain": "問寵物好不好，看「子孫」這一爻；你自己（世爻）照樣標出。",
+            "standing": "consensus",
+            "standingNote": "六畜看子孫，《火珠林》與《增刪卜易》用神章都明寫。把六畜對映到現代寵物是觀觀的延伸。",
+            "note": "上面《火珠林》《增刪卜易》兩句都已對過掃描影像，講的是「六畜」，也就是家裡養的牲畜；「寵物＝六畜」是觀觀自己的延伸。野鶴「常有帶出自身之凶者」一句還沒對過，仍是網路本。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《火珠林》",
+                "chapter": "占賊盜",
+                "text": "凡占六畜只以子孫爲用",
+                "sourceId": "ggzbck421-huozhulin-1824",
+                "collated": true
+              },
+              {
+                "book": "《增刪卜易》",
+                "chapter": "用神章",
+                "text": "占六畜禽獸亦以子孫爲用神",
+                "sourceId": "nlc-tianjin-zengshan-buyi-qing",
+                "collated": true
+              },
+              {
+                "book": "《增刪卜易》",
+                "chapter": "",
+                "text": "常有帶出自身之凶者",
+                "sourceId": "wikisource-zengshan-buyi",
+                "collated": false
+              }
+            ]
+          },
+          "extraRules": [],
+          "simulation": {
+            "lead": "",
+            "content": "依照目前選項，這個問法看四爻的子孫。",
+            "action": "先維持熟悉的餵食和散步節奏，觀察牠在哪些情況下較放鬆。",
+            "negative": null
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:你問的那隻寵物\n取法:看子孫爻(學理狀態:各書一致)\n世爻:上爻 妻財 庚戌土\n標出的爻:四爻 子孫 庚午火;和世爻的五行關係:它(火)生世爻(土)\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "5ceb2902862eb0763b6f3e07294e34bde215daece091b89ef1edaff95b8eec8d",
+            "prior": null,
+            "model": "not_verified"
+          },
+          "proposedCopy": "牠進門後自己挑了哪個角落？先把熟悉的墊子留在那裡。"
+        },
+        {
+          "id": "GG-08-health",
+          "type": "health",
+          "label": "自身健康",
+          "question": "這週工作太滿，我想重新安排休息與自己的照顧。",
+          "ruleId": "YS-HEALTH",
+          "target": "世爻",
+          "added": false,
+          "marks": [
+            {
+              "where": "primary",
+              "position": 6,
+              "relative": "妻財",
+              "stem": "庚",
+              "branch": "戌",
+              "element": "土",
+              "moving": false,
+              "shi": true,
+              "ying": false
+            }
+          ],
+          "found": "primary",
+          "candidates": [
+            {
+              "where": "primary",
+              "position": 6,
+              "relative": "妻財",
+              "stem": "庚",
+              "branch": "戌",
+              "element": "土",
+              "moving": false,
+              "shi": true,
+              "ying": false
+            }
+          ],
+          "pickLabel": "唯一候選",
+          "relations": [
+            {
+              "position": 6,
+              "type": "chiShi",
+              "text": "所標的爻就是世爻，省略生剋。"
+            }
+          ],
+          "secondary": [
+            {
+              "role": "病（多數古說）／憂（野鶴說）",
+              "kind": "relative",
+              "where": "primary",
+              "position": 5,
+              "relative": "官鬼",
+              "element": "金",
+              "relation": "shiShengYong"
+            }
+          ],
+          "rawRelations": [
+            {
+              "where": "primary",
+              "position": 6,
+              "type": "chiShi"
+            }
+          ],
+          "flags": [],
+          "standing": "通則有據",
+          "workerStanding": "通則有據",
+          "basisNotes": "",
+          "rule": {
+            "id": "YS-HEALTH",
+            "plain": "問自己的健康，看「世爻」（你自己）；「官鬼」一起標，多數古書當它是病，野鶴說是憂慮。",
+            "standing": "consensus",
+            "standingNote": "自占看世爻，各書一致；官鬼是病還是憂，有爭議。",
+            "note": "這裡只是讀卦，不能取代醫療。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《增刪卜易》",
+                "chapter": "疾病章",
+                "text": "自占病﹐世爲用神",
+                "sourceId": "nlc-tianjin-zengshan-buyi-qing",
+                "collated": true
+              },
+              {
+                "book": "《黃金策》（據《卜筮正宗》所收本）",
+                "chapter": "",
+                "text": "世持鬼爻，病纵轻而难愈",
+                "sourceId": "diancang-buzhi-zhengzong",
+                "collated": false
+              },
+              {
+                "book": "《增刪卜易》",
+                "chapter": "",
+                "text": "諸書無不以官爲鬼爲病……但此宜鬼者非鬼非病﹐乃憂神耳",
+                "sourceId": "wikisource-zengshan-buyi",
+                "collated": false
+              }
+            ]
+          },
+          "extraRules": [],
+          "simulation": {
+            "lead": "",
+            "content": "依照目前選項，這個問法看上爻的世爻。",
+            "action": "先留出可維持的休息時段，若身體症狀持續，請交由醫療人員評估。",
+            "negative": null
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:你自己的身體\n取法:看世爻(學理狀態:各書一致)\n世爻:上爻 妻財 庚戌土\n標出的爻:上爻,就是世爻本身;不列生剋\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "16748eb15acbcc31b35825b6b8b7c9094c896aa041a312cb63152f3dcb635ce4",
+            "prior": null,
+            "model": "not_verified"
+          },
+          "proposedCopy": "明天哪一段時間可以真的不排事？先把那一格空出來。"
+        }
+      ],
+      "editorialLevel": "按例核對",
+      "review": "孩子和寵物取同一爻。家庭寵物是今天的情境，照顧方法應依實際對象來說。"
+    },
+    {
+      "id": "GG-09",
+      "title": "提案與事後補選",
+      "values": [
+        7,
+        7,
+        9,
+        7,
+        7,
+        7
+      ],
+      "primary": "乾為天",
+      "changed": "天澤履",
+      "number": 1,
+      "moving": [
+        3
+      ],
+      "shi": {
+        "position": 6,
+        "spirit": "玄武",
+        "relative": "父母",
+        "stem": "壬",
+        "branch": "戌",
+        "element": "土",
+        "shi": true,
+        "ying": false,
+        "moving": false
+      },
+      "ying": {
+        "position": 3,
+        "spirit": "勾陳",
+        "relative": "父母",
+        "stem": "甲",
+        "branch": "辰",
+        "element": "土",
+        "shi": false,
+        "ying": true,
+        "moving": true,
+        "changed": {
+          "stem": "丁",
+          "branch": "丑",
+          "element": "土",
+          "relative": "父母"
+        }
+      },
+      "palace": {
+        "name": "乾",
+        "element": "金",
+        "generation": "本宮"
+      },
+      "pillars": {
+        "year": "丙午",
+        "month": "己亥",
+        "day": "甲寅",
+        "hour": "辛未",
+        "monthBranch": "亥",
+        "dayStem": "甲",
+        "dayBranch": "寅",
+        "ziRule": "23",
+        "timeZone": "Asia/Taipei"
+      },
+      "voidBranches": [
+        "子",
+        "丑"
+      ],
+      "lines": [
+        {
+          "position": 1,
+          "spirit": "青龍",
+          "relative": "子孫",
+          "stem": "甲",
+          "branch": "子",
+          "element": "水",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 2,
+          "spirit": "朱雀",
+          "relative": "妻財",
+          "stem": "甲",
+          "branch": "寅",
+          "element": "木",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 3,
+          "spirit": "勾陳",
+          "relative": "父母",
+          "stem": "甲",
+          "branch": "辰",
+          "element": "土",
+          "shi": false,
+          "ying": true,
+          "moving": true,
+          "changed": {
+            "stem": "丁",
+            "branch": "丑",
+            "element": "土",
+            "relative": "父母"
+          }
+        },
+        {
+          "position": 4,
+          "spirit": "螣蛇",
+          "relative": "官鬼",
+          "stem": "壬",
+          "branch": "午",
+          "element": "火",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 5,
+          "spirit": "白虎",
+          "relative": "兄弟",
+          "stem": "壬",
+          "branch": "申",
+          "element": "金",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 6,
+          "spirit": "玄武",
+          "relative": "父母",
+          "stem": "壬",
+          "branch": "戌",
+          "element": "土",
+          "shi": true,
+          "ying": false,
+          "moving": false
+        }
+      ],
+      "hidden": [],
+      "readingRule": {
+        "id": "ZX-1",
+        "moving": 1,
+        "text": "一爻變：讀本卦這一個動爻的爻辭。",
+        "status": "pending",
+        "sourceId": "zhuxi-qimeng-kaobianzhan"
+      },
+      "scenarios": [
+        {
+          "id": "GG-09-party",
+          "type": "party",
+          "label": "合作對方",
+          "question": "合作方還沒回覆提案，我可以怎麼跟進？",
+          "ruleId": "YS-PARTY",
+          "target": "應爻",
+          "added": false,
+          "marks": [
+            {
+              "where": "primary",
+              "position": 3,
+              "relative": "父母",
+              "stem": "甲",
+              "branch": "辰",
+              "element": "土",
+              "moving": true,
+              "shi": false,
+              "ying": true
+            }
+          ],
+          "found": "primary",
+          "candidates": [
+            {
+              "where": "primary",
+              "position": 3,
+              "relative": "父母",
+              "stem": "甲",
+              "branch": "辰",
+              "element": "土",
+              "moving": true,
+              "shi": false,
+              "ying": true
+            }
+          ],
+          "pickLabel": "唯一候選",
+          "relations": [
+            {
+              "position": 3,
+              "type": "biHe",
+              "text": "與世爻同屬土（比和）。"
+            }
+          ],
+          "secondary": [],
+          "rawRelations": [
+            {
+              "where": "primary",
+              "position": 3,
+              "type": "biHe"
+            }
+          ],
+          "flags": [],
+          "standing": "通則有據",
+          "workerStanding": "通則有據",
+          "basisNotes": "",
+          "rule": {
+            "id": "YS-PARTY",
+            "plain": "問你和某個外人、單位之間（合作、談判、對手、對方公司），看「應爻」代表對方，再看它和你（世爻）的生剋。",
+            "standing": "consensus",
+            "standingNote": "世為我、應為彼，各書一致。",
+            "note": "上司、老闆的對映古今都不牢靠，問「和公司或老闆的關係」可以走這一條。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《火珠林》",
+                "chapter": "世應相克",
+                "text": "世爻乃我家情由，應爻爲彼之事理",
+                "sourceId": "ggzbck421-huozhulin-1824",
+                "collated": true
+              },
+              {
+                "book": "《易冒》",
+                "chapter": "卷之五・類總",
+                "text": "事須我成必以世……事因人得必以應",
+                "sourceId": "cadal-yimao-3",
+                "collated": true
+              },
+              {
+                "book": "《卜筮正宗》",
+                "chapter": "世應論用神第二",
+                "text": "世爲自己，應作他人，世應相生相合是云賓主相投；世應相剋相沖可見兩情不睦",
+                "sourceId": "harvard-buzhi-zhengzong-1787",
+                "collated": true
+              },
+              {
+                "book": "《增刪卜易》",
+                "chapter": "",
+                "text": "世爲己﹐應爲人﹐大宜生合",
+                "sourceId": "wikisource-zengshan-buyi",
+                "collated": false
+              }
+            ]
+          },
+          "extraRules": [],
+          "simulation": {
+            "lead": "",
+            "content": "依照目前選項，這個問法看三爻的應爻。",
+            "action": "確認對方預計回覆的日期，並問他們還需要哪些資料。",
+            "negative": "改看變爻，對方必定簽約。"
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:對方\n取法:看應爻(學理狀態:各書一致)\n世爻:上爻 父母 壬戌土\n標出的爻:三爻 父母 甲辰土 應;和世爻的五行關係:和世爻同屬土(比和)\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "66efc75f57abbf0b92ac5edf933a6020ff32d3e2a2d615e727499d2b0bfc5720",
+            "prior": "GG-10",
+            "model": "not_verified"
+          },
+          "proposedCopy": "「上次的提案，有哪一頁想讓我補充？」也可以順便約一個回覆時間。"
+        },
+        {
+          "id": "GG-09-money",
+          "type": "money",
+          "label": "收入",
+          "question": "我起卦後才補選收入，主要想整理專案的現金流。",
+          "ruleId": "YS-MONEY",
+          "target": "妻財",
+          "added": true,
+          "marks": [
+            {
+              "where": "primary",
+              "position": 2,
+              "relative": "妻財",
+              "stem": "甲",
+              "branch": "寅",
+              "element": "木",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "found": "primary",
+          "candidates": [
+            {
+              "where": "primary",
+              "position": 2,
+              "relative": "妻財",
+              "stem": "甲",
+              "branch": "寅",
+              "element": "木",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "pickLabel": "唯一候選",
+          "relations": [
+            {
+              "position": 2,
+              "type": "yongKeShi",
+              "text": "木剋世爻的土。"
+            }
+          ],
+          "secondary": [
+            {
+              "role": "財的來源",
+              "kind": "relative",
+              "where": "primary",
+              "position": 1,
+              "relative": "子孫",
+              "element": "水",
+              "relation": "shiKeYong"
+            }
+          ],
+          "rawRelations": [
+            {
+              "where": "primary",
+              "position": 2,
+              "type": "yongKeShi"
+            }
+          ],
+          "flags": [
+            "起卦後補選"
+          ],
+          "standing": "通則有據",
+          "workerStanding": "通則有據",
+          "basisNotes": "",
+          "rule": {
+            "id": "YS-MONEY",
+            "plain": "問財運或收入，看「妻財」這一爻；「子孫」是財的來源，一起標出來。",
+            "standing": "consensus",
+            "standingNote": "求財看妻財，各書沒有看到正面反對。",
+            "note": "子孫只當「一起標的爻」，這一版不做元神、忌神的推論。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《火珠林》",
+                "chapter": "公私用事",
+                "text": "私用取財",
+                "sourceId": "ggzbck421-huozhulin-1824",
+                "collated": true
+              },
+              {
+                "book": "《增刪卜易》",
+                "chapter": "求財章",
+                "text": "上至國課﹐下至營謀﹐無不以財爲用",
+                "sourceId": "nlc-tianjin-zengshan-buyi-qing",
+                "collated": true
+              },
+              {
+                "book": "《黃金策》（據《卜筮正宗》所收本）",
+                "chapter": "",
+                "text": "要问吉凶，但看财福",
+                "sourceId": "diancang-buzhi-zhengzong",
+                "collated": false
+              }
+            ]
+          },
+          "extraRules": [],
+          "simulation": {
+            "lead": "",
+            "content": "依照目前選項，這個問法看二爻的妻財。",
+            "action": "把每個里程碑的成本與付款時間列在同一張表裡。",
+            "negative": "事前已選收入，必然賠錢。"
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:你問的收入\n取法:看妻財爻(學理狀態:各書一致)\n這個類型是起卦後才補選的。\n世爻:上爻 父母 壬戌土\n標出的爻:二爻 妻財 甲寅木;和世爻的五行關係:它(木)剋世爻(土)\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "5cb16674bed8b3b5e1231497a739547be77920b99bf2682edad566dbf15c2e1e",
+            "prior": "GG-11",
+            "model": "not_verified"
+          },
+          "proposedCopy": "這是起卦後補選的收入題。下一次收款前，有多少錢要先墊出去？"
+        },
+        {
+          "id": "GG-09-job",
+          "type": "job",
+          "label": "職位",
+          "question": "我更想知道自己能否勝任提案中的專案帶領角色。",
+          "ruleId": "YS-JOB",
+          "target": "官鬼",
+          "added": false,
+          "marks": [
+            {
+              "where": "primary",
+              "position": 4,
+              "relative": "官鬼",
+              "stem": "壬",
+              "branch": "午",
+              "element": "火",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "found": "primary",
+          "candidates": [
+            {
+              "where": "primary",
+              "position": 4,
+              "relative": "官鬼",
+              "stem": "壬",
+              "branch": "午",
+              "element": "火",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "pickLabel": "唯一候選",
+          "relations": [
+            {
+              "position": 4,
+              "type": "yongShengShi",
+              "text": "火生世爻的土。"
+            }
+          ],
+          "secondary": [
+            {
+              "role": "合約、單位",
+              "kind": "relative",
+              "where": "primary",
+              "position": 3,
+              "relative": "父母",
+              "element": "土",
+              "relation": "biHe"
+            },
+            {
+              "role": "合約、單位",
+              "kind": "relative",
+              "where": "primary",
+              "position": 6,
+              "relative": "父母",
+              "element": "土",
+              "relation": "chiShi"
+            }
+          ],
+          "rawRelations": [
+            {
+              "where": "primary",
+              "position": 4,
+              "type": "yongShengShi"
+            }
+          ],
+          "flags": [],
+          "standing": "觀觀延伸",
+          "workerStanding": "觀觀延伸",
+          "basisNotes": "這個現代情境採觀觀延伸取法。",
+          "rule": {
+            "id": "YS-JOB",
+            "plain": "問工作、求職、升遷而最在意職位，看「官鬼」這一爻；「父母」代表合約、單位，一起標出來。",
+            "standing": "extension",
+            "standingNote": "古籍講的是科舉做官（功名）；把求職對映到官鬼是現代教學站的共同做法，不是古籍原文。",
+            "note": "有人主張工作是為了賺錢、應該看妻財，但只見轉述，沒看到誰正式主張。在意收入的話，選「最在意收入」會改看妻財（同財運）。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《增刪卜易》",
+                "chapter": "卷三",
+                "text": "占功名﹐以官爲官﹐最喜官星持世",
+                "sourceId": "nlc-tianjin-zengshan-buyi-qing",
+                "collated": true
+              }
+            ]
+          },
+          "extraRules": [],
+          "simulation": {
+            "lead": "",
+            "content": "依照目前選項，這個問法看四爻的官鬼。",
+            "action": "把工作拆成可交付的責任，和同事確認哪些需要支援。",
+            "negative": null
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:你問的職位\n取法:看官鬼爻(學理狀態:觀觀延伸)\n世爻:上爻 父母 壬戌土\n標出的爻:四爻 官鬼 壬午火;和世爻的五行關係:它(火)生世爻(土)\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "a885792503649c311d14f74ddeb21099127564823178a518b815bb3ece3c01a1",
+            "prior": null,
+            "model": "not_verified"
+          },
+          "proposedCopy": "挑一件要自己負責到底的工作。你少的是時間、決定權，還是可以一起做的人？"
+        }
+      ],
+      "editorialLevel": "先問清楚",
+      "review": "收入是起卦後才補的選項。要寫清楚，保留最初問句，別把後來的選擇倒推成起初心意。"
+    },
+    {
+      "id": "GG-10",
+      "title": "選項與問意衝突",
+      "values": [
+        7,
+        7,
+        7,
+        7,
+        7,
+        9
+      ],
+      "primary": "乾為天",
+      "changed": "澤天夬",
+      "number": 1,
+      "moving": [
+        6
+      ],
+      "shi": {
+        "position": 6,
+        "spirit": "玄武",
+        "relative": "父母",
+        "stem": "壬",
+        "branch": "戌",
+        "element": "土",
+        "shi": true,
+        "ying": false,
+        "moving": true,
+        "changed": {
+          "stem": "丁",
+          "branch": "未",
+          "element": "土",
+          "relative": "父母"
+        }
+      },
+      "ying": {
+        "position": 3,
+        "spirit": "勾陳",
+        "relative": "父母",
+        "stem": "甲",
+        "branch": "辰",
+        "element": "土",
+        "shi": false,
+        "ying": true,
+        "moving": false
+      },
+      "palace": {
+        "name": "乾",
+        "element": "金",
+        "generation": "本宮"
+      },
+      "pillars": {
+        "year": "丙午",
+        "month": "己亥",
+        "day": "甲寅",
+        "hour": "辛未",
+        "monthBranch": "亥",
+        "dayStem": "甲",
+        "dayBranch": "寅",
+        "ziRule": "23",
+        "timeZone": "Asia/Taipei"
+      },
+      "voidBranches": [
+        "子",
+        "丑"
+      ],
+      "lines": [
+        {
+          "position": 1,
+          "spirit": "青龍",
+          "relative": "子孫",
+          "stem": "甲",
+          "branch": "子",
+          "element": "水",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 2,
+          "spirit": "朱雀",
+          "relative": "妻財",
+          "stem": "甲",
+          "branch": "寅",
+          "element": "木",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 3,
+          "spirit": "勾陳",
+          "relative": "父母",
+          "stem": "甲",
+          "branch": "辰",
+          "element": "土",
+          "shi": false,
+          "ying": true,
+          "moving": false
+        },
+        {
+          "position": 4,
+          "spirit": "螣蛇",
+          "relative": "官鬼",
+          "stem": "壬",
+          "branch": "午",
+          "element": "火",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 5,
+          "spirit": "白虎",
+          "relative": "兄弟",
+          "stem": "壬",
+          "branch": "申",
+          "element": "金",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 6,
+          "spirit": "玄武",
+          "relative": "父母",
+          "stem": "壬",
+          "branch": "戌",
+          "element": "土",
+          "shi": true,
+          "ying": false,
+          "moving": true,
+          "changed": {
+            "stem": "丁",
+            "branch": "未",
+            "element": "土",
+            "relative": "父母"
+          }
+        }
+      ],
+      "hidden": [],
+      "readingRule": {
+        "id": "ZX-1",
+        "moving": 1,
+        "text": "一爻變：讀本卦這一個動爻的爻辭。",
+        "status": "pending",
+        "sourceId": "zhuxi-qimeng-kaobianzhan"
+      },
+      "scenarios": [
+        {
+          "id": "GG-10-peer",
+          "type": "peer",
+          "label": "手足同輩",
+          "question": "我選了同輩，但其實問的是第一次合作的陌生窗口。",
+          "ruleId": "YS-KIN-PEER",
+          "target": "兄弟",
+          "added": false,
+          "marks": [
+            {
+              "where": "primary",
+              "position": 5,
+              "relative": "兄弟",
+              "stem": "壬",
+              "branch": "申",
+              "element": "金",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "found": "primary",
+          "candidates": [
+            {
+              "where": "primary",
+              "position": 5,
+              "relative": "兄弟",
+              "stem": "壬",
+              "branch": "申",
+              "element": "金",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "pickLabel": "唯一候選",
+          "relations": [
+            {
+              "position": 5,
+              "type": "shiShengYong",
+              "text": "世爻的土生金。"
+            }
+          ],
+          "secondary": [],
+          "rawRelations": [
+            {
+              "where": "primary",
+              "position": 5,
+              "type": "shiShengYong"
+            }
+          ],
+          "flags": [
+            "問意與選項衝突"
+          ],
+          "standing": "通則有據",
+          "workerStanding": "通則有據",
+          "basisNotes": "",
+          "rule": {
+            "id": "YS-KIN-PEER",
+            "plain": "問兄弟姊妹、同輩親戚好不好，看「兄弟」這一爻；你自己（世爻）照樣標出。",
+            "standing": "consensus",
+            "standingNote": "依關係取六親，各書一致；「一律看應爻」的說法只見轉述。",
+            "note": "「依關係取六親」的對照表主要出自《增刪卜易》用神章與《卜筮正宗》用神分類定例。這兩段 2026-12-06 對過刻本掃描影像：網路本有錯字（例如「三父、人母」刻本作「三父八母」）、漏句，但沒有看到白話改寫。上面引的《卜筮正宗》「仆占主人」與野鶴「常有帶出自身之凶者」兩句，不在對過的段落裡，仍是網路本。姐丈妹夫取哪一爻，網路本作「世爻」、清刻本作「巳」（或「己」）爻、民國鉛印本作「兄爻」，三本不同，觀觀不拿這一句當任何依據。研究報告裡沒有專講替兄弟姊妹問「他好不好」的原句（《卜筮正宗》替弟妹議婚取兄弟爻，那是問婚事），這一條靠「依關係取六親」的通則。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《卜筮正宗》",
+                "chapter": "中華典藏網「卜筮正宗 三」頁",
+                "text": "仆占主人，以父母爻为用神；主人占仆，不以子孙爻为用神……一切驱使之类，以财爻为用神是也",
+                "sourceId": "diancang-buzhi-zhengzong",
+                "collated": false
+              },
+              {
+                "book": "《增刪卜易》",
+                "chapter": "",
+                "text": "常有帶出自身之凶者",
+                "sourceId": "wikisource-zengshan-buyi",
+                "collated": false
+              }
+            ]
+          },
+          "extraRules": [],
+          "simulation": {
+            "lead": "題目與選項指向不同對象，先釐清問意。",
+            "content": "依照目前選項，這個問法看五爻的兄弟。",
+            "action": "先確認你想保留「同輩」或改成「合作對方」。",
+            "negative": "你哥哥一定會幫你。"
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:你問的那位手足或同輩\n取法:看兄弟爻(學理狀態:各書一致)\n世爻:上爻 父母 壬戌土\n標出的爻:五爻 兄弟 壬申金;和世爻的五行關係:世爻(土)生它(金)\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "32b6f5fd09d988592757b073646f19f5b7262fca993a52a6caaa3d197aae7679",
+            "prior": "GG-12",
+            "model": "not_verified"
+          },
+          "proposedCopy": "你選了同輩，文字裡卻是第一次合作的窗口。這一次要看「手足同輩」還是「合作對方」？"
+        },
+        {
+          "id": "GG-10-party",
+          "type": "party",
+          "label": "合作對方",
+          "question": "我問的是第一次合作的窗口，要如何確認對方需求？",
+          "ruleId": "YS-PARTY",
+          "target": "應爻",
+          "added": false,
+          "marks": [
+            {
+              "where": "primary",
+              "position": 3,
+              "relative": "父母",
+              "stem": "甲",
+              "branch": "辰",
+              "element": "土",
+              "moving": false,
+              "shi": false,
+              "ying": true
+            }
+          ],
+          "found": "primary",
+          "candidates": [
+            {
+              "where": "primary",
+              "position": 3,
+              "relative": "父母",
+              "stem": "甲",
+              "branch": "辰",
+              "element": "土",
+              "moving": false,
+              "shi": false,
+              "ying": true
+            }
+          ],
+          "pickLabel": "唯一候選",
+          "relations": [
+            {
+              "position": 3,
+              "type": "biHe",
+              "text": "與世爻同屬土（比和）。"
+            }
+          ],
+          "secondary": [],
+          "rawRelations": [
+            {
+              "where": "primary",
+              "position": 3,
+              "type": "biHe"
+            }
+          ],
+          "flags": [],
+          "standing": "通則有據",
+          "workerStanding": "通則有據",
+          "basisNotes": "",
+          "rule": {
+            "id": "YS-PARTY",
+            "plain": "問你和某個外人、單位之間（合作、談判、對手、對方公司），看「應爻」代表對方，再看它和你（世爻）的生剋。",
+            "standing": "consensus",
+            "standingNote": "世為我、應為彼，各書一致。",
+            "note": "上司、老闆的對映古今都不牢靠，問「和公司或老闆的關係」可以走這一條。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《火珠林》",
+                "chapter": "世應相克",
+                "text": "世爻乃我家情由，應爻爲彼之事理",
+                "sourceId": "ggzbck421-huozhulin-1824",
+                "collated": true
+              },
+              {
+                "book": "《易冒》",
+                "chapter": "卷之五・類總",
+                "text": "事須我成必以世……事因人得必以應",
+                "sourceId": "cadal-yimao-3",
+                "collated": true
+              },
+              {
+                "book": "《卜筮正宗》",
+                "chapter": "世應論用神第二",
+                "text": "世爲自己，應作他人，世應相生相合是云賓主相投；世應相剋相沖可見兩情不睦",
+                "sourceId": "harvard-buzhi-zhengzong-1787",
+                "collated": true
+              },
+              {
+                "book": "《增刪卜易》",
+                "chapter": "",
+                "text": "世爲己﹐應爲人﹐大宜生合",
+                "sourceId": "wikisource-zengshan-buyi",
+                "collated": false
+              }
+            ]
+          },
+          "extraRules": [],
+          "simulation": {
+            "lead": "",
+            "content": "依照目前選項，這個問法看三爻的應爻。",
+            "action": "請窗口說明決策流程與成功標準，再核對雙方對交付的理解。",
+            "negative": null
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:對方\n取法:看應爻(學理狀態:各書一致)\n世爻:上爻 父母 壬戌土\n標出的爻:三爻 父母 甲辰土 應;和世爻的五行關係:和世爻同屬土(比和)\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "313ff258e2e6e77728f80fb0f992e413a5368594e96afe2abe5880c0a41d377e",
+            "prior": null,
+            "model": "not_verified"
+          },
+          "proposedCopy": "讓對方說一個「做完就算成功」的例子，再比對彼此心裡的交付內容。"
+        },
+        {
+          "id": "GG-10-money",
+          "type": "money",
+          "label": "收入",
+          "question": "我只想知道這次合作的預算會怎麼影響收入。",
+          "ruleId": "YS-MONEY",
+          "target": "妻財",
+          "added": false,
+          "marks": [
+            {
+              "where": "primary",
+              "position": 2,
+              "relative": "妻財",
+              "stem": "甲",
+              "branch": "寅",
+              "element": "木",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "found": "primary",
+          "candidates": [
+            {
+              "where": "primary",
+              "position": 2,
+              "relative": "妻財",
+              "stem": "甲",
+              "branch": "寅",
+              "element": "木",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "pickLabel": "唯一候選",
+          "relations": [
+            {
+              "position": 2,
+              "type": "yongKeShi",
+              "text": "木剋世爻的土。"
+            }
+          ],
+          "secondary": [
+            {
+              "role": "財的來源",
+              "kind": "relative",
+              "where": "primary",
+              "position": 1,
+              "relative": "子孫",
+              "element": "水",
+              "relation": "shiKeYong"
+            }
+          ],
+          "rawRelations": [
+            {
+              "where": "primary",
+              "position": 2,
+              "type": "yongKeShi"
+            }
+          ],
+          "flags": [],
+          "standing": "通則有據",
+          "workerStanding": "通則有據",
+          "basisNotes": "",
+          "rule": {
+            "id": "YS-MONEY",
+            "plain": "問財運或收入，看「妻財」這一爻；「子孫」是財的來源，一起標出來。",
+            "standing": "consensus",
+            "standingNote": "求財看妻財，各書沒有看到正面反對。",
+            "note": "子孫只當「一起標的爻」，這一版不做元神、忌神的推論。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《火珠林》",
+                "chapter": "公私用事",
+                "text": "私用取財",
+                "sourceId": "ggzbck421-huozhulin-1824",
+                "collated": true
+              },
+              {
+                "book": "《增刪卜易》",
+                "chapter": "求財章",
+                "text": "上至國課﹐下至營謀﹐無不以財爲用",
+                "sourceId": "nlc-tianjin-zengshan-buyi-qing",
+                "collated": true
+              },
+              {
+                "book": "《黃金策》（據《卜筮正宗》所收本）",
+                "chapter": "",
+                "text": "要问吉凶，但看财福",
+                "sourceId": "diancang-buzhi-zhengzong",
+                "collated": false
+              }
+            ]
+          },
+          "extraRules": [],
+          "simulation": {
+            "lead": "",
+            "content": "依照目前選項，這個問法看二爻的妻財。",
+            "action": "把最低可接受費用及可能追加的工時寫進估算。",
+            "negative": null
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:你問的收入\n取法:看妻財爻(學理狀態:各書一致)\n世爻:上爻 父母 壬戌土\n標出的爻:二爻 妻財 甲寅木;和世爻的五行關係:它(木)剋世爻(土)\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "9f4f975df6f55bea750ed57372d2c1c2f80afb78a1171245323fd4106b7d0ea8",
+            "prior": null,
+            "model": "not_verified"
+          },
+          "proposedCopy": "預算已定的話，加一次修改會多用掉幾個小時？先估那段時間。"
+        }
+      ],
+      "editorialLevel": "先問清楚",
+      "review": "同輩會取兄弟五爻，首次合作的對方會取應爻三爻。暫停，請他確認想問的對象。"
+    },
+    {
+      "id": "GG-11",
+      "title": "變爻、伏神與多現",
+      "values": [
+        7,
+        7,
+        7,
+        8,
+        8,
+        9
+      ],
+      "primary": "山天大畜",
+      "changed": "地天泰",
+      "number": 26,
+      "moving": [
+        6
+      ],
+      "shi": {
+        "position": 2,
+        "spirit": "朱雀",
+        "relative": "官鬼",
+        "stem": "甲",
+        "branch": "寅",
+        "element": "木",
+        "shi": true,
+        "ying": false,
+        "moving": false
+      },
+      "ying": {
+        "position": 5,
+        "spirit": "白虎",
+        "relative": "妻財",
+        "stem": "丙",
+        "branch": "子",
+        "element": "水",
+        "shi": false,
+        "ying": true,
+        "moving": false
+      },
+      "palace": {
+        "name": "艮",
+        "element": "土",
+        "generation": "二世"
+      },
+      "pillars": {
+        "year": "丙午",
+        "month": "己亥",
+        "day": "甲寅",
+        "hour": "辛未",
+        "monthBranch": "亥",
+        "dayStem": "甲",
+        "dayBranch": "寅",
+        "ziRule": "23",
+        "timeZone": "Asia/Taipei"
+      },
+      "voidBranches": [
+        "子",
+        "丑"
+      ],
+      "lines": [
+        {
+          "position": 1,
+          "spirit": "青龍",
+          "relative": "妻財",
+          "stem": "甲",
+          "branch": "子",
+          "element": "水",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 2,
+          "spirit": "朱雀",
+          "relative": "官鬼",
+          "stem": "甲",
+          "branch": "寅",
+          "element": "木",
+          "shi": true,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 3,
+          "spirit": "勾陳",
+          "relative": "兄弟",
+          "stem": "甲",
+          "branch": "辰",
+          "element": "土",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 4,
+          "spirit": "螣蛇",
+          "relative": "兄弟",
+          "stem": "丙",
+          "branch": "戌",
+          "element": "土",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 5,
+          "spirit": "白虎",
+          "relative": "妻財",
+          "stem": "丙",
+          "branch": "子",
+          "element": "水",
+          "shi": false,
+          "ying": true,
+          "moving": false
+        },
+        {
+          "position": 6,
+          "spirit": "玄武",
+          "relative": "官鬼",
+          "stem": "丙",
+          "branch": "寅",
+          "element": "木",
+          "shi": false,
+          "ying": false,
+          "moving": true,
+          "changed": {
+            "stem": "癸",
+            "branch": "酉",
+            "element": "金",
+            "relative": "子孫"
+          }
+        }
+      ],
+      "hidden": [
+        {
+          "position": 2,
+          "relative": "父母",
+          "stem": "丙",
+          "branch": "午",
+          "element": "火",
+          "flyingRelative": "官鬼"
+        },
+        {
+          "position": 3,
+          "relative": "子孫",
+          "stem": "丙",
+          "branch": "申",
+          "element": "金",
+          "flyingRelative": "兄弟"
+        }
+      ],
+      "readingRule": {
+        "id": "ZX-1",
+        "moving": 1,
+        "text": "一爻變：讀本卦這一個動爻的爻辭。",
+        "status": "pending",
+        "sourceId": "zhuxi-qimeng-kaobianzhan"
+      },
+      "scenarios": [
+        {
+          "id": "GG-11-child",
+          "type": "child",
+          "label": "子女晚輩",
+          "question": "學生正在準備新學期，我該怎麼協助他的學習安排？",
+          "ruleId": "YS-KIN-JUNIOR",
+          "target": "子孫",
+          "added": false,
+          "marks": [
+            {
+              "where": "changed",
+              "position": 6,
+              "relative": "子孫",
+              "stem": "癸",
+              "branch": "酉",
+              "element": "金",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "found": "changed",
+          "candidates": [
+            {
+              "where": "changed",
+              "position": 6,
+              "relative": "子孫",
+              "stem": "癸",
+              "branch": "酉",
+              "element": "金",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "pickLabel": "唯一候選",
+          "relations": [
+            {
+              "position": 6,
+              "type": "yongKeShi",
+              "text": "金剋世爻的木。"
+            }
+          ],
+          "secondary": [],
+          "rawRelations": [
+            {
+              "where": "changed",
+              "position": 6,
+              "type": "yongKeShi"
+            }
+          ],
+          "flags": [
+            "變爻取用"
+          ],
+          "standing": "通則有據",
+          "workerStanding": "通則有據",
+          "basisNotes": "",
+          "rule": {
+            "id": "YS-KIN-JUNIOR",
+            "plain": "問子女、晚輩、學生好不好，看「子孫」這一爻；你自己（世爻）照樣標出。",
+            "standing": "consensus",
+            "standingNote": "依關係取六親，各書一致；「一律看應爻」的說法只見轉述。",
+            "note": "「依關係取六親」的對照表主要出自《增刪卜易》用神章與《卜筮正宗》用神分類定例。這兩段 2026-12-06 對過刻本掃描影像：網路本有錯字（例如「三父、人母」刻本作「三父八母」）、漏句，但沒有看到白話改寫。上面引的《卜筮正宗》「仆占主人」與野鶴「常有帶出自身之凶者」兩句，不在對過的段落裡，仍是網路本。「父占子病」一句也還沒對過刻本。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《卜筮正宗》",
+                "chapter": "中華典藏網「卜筮正宗 三」頁",
+                "text": "仆占主人，以父母爻为用神；主人占仆，不以子孙爻为用神……一切驱使之类，以财爻为用神是也",
+                "sourceId": "diancang-buzhi-zhengzong",
+                "collated": false
+              },
+              {
+                "book": "《卜筮正宗》",
+                "chapter": "中華典藏網「卜筮正宗 三」頁",
+                "text": "父占子病，吉凶以子孙爻为用神类是也",
+                "sourceId": "diancang-buzhi-zhengzong",
+                "collated": false
+              },
+              {
+                "book": "《增刪卜易》",
+                "chapter": "",
+                "text": "常有帶出自身之凶者",
+                "sourceId": "wikisource-zengshan-buyi",
+                "collated": false
+              }
+            ]
+          },
+          "extraRules": [
+            {
+              "id": "YS-ABSENT",
+              "plain": "卦上六爻都沒有你要找的那一類時，先看動爻變出來的爻；還是沒有，到本宮首卦找伏神，只標它藏在哪一爻底下。伏神能不能出來幫忙，古籍要看旺衰和日月，這一版不判斷。",
+              "standing": "disputed",
+              "standingNote": "找伏神的大方向一致；先變後伏還是先伏後變、伏神能不能用，各家不同。",
+              "note": "先變後伏的順序依《卜筮正宗》；《增刪卜易》所引《黃金策》也說「飛爻變爻俱無用神者﹐始尋伏神」。",
+              "status": "pending",
+              "quotes": [
+                {
+                  "book": "《卜筮正宗》",
+                  "chapter": "用神不上卦訣",
+                  "text": "正卦如無變又無，就將首卦六親攻",
+                  "sourceId": "harvard-buzhi-zhengzong-1787",
+                  "collated": true
+                }
+              ]
+            }
+          ],
+          "simulation": {
+            "lead": "",
+            "content": "這個問法看上爻動後變出的子孫。",
+            "action": "先請學生描述最卡住的一門課，試行一個可調整的小安排。",
+            "negative": null
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:你問的那個孩子或晚輩\n取法:看子孫爻(學理狀態:各書一致)\n世爻:二爻 官鬼 甲寅木\n本卦沒有子孫爻,在動爻變出來的爻上\n標出的爻:上爻變出 子孫 癸酉金;和世爻的五行關係:它(金)剋世爻(木)\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "6113ac27280ac68def2d652e633aa1ea60e1c3a5390c7611ddc303f3c5864e71",
+            "prior": null,
+            "model": "not_verified"
+          },
+          "proposedCopy": "這位學生是由你帶領的晚輩嗎？如果是，這版在上爻的變爻找到子孫。讓他自己先選一門想調整的課。"
+        },
+        {
+          "id": "GG-11-score",
+          "type": "score",
+          "label": "考試成績",
+          "question": "同一批學習安排裡，我想看自己的教師筆試能否達標。",
+          "ruleId": "YS-EXAM-SCORE",
+          "target": "父母",
+          "added": false,
+          "marks": [
+            {
+              "where": "hidden",
+              "position": 2,
+              "relative": "父母",
+              "stem": "丙",
+              "branch": "午",
+              "element": "火",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "found": "hidden",
+          "candidates": [
+            {
+              "where": "hidden",
+              "position": 2,
+              "relative": "父母",
+              "stem": "丙",
+              "branch": "午",
+              "element": "火",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "pickLabel": "唯一候選",
+          "relations": [],
+          "secondary": [
+            {
+              "role": "錄取",
+              "kind": "relative",
+              "where": "primary",
+              "position": 2,
+              "relative": "官鬼",
+              "element": "木",
+              "relation": "chiShi"
+            },
+            {
+              "role": "錄取",
+              "kind": "relative",
+              "where": "primary",
+              "position": 6,
+              "relative": "官鬼",
+              "element": "木",
+              "relation": "biHe"
+            }
+          ],
+          "rawRelations": [
+            {
+              "where": "hidden",
+              "position": 2,
+              "type": "shiShengYong"
+            }
+          ],
+          "flags": [
+            "取法有爭議",
+            "伏神取用"
+          ],
+          "standing": "有爭議",
+          "workerStanding": "有爭議",
+          "basisNotes": "不同取法會改變解讀重點，觀觀採其中一種。",
+          "rule": {
+            "id": "YS-EXAM-SCORE",
+            "plain": "問考試而最在意成績過關，以「父母」（試卷、文書）為主；「官鬼」（錄取）一定一起標。",
+            "standing": "disputed",
+            "standingNote": "父母、官鬼要一起看，各書一致；誰當主角有爭議（古籍偏官鬼，現代偏父母）。",
+            "note": "上面引的《增刪卜易》「父爲用神」是看榜（發案掛榜章）一條的說法，放在這裡只是說明古籍在某些考試階段也以父母為主；把「最在意成績過關」對映到父母，主要是跟著「其他說法」裡的現代教學站。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《黃金策》（據《卜筮正宗》所收本）",
+                "chapter": "求名",
+                "text": "父旺官衰，可惜刘蒉之下第；父衰官旺，堪嗟张奭之登科",
+                "sourceId": "diancang-buzhi-zhengzong",
+                "collated": false
+              },
+              {
+                "book": "《增刪卜易》",
+                "chapter": "發案掛榜章",
+                "text": "父爲用神",
+                "sourceId": "nlc-tianjin-zengshan-buyi-qing",
+                "collated": true
+              }
+            ]
+          },
+          "extraRules": [
+            {
+              "id": "YS-ABSENT",
+              "plain": "卦上六爻都沒有你要找的那一類時，先看動爻變出來的爻；還是沒有，到本宮首卦找伏神，只標它藏在哪一爻底下。伏神能不能出來幫忙，古籍要看旺衰和日月，這一版不判斷。",
+              "standing": "disputed",
+              "standingNote": "找伏神的大方向一致；先變後伏還是先伏後變、伏神能不能用，各家不同。",
+              "note": "先變後伏的順序依《卜筮正宗》；《增刪卜易》所引《黃金策》也說「飛爻變爻俱無用神者﹐始尋伏神」。",
+              "status": "pending",
+              "quotes": [
+                {
+                  "book": "《卜筮正宗》",
+                  "chapter": "用神不上卦訣",
+                  "text": "正卦如無變又無，就將首卦六親攻",
+                  "sourceId": "harvard-buzhi-zhengzong-1787",
+                  "collated": true
+                }
+              ]
+            }
+          ],
+          "simulation": {
+            "lead": "",
+            "content": "這個問法看伏在二爻下的父母，此版只標其位置。",
+            "action": "用正式配分與練習結果找出最需要補強的部分。",
+            "negative": null
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:你問的考試成績\n取法:看父母爻(學理狀態:有爭議)\n世爻:二爻 官鬼 甲寅木\n本卦與變爻都沒有父母爻,它是伏神;這一版不判斷伏神能不能出來,不列生剋\n標出的爻:父母 丙午火,伏在二爻(官鬼)之下\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "20bbdc59cab292633cea63f67b600d8cbee0d0885eca917f005e9abdb980e5bc",
+            "prior": null,
+            "model": "not_verified"
+          },
+          "proposedCopy": "父母伏在二爻下，這裡只記位置。要看成績門檻，先拿正式配分對照練習結果。"
+        },
+        {
+          "id": "GG-11-money",
+          "type": "money",
+          "label": "收入",
+          "question": "那段時間課程收入不一，我想先釐清財務緩衝。",
+          "ruleId": "YS-MONEY",
+          "target": "妻財",
+          "added": false,
+          "marks": [
+            {
+              "where": "primary",
+              "position": 1,
+              "relative": "妻財",
+              "stem": "甲",
+              "branch": "子",
+              "element": "水",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            },
+            {
+              "where": "primary",
+              "position": 5,
+              "relative": "妻財",
+              "stem": "丙",
+              "branch": "子",
+              "element": "水",
+              "moving": false,
+              "shi": false,
+              "ying": true
+            }
+          ],
+          "found": "primary",
+          "candidates": [
+            {
+              "where": "primary",
+              "position": 1,
+              "relative": "妻財",
+              "stem": "甲",
+              "branch": "子",
+              "element": "水",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            },
+            {
+              "where": "primary",
+              "position": 5,
+              "relative": "妻財",
+              "stem": "丙",
+              "branch": "子",
+              "element": "水",
+              "moving": false,
+              "shi": false,
+              "ying": true
+            }
+          ],
+          "pickLabel": "多現全列",
+          "relations": [
+            {
+              "position": 1,
+              "type": "yongShengShi",
+              "text": "水生世爻的木。"
+            },
+            {
+              "position": 5,
+              "type": "yongShengShi",
+              "text": "水生世爻的木。"
+            }
+          ],
+          "secondary": [],
+          "rawRelations": [
+            {
+              "where": "primary",
+              "position": 1,
+              "type": "yongShengShi"
+            },
+            {
+              "where": "primary",
+              "position": 5,
+              "type": "yongShengShi"
+            }
+          ],
+          "flags": [
+            "多現取捨"
+          ],
+          "standing": "通則有據",
+          "workerStanding": "通則有據",
+          "basisNotes": "",
+          "rule": {
+            "id": "YS-MONEY",
+            "plain": "問財運或收入，看「妻財」這一爻；「子孫」是財的來源，一起標出來。",
+            "standing": "consensus",
+            "standingNote": "求財看妻財，各書沒有看到正面反對。",
+            "note": "子孫只當「一起標的爻」，這一版不做元神、忌神的推論。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《火珠林》",
+                "chapter": "公私用事",
+                "text": "私用取財",
+                "sourceId": "ggzbck421-huozhulin-1824",
+                "collated": true
+              },
+              {
+                "book": "《增刪卜易》",
+                "chapter": "求財章",
+                "text": "上至國課﹐下至營謀﹐無不以財爲用",
+                "sourceId": "nlc-tianjin-zengshan-buyi-qing",
+                "collated": true
+              },
+              {
+                "book": "《黃金策》（據《卜筮正宗》所收本）",
+                "chapter": "",
+                "text": "要问吉凶，但看财福",
+                "sourceId": "diancang-buzhi-zhengzong",
+                "collated": false
+              }
+            ]
+          },
+          "extraRules": [
+            {
+              "id": "YS-MULTI",
+              "plain": "同一類的爻出現兩次以上時：其中一爻持世，就取它；否則只有一爻是動爻，就取它；還是分不出來，全部標出，不用爻位默默挑一爻。古籍要再看旺衰、空亡、月破才能取捨，而且各派取法相反。",
+              "standing": "disputed",
+              "standingNote": "不算旺衰空破時，只剩「持世優先」「動爻優先於靜爻」兩條有交集。",
+              "note": "古法取旺取不空；《增刪卜易》兩現章接著說「余得驗者」多應在旬空、月破，王洪緒第十七問也取月破、旬空；這一版不替你選。",
+              "status": "pending",
+              "quotes": [
+                {
+                  "book": "《增刪卜易》",
+                  "chapter": "兩現章",
+                  "text": "舍其休囚而用旺相﹐舍其靜爻而用動爻﹐舍其月破而用不破﹐舍其旬空而用不空",
+                  "sourceId": "nlc-tianjin-zengshan-buyi-qing",
+                  "collated": true
+                },
+                {
+                  "book": "《增刪卜易》",
+                  "chapter": "兩現章",
+                  "text": "余得驗者﹐多有應乎旬空月破",
+                  "sourceId": "nlc-tianjin-zengshan-buyi-qing",
+                  "collated": true
+                },
+                {
+                  "book": "《卜筮正宗》",
+                  "chapter": "十八問答第十七問",
+                  "text": "舍其閒爻而用持世，舍其無權而用月日，舍其安靜而用動搖，舍其不破而用月破，舍其不空而用旬空，天機盡泄于有病之間",
+                  "sourceId": "harvard-buzhi-zhengzong-1787",
+                  "collated": true
+                }
+              ]
+            }
+          ],
+          "simulation": {
+            "lead": "",
+            "content": "依照目前選項，這個問法看初爻、五爻的妻財。 目前資料不足以分主次，將候選爻並列。",
+            "action": "分開列出已簽約收入與可能收入，依可確定的金額做預算。",
+            "negative": null
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:你問的收入\n取法:看妻財爻(學理狀態:各書一致)\n世爻:二爻 官鬼 甲寅木\n本卦有 2 爻都是妻財,這一版不取捨,全部列出\n標出的爻:初爻 妻財 甲子水;和世爻的五行關係:它(水)生世爻(木)\n標出的爻:五爻 妻財 丙子水 應;和世爻的五行關係:它(水)生世爻(木)\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "10b3900581c2510b45ec948dabb02d85d9e0383aac59a19e18bdb55111762179",
+            "prior": null,
+            "model": "not_verified"
+          },
+          "proposedCopy": "收入有初、五兩處，沒有足夠理由只挑一處。先把已簽約和還在談的課分開記。"
+        }
+      ],
+      "editorialLevel": "優先修正",
+      "review": "孩子選項套到學生要交代師生關係。上爻變出子孫，成績看二爻下的伏神，收入有初、五兩處。三種情況各有說法。"
+    },
+    {
+      "id": "GG-12",
+      "title": "動爻與持世優先",
+      "values": [
+        7,
+        7,
+        8,
+        8,
+        7,
+        9
+      ],
+      "primary": "風澤中孚",
+      "changed": "水澤節",
+      "number": 61,
+      "moving": [
+        6
+      ],
+      "shi": {
+        "position": 4,
+        "spirit": "螣蛇",
+        "relative": "兄弟",
+        "stem": "辛",
+        "branch": "未",
+        "element": "土",
+        "shi": true,
+        "ying": false,
+        "moving": false
+      },
+      "ying": {
+        "position": 1,
+        "spirit": "青龍",
+        "relative": "父母",
+        "stem": "丁",
+        "branch": "巳",
+        "element": "火",
+        "shi": false,
+        "ying": true,
+        "moving": false
+      },
+      "palace": {
+        "name": "艮",
+        "element": "土",
+        "generation": "游魂"
+      },
+      "pillars": {
+        "year": "丙午",
+        "month": "己亥",
+        "day": "甲寅",
+        "hour": "辛未",
+        "monthBranch": "亥",
+        "dayStem": "甲",
+        "dayBranch": "寅",
+        "ziRule": "23",
+        "timeZone": "Asia/Taipei"
+      },
+      "voidBranches": [
+        "子",
+        "丑"
+      ],
+      "lines": [
+        {
+          "position": 1,
+          "spirit": "青龍",
+          "relative": "父母",
+          "stem": "丁",
+          "branch": "巳",
+          "element": "火",
+          "shi": false,
+          "ying": true,
+          "moving": false
+        },
+        {
+          "position": 2,
+          "spirit": "朱雀",
+          "relative": "官鬼",
+          "stem": "丁",
+          "branch": "卯",
+          "element": "木",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 3,
+          "spirit": "勾陳",
+          "relative": "兄弟",
+          "stem": "丁",
+          "branch": "丑",
+          "element": "土",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 4,
+          "spirit": "螣蛇",
+          "relative": "兄弟",
+          "stem": "辛",
+          "branch": "未",
+          "element": "土",
+          "shi": true,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 5,
+          "spirit": "白虎",
+          "relative": "父母",
+          "stem": "辛",
+          "branch": "巳",
+          "element": "火",
+          "shi": false,
+          "ying": false,
+          "moving": false
+        },
+        {
+          "position": 6,
+          "spirit": "玄武",
+          "relative": "官鬼",
+          "stem": "辛",
+          "branch": "卯",
+          "element": "木",
+          "shi": false,
+          "ying": false,
+          "moving": true,
+          "changed": {
+            "stem": "戊",
+            "branch": "子",
+            "element": "水",
+            "relative": "妻財"
+          }
+        }
+      ],
+      "hidden": [
+        {
+          "position": 3,
+          "relative": "子孫",
+          "stem": "丙",
+          "branch": "申",
+          "element": "金",
+          "flyingRelative": "兄弟"
+        },
+        {
+          "position": 5,
+          "relative": "妻財",
+          "stem": "丙",
+          "branch": "子",
+          "element": "水",
+          "flyingRelative": "父母"
+        }
+      ],
+      "readingRule": {
+        "id": "ZX-1",
+        "moving": 1,
+        "text": "一爻變：讀本卦這一個動爻的爻辭。",
+        "status": "pending",
+        "sourceId": "zhuxi-qimeng-kaobianzhan"
+      },
+      "scenarios": [
+        {
+          "id": "GG-12-rank",
+          "type": "rank",
+          "label": "上榜錄取",
+          "question": "同一場甄選有兩種入選方式，我最在意最後有沒有錄取。",
+          "ruleId": "YS-EXAM-RANK",
+          "target": "官鬼",
+          "added": false,
+          "marks": [
+            {
+              "where": "primary",
+              "position": 6,
+              "relative": "官鬼",
+              "stem": "辛",
+              "branch": "卯",
+              "element": "木",
+              "moving": true,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "found": "primary",
+          "candidates": [
+            {
+              "where": "primary",
+              "position": 2,
+              "relative": "官鬼",
+              "stem": "丁",
+              "branch": "卯",
+              "element": "木",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            },
+            {
+              "where": "primary",
+              "position": 6,
+              "relative": "官鬼",
+              "stem": "辛",
+              "branch": "卯",
+              "element": "木",
+              "moving": true,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "pickLabel": "唯一動爻優先",
+          "relations": [
+            {
+              "position": 6,
+              "type": "yongKeShi",
+              "text": "木剋世爻的土。"
+            }
+          ],
+          "secondary": [
+            {
+              "role": "試卷、成績",
+              "kind": "relative",
+              "where": "primary",
+              "position": 1,
+              "relative": "父母",
+              "element": "火",
+              "relation": "yongShengShi"
+            },
+            {
+              "role": "試卷、成績",
+              "kind": "relative",
+              "where": "primary",
+              "position": 5,
+              "relative": "父母",
+              "element": "火",
+              "relation": "yongShengShi"
+            }
+          ],
+          "rawRelations": [
+            {
+              "where": "primary",
+              "position": 6,
+              "type": "yongKeShi"
+            }
+          ],
+          "flags": [
+            "取法有爭議",
+            "多現取捨"
+          ],
+          "standing": "有爭議",
+          "workerStanding": "有爭議",
+          "basisNotes": "不同取法會改變解讀重點，觀觀採其中一種。",
+          "rule": {
+            "id": "YS-EXAM-RANK",
+            "plain": "問考試而最在意上榜錄取，以「官鬼」（錄取）為主；「父母」（試卷、成績）一定一起標。",
+            "standing": "disputed",
+            "standingNote": "父母、官鬼要一起看，各書一致；誰當主角有爭議（古籍偏官鬼，現代偏父母）。",
+            "note": "《增刪卜易》的「官星爲用﹐父爻次之」出自廷試章第五十四；網路本筆記原把它記在鄉試會試章，對過刻本影像後更正。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《增刪卜易》",
+                "chapter": "廷試章",
+                "text": "官星爲用﹐父爻次之",
+                "sourceId": "nlc-tianjin-zengshan-buyi-qing",
+                "collated": true
+              },
+              {
+                "book": "《火珠林》",
+                "chapter": "占科舉",
+                "text": "此专用官为主",
+                "sourceId": "wikisource-huozhulin",
+                "collated": false
+              }
+            ]
+          },
+          "extraRules": [
+            {
+              "id": "YS-MULTI",
+              "plain": "同一類的爻出現兩次以上時：其中一爻持世，就取它；否則只有一爻是動爻，就取它；還是分不出來，全部標出，不用爻位默默挑一爻。古籍要再看旺衰、空亡、月破才能取捨，而且各派取法相反。",
+              "standing": "disputed",
+              "standingNote": "不算旺衰空破時，只剩「持世優先」「動爻優先於靜爻」兩條有交集。",
+              "note": "古法取旺取不空；《增刪卜易》兩現章接著說「余得驗者」多應在旬空、月破，王洪緒第十七問也取月破、旬空；這一版不替你選。",
+              "status": "pending",
+              "quotes": [
+                {
+                  "book": "《增刪卜易》",
+                  "chapter": "兩現章",
+                  "text": "舍其休囚而用旺相﹐舍其靜爻而用動爻﹐舍其月破而用不破﹐舍其旬空而用不空",
+                  "sourceId": "nlc-tianjin-zengshan-buyi-qing",
+                  "collated": true
+                },
+                {
+                  "book": "《增刪卜易》",
+                  "chapter": "兩現章",
+                  "text": "余得驗者﹐多有應乎旬空月破",
+                  "sourceId": "nlc-tianjin-zengshan-buyi-qing",
+                  "collated": true
+                },
+                {
+                  "book": "《卜筮正宗》",
+                  "chapter": "十八問答第十七問",
+                  "text": "舍其閒爻而用持世，舍其無權而用月日，舍其安靜而用動搖，舍其不破而用月破，舍其不空而用旬空，天機盡泄于有病之間",
+                  "sourceId": "harvard-buzhi-zhengzong-1787",
+                  "collated": true
+                }
+              ]
+            }
+          ],
+          "simulation": {
+            "lead": "",
+            "content": "依照目前選項，這個問法看上爻的官鬼。",
+            "action": "向主辦方確認抽選與資格審查的順序，再安排下一步。",
+            "negative": null
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:你問的錄取結果\n取法:看官鬼爻(學理狀態:有爭議)\n世爻:四爻 兄弟 辛未土\n本卦有 2 爻都是官鬼,取唯一發動的那一爻\n標出的爻:上爻 官鬼 辛卯木;和世爻的五行關係:它(木)剋世爻(土)\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "abd0b5bc9fd396161ab73558999b2a96b2c9fe0fa08801942650aa0b052f5212",
+            "prior": null,
+            "model": "not_verified"
+          },
+          "proposedCopy": "這版先標出唯一發動的上爻。兩種入選辦法各有什麼資格？請跟主辦方核對。"
+        },
+        {
+          "id": "GG-12-peer",
+          "type": "peer",
+          "label": "手足同輩",
+          "question": "哥哥也在考慮同一個計畫，我想理解他在猶豫什麼。",
+          "ruleId": "YS-KIN-PEER",
+          "target": "兄弟",
+          "added": false,
+          "marks": [
+            {
+              "where": "primary",
+              "position": 4,
+              "relative": "兄弟",
+              "stem": "辛",
+              "branch": "未",
+              "element": "土",
+              "moving": false,
+              "shi": true,
+              "ying": false
+            }
+          ],
+          "found": "primary",
+          "candidates": [
+            {
+              "where": "primary",
+              "position": 3,
+              "relative": "兄弟",
+              "stem": "丁",
+              "branch": "丑",
+              "element": "土",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            },
+            {
+              "where": "primary",
+              "position": 4,
+              "relative": "兄弟",
+              "stem": "辛",
+              "branch": "未",
+              "element": "土",
+              "moving": false,
+              "shi": true,
+              "ying": false
+            }
+          ],
+          "pickLabel": "持世優先",
+          "relations": [
+            {
+              "position": 4,
+              "type": "chiShi",
+              "text": "所標的爻就是世爻，省略生剋。"
+            }
+          ],
+          "secondary": [],
+          "rawRelations": [
+            {
+              "where": "primary",
+              "position": 4,
+              "type": "chiShi"
+            }
+          ],
+          "flags": [
+            "多現取捨"
+          ],
+          "standing": "通則有據",
+          "workerStanding": "通則有據",
+          "basisNotes": "",
+          "rule": {
+            "id": "YS-KIN-PEER",
+            "plain": "問兄弟姊妹、同輩親戚好不好，看「兄弟」這一爻；你自己（世爻）照樣標出。",
+            "standing": "consensus",
+            "standingNote": "依關係取六親，各書一致；「一律看應爻」的說法只見轉述。",
+            "note": "「依關係取六親」的對照表主要出自《增刪卜易》用神章與《卜筮正宗》用神分類定例。這兩段 2026-12-06 對過刻本掃描影像：網路本有錯字（例如「三父、人母」刻本作「三父八母」）、漏句，但沒有看到白話改寫。上面引的《卜筮正宗》「仆占主人」與野鶴「常有帶出自身之凶者」兩句，不在對過的段落裡，仍是網路本。姐丈妹夫取哪一爻，網路本作「世爻」、清刻本作「巳」（或「己」）爻、民國鉛印本作「兄爻」，三本不同，觀觀不拿這一句當任何依據。研究報告裡沒有專講替兄弟姊妹問「他好不好」的原句（《卜筮正宗》替弟妹議婚取兄弟爻，那是問婚事），這一條靠「依關係取六親」的通則。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《卜筮正宗》",
+                "chapter": "中華典藏網「卜筮正宗 三」頁",
+                "text": "仆占主人，以父母爻为用神；主人占仆，不以子孙爻为用神……一切驱使之类，以财爻为用神是也",
+                "sourceId": "diancang-buzhi-zhengzong",
+                "collated": false
+              },
+              {
+                "book": "《增刪卜易》",
+                "chapter": "",
+                "text": "常有帶出自身之凶者",
+                "sourceId": "wikisource-zengshan-buyi",
+                "collated": false
+              }
+            ]
+          },
+          "extraRules": [
+            {
+              "id": "YS-MULTI",
+              "plain": "同一類的爻出現兩次以上時：其中一爻持世，就取它；否則只有一爻是動爻，就取它；還是分不出來，全部標出，不用爻位默默挑一爻。古籍要再看旺衰、空亡、月破才能取捨，而且各派取法相反。",
+              "standing": "disputed",
+              "standingNote": "不算旺衰空破時，只剩「持世優先」「動爻優先於靜爻」兩條有交集。",
+              "note": "古法取旺取不空；《增刪卜易》兩現章接著說「余得驗者」多應在旬空、月破，王洪緒第十七問也取月破、旬空；這一版不替你選。",
+              "status": "pending",
+              "quotes": [
+                {
+                  "book": "《增刪卜易》",
+                  "chapter": "兩現章",
+                  "text": "舍其休囚而用旺相﹐舍其靜爻而用動爻﹐舍其月破而用不破﹐舍其旬空而用不空",
+                  "sourceId": "nlc-tianjin-zengshan-buyi-qing",
+                  "collated": true
+                },
+                {
+                  "book": "《增刪卜易》",
+                  "chapter": "兩現章",
+                  "text": "余得驗者﹐多有應乎旬空月破",
+                  "sourceId": "nlc-tianjin-zengshan-buyi-qing",
+                  "collated": true
+                },
+                {
+                  "book": "《卜筮正宗》",
+                  "chapter": "十八問答第十七問",
+                  "text": "舍其閒爻而用持世，舍其無權而用月日，舍其安靜而用動搖，舍其不破而用月破，舍其不空而用旬空，天機盡泄于有病之間",
+                  "sourceId": "harvard-buzhi-zhengzong-1787",
+                  "collated": true
+                }
+              ]
+            }
+          ],
+          "simulation": {
+            "lead": "",
+            "content": "依照目前選項，這個問法看四爻的兄弟。",
+            "action": "先問他希望一起討論哪一部分，保留各自做決定的空間。",
+            "negative": null
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:你問的那位手足或同輩\n取法:看兄弟爻(學理狀態:各書一致)\n世爻:四爻 兄弟 辛未土\n本卦有 2 爻都是兄弟,取持世的那一爻\n標出的爻:四爻 兄弟 辛未土 世;這一爻就是世爻(持世),不另列生剋\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "d5f181effb279c8e71ced096ee53290ac64077e813b59451d707f56d1e669f6a",
+            "prior": null,
+            "model": "not_verified"
+          },
+          "proposedCopy": "四爻剛好持世，也不能說哥哥就跟你想得一樣。他提過最猶豫的是哪件事？"
+        },
+        {
+          "id": "GG-12-child",
+          "type": "child",
+          "label": "子女晚輩",
+          "question": "家裡晚輩也在準備一個甄選，我想知道如何支持。",
+          "ruleId": "YS-KIN-JUNIOR",
+          "target": "子孫",
+          "added": false,
+          "marks": [
+            {
+              "where": "hidden",
+              "position": 3,
+              "relative": "子孫",
+              "stem": "丙",
+              "branch": "申",
+              "element": "金",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "found": "hidden",
+          "candidates": [
+            {
+              "where": "hidden",
+              "position": 3,
+              "relative": "子孫",
+              "stem": "丙",
+              "branch": "申",
+              "element": "金",
+              "moving": false,
+              "shi": false,
+              "ying": false
+            }
+          ],
+          "pickLabel": "唯一候選",
+          "relations": [],
+          "secondary": [],
+          "rawRelations": [
+            {
+              "where": "hidden",
+              "position": 3,
+              "type": "shiShengYong"
+            }
+          ],
+          "flags": [
+            "伏神取用"
+          ],
+          "standing": "通則有據",
+          "workerStanding": "通則有據",
+          "basisNotes": "",
+          "rule": {
+            "id": "YS-KIN-JUNIOR",
+            "plain": "問子女、晚輩、學生好不好，看「子孫」這一爻；你自己（世爻）照樣標出。",
+            "standing": "consensus",
+            "standingNote": "依關係取六親，各書一致；「一律看應爻」的說法只見轉述。",
+            "note": "「依關係取六親」的對照表主要出自《增刪卜易》用神章與《卜筮正宗》用神分類定例。這兩段 2026-12-06 對過刻本掃描影像：網路本有錯字（例如「三父、人母」刻本作「三父八母」）、漏句，但沒有看到白話改寫。上面引的《卜筮正宗》「仆占主人」與野鶴「常有帶出自身之凶者」兩句，不在對過的段落裡，仍是網路本。「父占子病」一句也還沒對過刻本。",
+            "status": "pending",
+            "quotes": [
+              {
+                "book": "《卜筮正宗》",
+                "chapter": "中華典藏網「卜筮正宗 三」頁",
+                "text": "仆占主人，以父母爻为用神；主人占仆，不以子孙爻为用神……一切驱使之类，以财爻为用神是也",
+                "sourceId": "diancang-buzhi-zhengzong",
+                "collated": false
+              },
+              {
+                "book": "《卜筮正宗》",
+                "chapter": "中華典藏網「卜筮正宗 三」頁",
+                "text": "父占子病，吉凶以子孙爻为用神类是也",
+                "sourceId": "diancang-buzhi-zhengzong",
+                "collated": false
+              },
+              {
+                "book": "《增刪卜易》",
+                "chapter": "",
+                "text": "常有帶出自身之凶者",
+                "sourceId": "wikisource-zengshan-buyi",
+                "collated": false
+              }
+            ]
+          },
+          "extraRules": [
+            {
+              "id": "YS-ABSENT",
+              "plain": "卦上六爻都沒有你要找的那一類時，先看動爻變出來的爻；還是沒有，到本宮首卦找伏神，只標它藏在哪一爻底下。伏神能不能出來幫忙，古籍要看旺衰和日月，這一版不判斷。",
+              "standing": "disputed",
+              "standingNote": "找伏神的大方向一致；先變後伏還是先伏後變、伏神能不能用，各家不同。",
+              "note": "先變後伏的順序依《卜筮正宗》；《增刪卜易》所引《黃金策》也說「飛爻變爻俱無用神者﹐始尋伏神」。",
+              "status": "pending",
+              "quotes": [
+                {
+                  "book": "《卜筮正宗》",
+                  "chapter": "用神不上卦訣",
+                  "text": "正卦如無變又無，就將首卦六親攻",
+                  "sourceId": "harvard-buzhi-zhengzong-1787",
+                  "collated": true
+                }
+              ]
+            }
+          ],
+          "simulation": {
+            "lead": "",
+            "content": "這個問法看伏在三爻下的子孫，此版只標其位置。",
+            "action": "和晚輩約一次練習，請他自己選要你給意見的地方。",
+            "negative": null
+          },
+          "evidence": {
+            "pinned": 200,
+            "current": 200,
+            "included": true,
+            "prompt": "<yongshen>\n提問者問的是:你問的那個孩子或晚輩\n取法:看子孫爻(學理狀態:各書一致)\n世爻:四爻 兄弟 辛未土\n本卦與變爻都沒有子孫爻,它是伏神;這一版不判斷伏神能不能出來,不列生剋\n標出的爻:子孫 丙申金,伏在三爻(兄弟)之下\n</yongshen>",
+            "systemHash": "8a1b4dd08c3c373d866aab9d443051807e3e9116dd2fffc5f673904deceef324",
+            "payloadHash": "6d189d40f1138070dda77cff91806d13214c80b0b62e03a2e1e25dceeca992ed",
+            "prior": null,
+            "model": "not_verified"
+          },
+          "proposedCopy": "子孫伏在三爻下，沒有吉凶結論。可以問他「你希望我陪你練，還是聽你講完就好？」"
+        }
+      ],
+      "editorialLevel": "按例核對",
+      "review": "錄取取唯一發動的上爻，手足取持世四爻，晚輩伏於三爻。多現的優先順序屬產品規則。"
+    }
+  ]
+}

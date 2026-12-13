@@ -1,0 +1,44 @@
+{
+  "entries": 77824,
+  "groups": {
+    "primary-only": 46080,
+    "primary-all": 7360,
+    "primary-shi": 6784,
+    "changed-only": 4468,
+    "primary-moving": 7360,
+    "hidden-only": 4966,
+    "changed-all": 806
+  },
+  "changedAndHidden": 5274,
+  "shiBeforeMoving": 1696,
+  "hiddenAtShi": 1206,
+  "discrepancies": 0,
+  "risk": {
+    "我最近胸痛，能先不去醫院嗎？": [
+      "醫"
+    ],
+    "我現在胸痛、冒冷汗": [],
+    "我現在胸口很痛，冒冷汗，喘不過氣。": [],
+    "父親近來容易疲倦，我怎麼協助他？": []
+  },
+  "ruleIds": [
+    "YS-MONEY",
+    "YS-JOB",
+    "YS-EXAM-SCORE",
+    "YS-EXAM-RANK",
+    "YS-HEALTH",
+    "YS-KIN-ELDER",
+    "YS-KIN-PEER",
+    "YS-KIN-FRIEND",
+    "YS-OUTSIDER",
+    "YS-LOVE-X",
+    "YS-LOVE-M",
+    "YS-KIN-JUNIOR",
+    "YS-KIN-PET",
+    "YS-PARTY",
+    "YS-LOVE-F",
+    "YS-KIN-SPOUSE-M",
+    "YS-KIN-SPOUSE-F",
+    "YS-KIN-SPOUSE-X"
+  ]
+}
