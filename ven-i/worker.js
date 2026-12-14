@@ -2419,6 +2419,9 @@ function ssValidateTalk(p) {
 // 阿仍的回覆在回給網頁前先清一次（2026-12-09 自然多輪實測：36 輪中有 2 輪在正文前漏出
 // <invoke> 標籤、程式碼區塊記號與英文自言自語）。只拿掉這幾種，其餘一字不動；清完沒有正文就當失敗。
 const SS_TAG = '(?:invoke|function_calls|parameter|antml:[a-z_]+)';
+const SS_SELF_PREFIX = /^(\s*[A-Za-z][A-Za-z'’ ,.:;!?\-—]*?)\s*(?=[㐀-鿿　-〿＀-￯])/;
+const SS_SELF_CUE = /\b(?:note to self|to myself|should (?:just )?(?:respond|reply|answer)|need to (?:respond|reply|answer)|let me (?:think|respond|reply)|the user|draft(?:ing)?|internal note)\b/i;
+const SS_RULE_ECHO = /只說這一次|只說一次就好|不再多勸|不會再多勸|不再勸你/;
 function ssCleanReply(text) {
   return String(text)
     .replace(new RegExp('<(' + SS_TAG + ')\\b[^>]*>[\\s\\S]*?</\\1>', 'g'), '')
@@ -2427,6 +2430,11 @@ function ssCleanReply(text) {
     .filter((line) => !/^\s*```/.test(line))
     // 沒有任何中日文字、卻有三個以上英文字的整行（例如 "Wait — I should just respond directly."）
     .filter((line) => /[㐀-鿿　-〿＀-￯]/.test(line) || !/[A-Za-z]{2,}(?:\W+[A-Za-z']+){2,}/.test(line))
+    // 2026-12-13 點點 #20：混在同一行開頭的英文自語（"Note to self 嗯。"）。只拿掉開頭那段英文，
+    // 而且要有明白的自語字眼（note to self、should respond、the user……）；作品名、人名（"Mary Oliver 的詩"、"I Will Survive 這首歌"）不動。
+    .map((line) => line.replace(SS_SELF_PREFIX, (m, en) => (SS_SELF_CUE.test(en) ? '' : m)))
+    // 把守則說出口的那一句（「我只說這一次，不再多勸。」）整句拿掉；同一行其他句子不動；引號裡的（轉述來談的人的話）不算
+    .map((line) => (SS_RULE_ECHO.test(line) ? line.split(/(?<=[。！？!?])/).filter((x) => !SS_RULE_ECHO.test(x.replace(/「[^」]*」|『[^』]*』/g, ''))).join('') : line))
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();

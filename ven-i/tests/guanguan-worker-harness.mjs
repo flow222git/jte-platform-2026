@@ -2223,6 +2223,31 @@ let talkBlocked = 0, talkTamperN = 0;
     ok(r.status === 200 && r.body.reply.content === '無模型' && typeof r.body.model === 'string' && r.body.model.length > 0, 'sansan model falls back to GG_MODEL', r);
   }
 
+  // 回覆清理（ssCleanReply）。2026-12-13 點點 #20：混在同一行開頭的英文自語、把守則說出口的那一句也拿掉；
+  // 作品名、人名、引號裡轉述來談的人的話不動；清完沒有正文仍回 502。
+  for (const [raw, want] of [
+    ['Wait I should respond.\n嗯。', '嗯。'],
+    ['<invoke>skip</invoke>嗯。', '嗯。'],
+    ['Note to self 嗯。', '嗯。'],
+    ['The user seems tired. 嗯，今天累了。', '嗯，今天累了。'],
+    ['餓了吃飯，病了看醫，這也是平常心。我只說這一次，不再多勸。', '餓了吃飯，病了看醫，這也是平常心。'],
+    ['Mary Oliver 的詩裡有一句很安靜。', 'Mary Oliver 的詩裡有一句很安靜。'],
+    ['I Will Survive 這首歌你常聽嗎？', 'I Will Survive 這首歌你常聽嗎？'],
+    ['Let It Be 是你媽媽喜歡的歌？', 'Let It Be 是你媽媽喜歡的歌？'],
+    ['OK，我們慢慢來。', 'OK，我們慢慢來。'],
+    ['Rilke 說過：要耐心對待心中未解的問題。', 'Rilke 說過：要耐心對待心中未解的問題。'],
+    ['你說「我只說這一次」，後來呢？', '你說「我只說這一次」，後來呢？'],
+  ]) {
+    nextReply = () => anth(raw);
+    const r = await callSS(W_NEW, mkEnv(), ssGood());
+    ok(r.status === 200 && r.body.reply.content === want, 'sansan clean reply: ' + JSON.stringify(raw), r.body);
+  }
+  for (const raw of ['<invoke>skip</invoke>', '我只說這一次，不再多勸。', 'Note to self: respond gently.']) {
+    nextReply = () => anth(raw);
+    const r = await callSS(W_NEW, mkEnv(), ssGood());
+    ok(r.status === 502 && same(r.body, { error: '對談沒有產出正文，請再試一次。' }), 'sansan clean reply leaves nothing -> 502: ' + JSON.stringify(raw), r);
+  }
+
   // 來源檢查：不在允許清單的來源被擋（/sansan 與 /guanguan 同樣 403，不呼叫上游、不扣額度）；新舊版 /guanguan 一致
   for (const origin of ['https://evil.example', '', 'https://flow222git.github.io.evil.example', 'http://flow222git.github.io']) {
     const env = mkEnv(); upstream = []; nextReply = () => anth('ok');
